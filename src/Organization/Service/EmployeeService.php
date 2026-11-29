@@ -80,27 +80,28 @@ final readonly class EmployeeService
      */
     public function link(int $userId): Employee
     {
-        return $this->entityManager->wrapInTransaction(function () use ($userId): Employee
-        {
-            $user = $this->userService->getById($userId, LockMode::PESSIMISTIC_WRITE);
+        try {
+            return $this->entityManager->wrapInTransaction(function () use ($userId): Employee
+            {
+                $user = $this->userService->getById($userId, LockMode::PESSIMISTIC_WRITE);
 
-            if ($this->employeeRepository->findOneBy(['user' => $user]) !== null) {
-                throw new EmployeeAlreadyExistsException();
-            }
+                if ($this->employeeRepository->findOneBy(['user' => $user]) !== null) {
+                    throw new EmployeeAlreadyExistsException();
+                }
 
-            $this->userService->ensureActive($user);
+                $this->userService->ensureActive($user);
 
-            $employee = new Employee(user: $user, hiredAt: new \DateTimeImmutable());
-            $user->addRole(Role::EMPLOYEE);
+                $employee = new Employee(user: $user, hiredAt: new \DateTimeImmutable());
+                $user->addRole(Role::EMPLOYEE);
 
-            try {
+
                 $this->employeeRepository->save($employee, false);
-            } catch (UniqueConstraintViolationException $e) {
-                throw $this->mapUniqueViolation($e);
-            }
 
-            return $employee;
-        });
+                return $employee;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            throw $this->mapUniqueViolation($e);
+        }
     }
 
     /**
@@ -138,22 +139,28 @@ final readonly class EmployeeService
      */
     public function reinstate(Employee $employee): void
     {
-        if (!$employee->isFired()) throw new EmployeeNotFiredException();
+        $employeeId = $employee->getId();
 
-        if ($employee->getUser()->isDeactivated()) throw new UserDeactivatedException();
+        $this->entityManager->wrapInTransaction(function () use ($employeeId): void {
+            $employee = $this->getById($employeeId, lockMode: LockMode::PESSIMISTIC_WRITE);
 
-        $employee->setFiredAt(null);
-        $this->employeeRepository->save($employee);
+            if (!$employee->isFired()) {
+                throw new EmployeeNotFiredException();
+            }
+
+            $this->userService->ensureActive($employee->getUser());
+            $employee->setFiredAt(null);
+        });
     }
 
     /**
      * @throws EmployeeNotFoundException
      */
-    public function getById(int $id, bool $withUser = true): Employee
+    public function getById(int $id, bool $withUser = true, ?LockMode $lockMode = null): Employee
     {
         $employee = $withUser
             ? $this->employeeRepository->findByIdWithUser($id)
-            : $this->employeeRepository->find($id);
+            : $this->employeeRepository->find($id, $lockMode);
 
         if ($employee === null) {
             throw new EmployeeNotFoundException();

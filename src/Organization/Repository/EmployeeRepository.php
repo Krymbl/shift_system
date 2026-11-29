@@ -9,6 +9,7 @@ use App\Organization\Entity\Employee;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\LockMode;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -51,7 +52,7 @@ final class EmployeeRepository extends ServiceEntityRepository
     /**
      * С жадной подгрузкой юзера
      */
-    public function findByIdWithUser(int $id): ?Employee
+    public function findByIdWithUser(int $id, ?LockMode $lockMode = null): ?Employee
     {
         return $this->createQueryBuilder('e')
             ->innerJoin('e.user', 'u')

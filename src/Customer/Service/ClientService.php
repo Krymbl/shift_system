@@ -64,8 +64,11 @@ final readonly class ClientService
      */
     public function update(Client $client, ClientSaveDto $dto): void
     {
+        $user = $client->getUser();
+        $this->userService->ensureActive($user);
+
         $client->setNote($dto->note);
-        $this->userService->update($client->getUser(), $dto->userSaveDto);
+        $this->userService->update($user, $dto->userSaveDto);
     }
 
     /**

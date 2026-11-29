@@ -23,7 +23,7 @@ use App\Organization\Repository\EmployeeRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
-use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final readonly class UserService
@@ -38,7 +38,7 @@ final readonly class UserService
         private UserRepository $userRepository,
         private EmployeeRepository $employeeRepository,
         private UserPasswordHasherInterface $passwordHasher,
-        private EntityManager $entityManager,
+        private EntityManagerInterface $entityManager,
     )
     {
     }
