@@ -10,6 +10,7 @@ use App\Organization\Entity\Employee;
 
 final class EmployeeDto
 {
+    public int $id;
     public string $email;
     public string $phone;
     public string $lastName;
@@ -18,14 +19,15 @@ final class EmployeeDto
     public ?\DateTimeImmutable $birthday = null;
     public ?Gender $gender = null;
     public int $balance;
-    private \DateTimeImmutable $hiredAt;
-    private ?\DateTimeImmutable $firedAt = null;
+    public \DateTimeImmutable $hiredAt;
+    public ?\DateTimeImmutable $firedAt = null;
 
     public static function fromEmployee(Employee $employee): self
     {
         $self = new self();
 
         $user = $employee->getUser();
+        $self->id = $user->getId();
         $self->email = $user->getEmail();
         $self->phone = $user->getPhone();
         $self->lastName = $user->getLastName();
@@ -33,7 +35,6 @@ final class EmployeeDto
         $self->patronymic = $user->getPatronymic();
         $self->birthday = $user->getBirthday();
         $self->gender = $user->getGender();
-
         $self->balance = $employee->getFormattedBalance();
         $self->hiredAt = $employee->getHiredAt();
         $self->firedAt = $employee->getFiredAt();

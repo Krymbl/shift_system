@@ -22,6 +22,7 @@ use App\Identity\Repository\UserRepository;
 use App\Organization\Repository\EmployeeRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\LockMode;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final readonly class UserService
@@ -165,9 +166,9 @@ final readonly class UserService
     /**
      * @throws UserNotFoundException
      */
-    public function getById(int $id): User
+    public function getById(int $id, ?LockMode $lockMode = null): User
     {
-       $user = $this->userRepository->find($id);
+       $user = $this->userRepository->find($id, $lockMode);
 
        if ($user === null) {
            throw new UserNotFoundException("Пользователь с id $id не найден");

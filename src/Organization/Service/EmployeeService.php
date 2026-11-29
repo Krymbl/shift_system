@@ -68,7 +68,7 @@ final readonly class EmployeeService
      */
     public function update(Employee $employee, EmployeeSaveDto $dto): void
     {
-        $this->ensureHire($employee);
+        $this->ensureEmployed($employee);
         $this->userService->update($employee->getUser(), $dto->userSaveDto);
     }
 
@@ -105,8 +105,8 @@ final readonly class EmployeeService
         try {
             $this->entityManager->wrapInTransaction(function () use ($employee): void
             {
-                $employee->getUser()->removeRole(Role::CLIENT);
-                $this->employeeRepository->remove($employee);
+                $employee->getUser()->removeRole(Role::EMPLOYEE);
+                $this->employeeRepository->remove($employee, false);
             });
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new EmployeeHasRelatedDataException();
@@ -115,6 +115,7 @@ final readonly class EmployeeService
 
     /**
      * @throws EmployeeAlreadyFiredException
+     * todo Отказать при открытой смене как пропишу ShiftSeervice
      */
     public function fire(Employee $employee): void
     {
@@ -128,7 +129,7 @@ final readonly class EmployeeService
      * @throws EmployeeNotFiredException
      * @throws UserDeactivatedException
      */
-    public function reverseFire(Employee $employee): void
+    public function reinstate(Employee $employee): void
     {
         if (!$employee->isFired()) throw new EmployeeNotFiredException();
 
@@ -185,7 +186,7 @@ final readonly class EmployeeService
     /**
      * @throws EmployeeFiredException
      */
-    private function ensureHire(Employee $employee): void
+    private function ensureEmployed(Employee $employee): void
     {
         if ($employee->isFired()) {
             throw new EmployeeFiredException();

@@ -4,21 +4,14 @@ declare(strict_types=1);
 
 namespace App\Organization\Controller\Admin;
 
-use App\Organization\Dto\LocationSaveDto;
 use App\Organization\Dto\PositionSaveDto;
-use App\Organization\Entity\Position;
-use App\Organization\Exception\LocationAlreadyClosedException;
-use App\Organization\Exception\LocationHasRelatedDataException;
-use App\Organization\Exception\LocationNameAlreadyTakenException;
-use App\Organization\Exception\LocationNotClosedException;
-use App\Organization\Exception\LocationNotFoundException;
 use App\Organization\Exception\PositionAlreadyArchivedException;
+use App\Organization\Exception\PositionArchivedException;
 use App\Organization\Exception\PositionHasRelatedDataException;
+use App\Organization\Exception\PositionNameAlreadyTakenException;
 use App\Organization\Exception\PositionNotArchivedException;
 use App\Organization\Exception\PositionNotFoundException;
-use App\Organization\Form\LocationSaveType;
 use App\Organization\Form\PositionSaveType;
-use App\Organization\Service\LocationService;
 use App\Organization\Service\PositionService;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -50,7 +43,7 @@ final class PositionController extends AbstractController
         ]);
     }
 
-    #[Route(path: '/', name: 'list', requirements: ['id' => '\d+'], methods: ['GET'])]
+    #[Route(path: '/', name: 'list', methods: ['GET'])]
     public function list(): Response
     {
         $positions = $this->positionService->getAll();
@@ -60,6 +53,9 @@ final class PositionController extends AbstractController
         ]);
     }
 
+    /**
+     * @throws UniqueConstraintViolationException
+     */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
     public function create(Request $request): Response
     {
@@ -68,10 +64,14 @@ final class PositionController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $position = $this->positionService->create($dto);
-            $this->addFlash('success', 'Должность создана');
+            try {
+                $position = $this->positionService->create($dto);
+                $this->addFlash('success', 'Должность создана');
 
-            return $this->redirectToRoute('admin_position_index', ['id' => $position->getId()]);
+                return $this->redirectToRoute('admin_position_index', ['id' => $position->getId()]);
+            } catch (PositionNameAlreadyTakenException $e) {
+                $form->get('name')->addError(new FormError($e->getMessage()));
+            }
         }
 
         return $this->render('organization/admin/position/create.html.twig', [
@@ -81,6 +81,7 @@ final class PositionController extends AbstractController
 
     /**
      * @throws PositionNotFoundException
+     * @throws UniqueConstraintViolationException
      */
     #[Route(path: '/edit/{id}', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
@@ -92,7 +93,13 @@ final class PositionController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $this->positionService->update($position, $dto);
+            try {
+                $this->positionService->update($position, $dto);
+            } catch (PositionNameAlreadyTakenException $e) {
+                $form->get('name')->addError(new FormError($e->getMessage()));
+            } catch (PositionArchivedException $e) {
+                $this->addFlash('error', $e->getMessage());
+            }
             $this->addFlash('success', 'Данные должности обновлены');
 
             return $this->redirectToRoute('admin_position_index', ['id' => $position->getId()]);
@@ -116,12 +123,12 @@ final class PositionController extends AbstractController
             $this->positionService->delete($position);
             $this->addFlash('success', "Успешно удалена Должность с id $id");
 
-            return $this->redirectToRoute('location_list');
+            return $this->redirectToRoute('admin_position_list');
         } catch (PositionHasRelatedDataException $e) {
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('position_index', ['id' => $position->getId()]);
+        return $this->redirectToRoute('admin_position_index', ['id' => $position->getId()]);
     }
 
 

@@ -10,6 +10,7 @@ use App\Identity\Exception\UserAlreadyDeactivatedException;
 use App\Identity\Exception\UserHasActiveEmploymentException;
 use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Service\UserService;
+use Doctrine\DBAL\LockMode;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -62,7 +63,7 @@ final class UserController extends AbstractController
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');
         }
 
-        $user = $this->userService->getById($id);
+        $user = $this->userService->getById($id, LockMode::PESSIMISTIC_WRITE);
 
         try {
             if ($action === 'activate') {

@@ -44,8 +44,6 @@ final readonly class PositionService
         }
     }
 
-    //todo тут остановился 28.11 15:12
-
     /**
      * @throws UniqueConstraintViolationException
      * @throws PositionArchivedException
@@ -77,6 +75,7 @@ final readonly class PositionService
 
     /**
      * @throws PositionAlreadyArchivedException
+     * todo только isArchived().	Отказать, если по должности есть хотя бы одно назначение с endedAt === null как напишу EmployeeAsService
      */
     public function archive(Position $position): void
     {

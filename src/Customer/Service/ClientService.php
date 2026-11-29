@@ -102,7 +102,7 @@ final readonly class ClientService
             $this->entityManager->wrapInTransaction(function () use ($client): void
             {
                 $client->getUser()->removeRole(Role::CLIENT);
-                $this->clientRepository->remove($client);
+                $this->clientRepository->remove($client, false);
             });
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new ClientHasRelatedDataException();

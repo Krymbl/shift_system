@@ -10,7 +10,7 @@ use App\Organization\Exception\LocationAlreadyClosedException;
 use App\Organization\Exception\LocationClosedException;
 use App\Organization\Exception\LocationHasRelatedDataException;
 use App\Organization\Exception\LocationNameAlreadyTakenException;
-use App\Organization\Exception\LocationNotClosedException;
+use App\Organization\Exception\LocationAlreadyOpenException;
 use App\Organization\Exception\LocationNotFoundException;
 use App\Organization\Repository\LocationRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
@@ -82,6 +82,7 @@ final readonly class LocationService
 
     /**
      * @throws LocationAlreadyClosedException
+     * todo Проверить открытые смены, незавершённые задачи и открытые заказ-наряды. Учесть дату закрытия и последующие операции. Закрыть отделы и завершить назначения одной транзакцией. Сейчас точка может оказаться закрытой с действующими отделами. Как допишу Сервисы
      */
     public function close(Location $location): void
     {
@@ -92,11 +93,11 @@ final readonly class LocationService
     }
 
     /**
-     * @throws LocationNotClosedException
+     * @throws LocationAlreadyOpenException
      */
-    public function open(Location $location): void
+    public function reopen(Location $location): void
     {
-        if (!$location->isClosed()) throw new LocationNotClosedException();
+        if (!$location->isClosed()) throw new LocationAlreadyOpenException();
 
         $location->setClosedAt(null);
         $this->locationRepository->save($location);

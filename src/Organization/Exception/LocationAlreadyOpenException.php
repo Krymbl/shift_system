@@ -7,7 +7,7 @@ namespace App\Organization\Exception;
 use App\Common\Exception\AbstractBusinessException;
 use Symfony\Component\HttpFoundation\Response;
 
-final class LocationNotClosedException extends AbstractBusinessException
+final class LocationAlreadyOpenException extends AbstractBusinessException
 {
     protected const int STATUS_CODE = Response::HTTP_CONFLICT;
 

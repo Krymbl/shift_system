@@ -14,7 +14,7 @@ final class PositionSaveDto
         max: 255,
         maxMessage: 'Название должно содержать не больше {{ limit }} символов',
     )]
-    public string $name;
+    public ?string $name = null;
 
     public static function fromPosition(Position $position): self
     {

@@ -52,13 +52,13 @@ final class EmployeeController extends AbstractController
         ]);
     }
 
-    #[Route(path: '/', name: 'list', requirements: ['id' => '\d+'], methods: ['GET'])]
+    #[Route(path: '/', name: 'list', methods: ['GET'])]
     public function list(): Response
     {
-        $employee = $this->employeeService->getAll();
+        $employees = $this->employeeService->getAll();
 
         return $this->render('organization/admin/employee/list.html.twig', [
-            'employee' => $employee,
+            'employees' => $employees,
         ]);
     }
 
@@ -77,7 +77,7 @@ final class EmployeeController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 $employee = $this->employeeService->create($dto);
-                $this->addFlash('success', 'Клиент создан');
+                $this->addFlash('success', 'Сотрудник создан');
 
                 return $this->redirectToRoute('admin_employee_index', ['id' => $employee->getId()]);
             } catch (UserPhoneAlreadyTakenException $e) {
@@ -114,7 +114,7 @@ final class EmployeeController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 $this->employeeService->update($employee, $dto);
-                $this->addFlash('success', 'Данные клиента обновлены');
+                $this->addFlash('success', 'Данные сотрудника обновлены');
 
                 return $this->redirectToRoute('admin_employee_index', ['id' => $employee->getId()]);
             } catch (UserPhoneAlreadyTakenException $e) {
@@ -145,7 +145,7 @@ final class EmployeeController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 $employee = $this->employeeService->link($user);
-                $this->addFlash('success', 'Клиент создан');
+                $this->addFlash('success', 'Сотрудник привязан');
 
                 return $this->redirectToRoute('admin_employee_index', ['id' => $employee->getId()]);
             } catch (EmployeeAlreadyExistsException|UserDeactivatedException $e) {
@@ -171,7 +171,7 @@ final class EmployeeController extends AbstractController
             $this->employeeService->delete($employee);
             $this->addFlash('success', "Успешно удален сотрудник с id $id");
 
-            return $this->redirectToRoute('employee_list');
+            return $this->redirectToRoute('admin_employee_list');
         } catch (EmployeeHasRelatedDataException $e) {
             $this->addFlash('error', $e->getMessage());
         }
@@ -185,7 +185,7 @@ final class EmployeeController extends AbstractController
     #[Route(
         path: '/{action}/{id}',
         name: 'change_status',
-        requirements: ['action' => 'fire|reverse', 'id' => '\d+'],
+        requirements: ['action' => 'fire|reinstate', 'id' => '\d+'],
         methods: ['POST'],
     )]
     public function changeStatus(int $id, string $action, Request $request): Response
@@ -199,11 +199,11 @@ final class EmployeeController extends AbstractController
         $employee = $this->employeeService->getById($id);
 
         try {
-            if ($action === 'reverse') {
-                $this->employeeService->fire($employee);
+            if ($action === 'reinstate') {
+                $this->employeeService->reinstate($employee);
                 $message = 'Сотрудник восстановлен';
             } else {
-                $this->employeeService->reverseFire($employee);
+                $this->employeeService->fire($employee);
                 $message = 'Сотрудник уволен';
             }
 

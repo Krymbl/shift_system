@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Organization\Dto;
 
+use App\Common\Util\PhoneNormalizer;
 use App\Organization\Entity\Location;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -15,18 +16,20 @@ final class LocationSaveDto
         max: 255,
         maxMessage: 'Название должно содержать не больше {{ limit }} символов',
     )]
-    public string $name;
+    public ?string $name = null;
 
     #[Assert\NotBlank(message: 'Адрес обязателен')]
     #[Assert\Length(
         max: 255,
         maxMessage: 'Адрес должен содержать не больше {{ limit }} символов',
     )]
-    public string $address;
+    public ?string $address = null;
 
     #[Assert\Regex(pattern: '/^\+\d{11,15}$/',
         message: 'Проверьте номер телефона, например +7 900 255-45-36 или 8 900 255-45-36')]
-    public ?string $phone = null;
+    public ?string $phone = null {
+        set => PhoneNormalizer::normalize($value);
+    }
 
     public static function fromLocation(Location $location): self
     {

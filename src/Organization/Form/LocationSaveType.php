@@ -31,6 +31,7 @@ final class LocationSaveType extends AbstractType
             ])
             ->add('phone', TextType::class, [
                 'label' => 'Рабочий телефон',
+                'required' => false,
                 'attr' => [
                     'class' => 'phone-input',
                     'placeholder' => 'Введите номер телефона',

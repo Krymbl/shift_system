@@ -9,7 +9,7 @@ use App\Organization\Exception\LocationAlreadyClosedException;
 use App\Organization\Exception\LocationClosedException;
 use App\Organization\Exception\LocationHasRelatedDataException;
 use App\Organization\Exception\LocationNameAlreadyTakenException;
-use App\Organization\Exception\LocationNotClosedException;
+use App\Organization\Exception\LocationAlreadyOpenException;
 use App\Organization\Exception\LocationNotFoundException;
 use App\Organization\Form\LocationSaveType;
 use App\Organization\Service\LocationService;
@@ -42,13 +42,13 @@ final class LocationController extends AbstractController
         ]);
     }
 
-    #[Route(path: '/', name: 'list', requirements: ['id' => '\d+'], methods: ['GET'])]
+    #[Route(path: '/', name: 'list', methods: ['GET'])]
     public function list(): Response
     {
-        $location = $this->locationService->getAll();
+        $locations = $this->locationService->getAll();
 
         return $this->render('organization/admin/location/list.html.twig', [
-            'location' => $location,
+            'locations' => $locations,
         ]);
     }
 
@@ -121,18 +121,18 @@ final class LocationController extends AbstractController
             $this->locationService->delete($location);
             $this->addFlash('success', "Успешно удалена Точка с id $id");
 
-            return $this->redirectToRoute('location_list');
+            return $this->redirectToRoute('admin_location_list');
         } catch (LocationHasRelatedDataException $e) {
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('location_index', ['id' => $location->getId()]);
+        return $this->redirectToRoute('admin_location_index', ['id' => $location->getId()]);
     }
 
     #[Route(
         path: '/{action}/{id}',
         name: 'change_status',
-        requirements: ['action' => 'open|close', 'id' => '\d+'],
+        requirements: ['action' => 'reopen|close', 'id' => '\d+'],
         methods: ['POST'],
     )]
     public function changeStatus(int $id, string $action, Request $request): Response
@@ -146,8 +146,8 @@ final class LocationController extends AbstractController
         $location = $this->locationService->getById($id);
 
         try {
-            if ($action === 'open') {
-                $this->locationService->open($location);
+            if ($action === 'reopen') {
+                $this->locationService->reopen($location);
                 $message = 'Точка открыта';
             } else {
                 $this->locationService->close($location);
@@ -155,7 +155,7 @@ final class LocationController extends AbstractController
             }
 
             $this->addFlash('success', $message);
-        } catch (LocationAlreadyClosedException|LocationNotClosedException $e) {
+        } catch (LocationAlreadyClosedException|LocationAlreadyOpenException $e) {
             $this->addFlash('error', $e->getMessage());
         }
 
