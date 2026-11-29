@@ -125,7 +125,7 @@ final class LocationController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_location_index', ['id' => $location->getId()]);
+        return $this->redirectToRoute('admin_location_index', ['id' => $id]);
     }
 
     /**
