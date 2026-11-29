@@ -130,15 +130,13 @@ final class ClientController extends AbstractController
     #[Route(path: '/link/{userId}', name: 'link', requirements: ['userId' => '\d+'], methods: ['GET', 'POST'])]
     public function link(int $userId, Request $request): Response
     {
-        $user = $this->userService->getById($userId);
-
         $dto = new ClientLinkDto();
         $form = $this->createForm(ClientLinkType::class, $dto);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $client = $this->clientService->link($dto, $user);
+                $client = $this->clientService->link($dto, $userId);
                 $this->addFlash('success', 'Клиент создан');
 
                 return $this->redirectToRoute('admin_client_index', ['id' => $client->getId()]);
@@ -149,7 +147,7 @@ final class ClientController extends AbstractController
 
         return $this->render('customer/admin/client/link.html.twig', [
             'form' => $form,
-            'user' => UserDto::fromUser($user),
+            'user' => UserDto::fromUser($this->userService->getById($userId)),
         ]);
     }
 
@@ -160,9 +158,8 @@ final class ClientController extends AbstractController
     #[IsCsrfTokenValid(id: 'client_delete')] //todo отлавливать исключение в глоабльном хендлере
     public function delete(int $id): Response
     {
-        $client = $this->clientService->getById($id);
         try {
-            $this->clientService->delete($client);
+            $this->clientService->delete($id);
             $this->addFlash('success', "Успешно удален клиент с id $id");
 
             return $this->redirectToRoute('admin_client_list');
@@ -170,6 +167,6 @@ final class ClientController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('client_index', ['id' => $client->getId()]);
+        return $this->redirectToRoute('admin_client_index', ['id' => $id]);
     }
 }

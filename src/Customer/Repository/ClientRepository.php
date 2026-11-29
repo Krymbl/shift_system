@@ -8,6 +8,8 @@ use App\Customer\Entity\Client;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\Query;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -50,15 +52,21 @@ final class ClientRepository extends ServiceEntityRepository
     /**
      * С жадной подгрузкой юзера
      */
-    public function findByIdWithUser(int $id): ?Client
+    public function findByIdWithUser(int $id, ?LockMode $lockMode = null): ?Client
     {
-        return $this->createQueryBuilder('c')
+        $query = $this->createQueryBuilder('c')
             ->innerJoin('c.user', 'u')
             ->addSelect('u')
             ->where('c.id = :id')
             ->setParameter('id', $id)
-            ->getQuery()
-            ->getOneOrNullResult();
+            ->getQuery();
+
+        if ($lockMode !== null) {
+            $query->setLockMode($lockMode)
+                ->setHint(Query::HINT_REFRESH, true); //обновить поля объектов значениями из результата запроса
+        }
+
+        return $query->getOneOrNullResult();
     }
 
     /**

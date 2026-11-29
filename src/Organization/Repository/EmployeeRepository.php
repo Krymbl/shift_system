@@ -10,6 +10,7 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\Query;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -54,13 +55,19 @@ final class EmployeeRepository extends ServiceEntityRepository
      */
     public function findByIdWithUser(int $id, ?LockMode $lockMode = null): ?Employee
     {
-        return $this->createQueryBuilder('e')
+        $query = $this->createQueryBuilder('e')
             ->innerJoin('e.user', 'u')
             ->addSelect('u')
             ->where('e.id = :id')
             ->setParameter('id', $id)
-            ->getQuery()
-            ->getOneOrNullResult();
+            ->getQuery();
+
+        if ($lockMode !== null) {
+            $query->setLockMode($lockMode)
+                ->setHint(Query::HINT_REFRESH, true); //обновить поля объектов значениями из результата запроса
+        }
+
+        return $query->getOneOrNullResult();
     }
 
     /**

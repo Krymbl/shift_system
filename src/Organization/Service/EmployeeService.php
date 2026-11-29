@@ -94,7 +94,6 @@ final readonly class EmployeeService
                 $employee = new Employee(user: $user, hiredAt: new \DateTimeImmutable());
                 $user->addRole(Role::EMPLOYEE);
 
-
                 $this->employeeRepository->save($employee, false);
 
                 return $employee;
@@ -108,11 +107,13 @@ final readonly class EmployeeService
      * @throws EmployeeHasRelatedDataException
      * todo будто если есть у юзера еще и аккаунта клиента, то надо спрашивать, удалять только сотрудника или полностью учетку с акком клиента
      */
-    public function delete(Employee $employee): void
+    public function delete(int $id): void
     {
         try {
-            $this->entityManager->wrapInTransaction(function () use ($employee): void
+            $this->entityManager->wrapInTransaction(function () use ($id): void
             {
+                $employee = $this->getById($id, lockMode: LockMode::PESSIMISTIC_WRITE);
+
                 $employee->getUser()->removeRole(Role::EMPLOYEE);
                 $this->employeeRepository->remove($employee, false);
             });
@@ -123,10 +124,13 @@ final readonly class EmployeeService
 
     /**
      * @throws EmployeeAlreadyFiredException
+     * @throws EmployeeNotFoundException
      * todo Отказать при открытой смене как пропишу ShiftSeervice
      */
-    public function fire(Employee $employee): void
+    public function fire(int $id): void
     {
+        $employee = $this->getById($id);
+
         if ($employee->isFired()) throw new EmployeeAlreadyFiredException();
 
         $employee->setFiredAt(new \DateTimeImmutable());
@@ -137,10 +141,8 @@ final readonly class EmployeeService
      * @throws EmployeeNotFiredException
      * @throws UserDeactivatedException
      */
-    public function reinstate(Employee $employee): void
+    public function reinstate(int $employeeId): void
     {
-        $employeeId = $employee->getId();
-
         $this->entityManager->wrapInTransaction(function () use ($employeeId): void {
             $employee = $this->getById($employeeId, lockMode: LockMode::PESSIMISTIC_WRITE);
 
@@ -159,7 +161,7 @@ final readonly class EmployeeService
     public function getById(int $id, bool $withUser = true, ?LockMode $lockMode = null): Employee
     {
         $employee = $withUser
-            ? $this->employeeRepository->findByIdWithUser($id)
+            ? $this->employeeRepository->findByIdWithUser($id, $lockMode)
             : $this->employeeRepository->find($id, $lockMode);
 
         if ($employee === null) {

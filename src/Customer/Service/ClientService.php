@@ -20,6 +20,7 @@ use App\Identity\Exception\UserHasRelatedDataException;
 use App\Identity\Service\UserService;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class ClientService
@@ -76,51 +77,58 @@ final readonly class ClientService
      * @throws UniqueConstraintViolationException
      * @throws UserDeactivatedException
      */
-    public function link(ClientLinkDto $dto, User $user): Client
+    public function link(ClientLinkDto $dto, int $userId): Client
     {
-        if ($this->clientRepository->findOneBy(['user' => $user]) !== null) {
-            throw new ClientAlreadyExistsException();
-        }
-
-        $this->userService->ensureActive($user);
-
-        $client = new Client(user: $user, note: $dto->note);
-        $user->addRole(Role::CLIENT);
         try {
-            $this->clientRepository->save($client);
+            return $this->entityManager->wrapInTransaction(function () use ($dto, $userId): Client
+            {
+                $user = $this->userService->getById($userId, LockMode::PESSIMISTIC_WRITE);
+
+                if ($this->clientRepository->findOneBy(['user' => $user]) !== null) {
+                    throw new ClientAlreadyExistsException();
+                }
+
+                $this->userService->ensureActive($user);
+
+                $client = new Client(user: $user, note: $dto->note);
+                $user->addRole(Role::CLIENT);
+
+                $this->clientRepository->save($client, false);
+
+                return $client;
+            });
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
-
-        return $client;
     }
 
     /**
      * @throws ClientHasRelatedDataException
      * todo будто если есть у юзера еще и аккаунта сотрудника, то надо спрашивать, удалять только клиента или полностью учетку с акком сотрудника
      */
-    public function delete(Client $client): void
+    public function delete(int $id): void
     {
         try {
-            $this->entityManager->wrapInTransaction(function () use ($client): void
+            $this->entityManager->wrapInTransaction(function () use ($id): void
             {
+                $client = $this->getById($id, lockMode: LockMode::PESSIMISTIC_WRITE);
+
                 $client->getUser()->removeRole(Role::CLIENT);
                 $this->clientRepository->remove($client, false);
             });
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new ClientHasRelatedDataException($e);
         }
-
     }
 
     /**
      * @throws ClientNotFoundException
      */
-    public function getById(int $id, bool $withUser = true): Client
+    public function getById(int $id, bool $withUser = true, ?LockMode $lockMode = null): Client
     {
         $client = $withUser
-            ? $this->clientRepository->findByIdWithUser($id)
-            : $this->clientRepository->find($id);
+            ? $this->clientRepository->findByIdWithUser($id, $lockMode)
+            : $this->clientRepository->find($id, $lockMode);
 
         if ($client === null) {
             throw new ClientNotFoundException($id);

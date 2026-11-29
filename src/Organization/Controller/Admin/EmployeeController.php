@@ -136,8 +136,6 @@ final class EmployeeController extends AbstractController
     #[Route(path: '/link/{userId}', name: 'link', requirements: ['userId' => '\d+'], methods: ['GET', 'POST'])]
     public function link(int $userId, Request $request): Response
     {
-        $user = $this->userService->getById($userId);
-
         $dto = new EmployeeLinkDto();
         $form = $this->createForm(EmployeeLinkType::class, $dto);
         $form->handleRequest($request);
@@ -155,7 +153,7 @@ final class EmployeeController extends AbstractController
 
         return $this->render('organization/admin/employee/link.html.twig', [
             'form' => $form,
-            'user' => UserDto::fromUser($user),
+            'user' => UserDto::fromUser($this->userService->getById($userId)),
         ]);
     }
 
@@ -166,9 +164,8 @@ final class EmployeeController extends AbstractController
     #[IsCsrfTokenValid(id: 'employee_delete')] //todo отлавливать исключение в глоабльном хендлере
     public function delete(int $id): Response
     {
-        $employee = $this->employeeService->getById($id);
         try {
-            $this->employeeService->delete($employee);
+            $this->employeeService->delete($id);
             $this->addFlash('success', "Успешно удален сотрудник с id $id");
 
             return $this->redirectToRoute('admin_employee_list');
@@ -176,7 +173,7 @@ final class EmployeeController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_employee_index', ['id' => $employee->getId()]);
+        return $this->redirectToRoute('admin_employee_index', ['id' => $id]);
     }
 
     /**
@@ -196,14 +193,12 @@ final class EmployeeController extends AbstractController
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');
         }
 
-        $employee = $this->employeeService->getById($id);
-
         try {
             if ($action === 'reinstate') {
-                $this->employeeService->reinstate($employee);
+                $this->employeeService->reinstate($id);
                 $message = 'Сотрудник восстановлен';
             } else {
-                $this->employeeService->fire($employee);
+                $this->employeeService->fire($id);
                 $message = 'Сотрудник уволен';
             }
 
