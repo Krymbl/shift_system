@@ -70,11 +70,12 @@ final readonly class LocationService
 
     /**
      * @throws LocationHasRelatedDataException
+     * @throws LocationNotFoundException
      */
-    public function delete(Location $location): void
+    public function delete(int $id): void
     {
         try {
-            $this->locationRepository->remove($location);
+            $this->locationRepository->remove($this->getById($id));
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new LocationHasRelatedDataException($e);
         }
@@ -82,10 +83,13 @@ final readonly class LocationService
 
     /**
      * @throws LocationAlreadyClosedException
+     * @throws LocationNotFoundException
      * todo Проверить открытые смены, незавершённые задачи и открытые заказ-наряды. Учесть дату закрытия и последующие операции. Закрыть отделы и завершить назначения одной транзакцией. Сейчас точка может оказаться закрытой с действующими отделами. Как допишу Сервисы
      */
-    public function close(Location $location): void
+    public function close(int $id): void
     {
+        $location = $this->getById($id);
+
         if ($location->isClosed()) throw new LocationAlreadyClosedException();
 
         $location->setClosedAt(new \DateTimeImmutable());
@@ -94,9 +98,12 @@ final readonly class LocationService
 
     /**
      * @throws LocationAlreadyOpenException
+     * @throws LocationNotFoundException
      */
-    public function reopen(Location $location): void
+    public function reopen(int $id): void
     {
+        $location = $this->getById($id);
+
         if (!$location->isClosed()) throw new LocationAlreadyOpenException();
 
         $location->setClosedAt(null);

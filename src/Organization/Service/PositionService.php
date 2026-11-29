@@ -63,11 +63,12 @@ final readonly class PositionService
 
     /**
      * @throws PositionHasRelatedDataException
+     * @throws PositionNotFoundException
      */
-    public function delete(Position $position): void
+    public function delete(int $id): void
     {
         try {
-            $this->positionRepository->remove($position);
+            $this->positionRepository->remove($this->getById($id));
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new PositionHasRelatedDataException($e);
         }
@@ -75,10 +76,13 @@ final readonly class PositionService
 
     /**
      * @throws PositionAlreadyArchivedException
-     * todo только isArchived().	Отказать, если по должности есть хотя бы одно назначение с endedAt === null как напишу EmployeeAsService
+     * @throws PositionNotFoundException
+     * todo только isArchived().    Отказать, если по должности есть хотя бы одно назначение с endedAt === null как напишу EmployeeAsService
      */
-    public function archive(Position $position): void
+    public function archive(int $id): void
     {
+        $position = $this->getById($id);
+
         if ($position->isArchived()) throw new PositionAlreadyArchivedException();
 
         $position->setArchivedAt(new \DateTimeImmutable());
@@ -87,9 +91,12 @@ final readonly class PositionService
 
     /**
      * @throws PositionNotArchivedException
+     * @throws PositionNotFoundException
      */
-    public function unarchive(Position $position): void
+    public function unarchive(int $id): void
     {
+        $position = $this->getById($id);
+
         if (!$position->isArchived()) throw new PositionNotArchivedException();
 
         $position->setArchivedAt(null);

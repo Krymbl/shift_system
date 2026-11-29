@@ -116,9 +116,8 @@ final class LocationController extends AbstractController
     #[IsCsrfTokenValid(id: 'location_delete')]
     public function delete(int $id): Response
     {
-        $location = $this->locationService->getById($id);
         try {
-            $this->locationService->delete($location);
+            $this->locationService->delete($id);
             $this->addFlash('success', "Успешно удалена Точка с id $id");
 
             return $this->redirectToRoute('admin_location_list');
@@ -129,6 +128,9 @@ final class LocationController extends AbstractController
         return $this->redirectToRoute('admin_location_index', ['id' => $location->getId()]);
     }
 
+    /**
+     * @throws LocationNotFoundException
+     */
     #[Route(
         path: '/{action}/{id}',
         name: 'change_status',
@@ -143,14 +145,12 @@ final class LocationController extends AbstractController
             throw $this->createAccessDeniedException('Недействительный CSRF-токен.');
         }
 
-        $location = $this->locationService->getById($id);
-
         try {
             if ($action === 'reopen') {
-                $this->locationService->reopen($location);
+                $this->locationService->reopen($id);
                 $message = 'Точка открыта';
             } else {
-                $this->locationService->close($location);
+                $this->locationService->close($id);
                 $message = 'Точка закрыта';
             }
 

@@ -117,9 +117,8 @@ final class PositionController extends AbstractController
     #[IsCsrfTokenValid(id: 'position_delete')]
     public function delete(int $id): Response
     {
-        $position = $this->positionService->getById($id);
         try {
-            $this->positionService->delete($position);
+            $this->positionService->delete($id);
             $this->addFlash('success', "Успешно удалена Должность с id $id");
 
             return $this->redirectToRoute('admin_position_list');
@@ -127,7 +126,7 @@ final class PositionController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_position_index', ['id' => $position->getId()]);
+        return $this->redirectToRoute('admin_position_index', ['id' => $id]);
     }
 
 
@@ -148,14 +147,12 @@ final class PositionController extends AbstractController
             throw $this->createAccessDeniedException('Недействительный CSRF-токен.');
         }
 
-        $position = $this->positionService->getById($id);
-
         try {
             if ($action === 'unarchive') {
-                $this->positionService->unarchive($position);
+                $this->positionService->unarchive($id);
                 $message = 'Должность открыта';
             } else {
-                $this->positionService->archive($position);
+                $this->positionService->archive($id);
                 $message = 'Должность закрыта';
             }
 
