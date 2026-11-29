@@ -105,7 +105,7 @@ final readonly class ClientService
                 $this->clientRepository->remove($client, false);
             });
         } catch (ForeignKeyConstraintViolationException $e) {
-            throw new ClientHasRelatedDataException();
+            throw new ClientHasRelatedDataException($e);
         }
 
     }

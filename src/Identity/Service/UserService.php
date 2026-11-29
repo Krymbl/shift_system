@@ -23,6 +23,7 @@ use App\Organization\Repository\EmployeeRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\EntityManager;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final readonly class UserService
@@ -37,6 +38,7 @@ final readonly class UserService
         private UserRepository $userRepository,
         private EmployeeRepository $employeeRepository,
         private UserPasswordHasherInterface $passwordHasher,
+        private EntityManager $entityManager,
     )
     {
     }
@@ -121,28 +123,33 @@ final readonly class UserService
     /**
      * @throws UserAlreadyDeactivatedException
      * @throws UserHasActiveEmploymentException
-     * todo проверить, что сотрудник не уволен
+     * @throws UserNotFoundException
      */
-    public function deactivate(User $user): void
+    public function deactivate(int $id): void
     {
-        if ($user->isDeactivated()) {
-            throw new UserAlreadyDeactivatedException();
-        }
+        $this->entityManager->wrapInTransaction(function () use ($id): void {
+            $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
-        if ($this->employeeRepository->hasActiveEmployment($user)) {
-            throw new UserHasActiveEmploymentException();
-        }
+            if ($user->isDeactivated()) {
+                throw new UserAlreadyDeactivatedException();
+            }
 
-        $user->setDeactivatedAt(new \DateTimeImmutable());
-        $this->userRepository->save($user);
+            if ($this->employeeRepository->hasActiveEmployment($user)) {
+                throw new UserHasActiveEmploymentException();
+            }
+
+            $user->setDeactivatedAt(new \DateTimeImmutable());
+        });
     }
 
     /**
      * @throws UserAlreadyActiveException
-     * todo проверить, что сотрудник не уволен
+     * @throws UserNotFoundException
      */
-    public function activate(User $user): void
+    public function activate(int $id): void
     {
+        $user = $this->getById($id);
+
         if (!$user->isDeactivated()) {
             throw new UserAlreadyActiveException();
         }

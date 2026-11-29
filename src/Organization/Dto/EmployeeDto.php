@@ -18,7 +18,7 @@ final class EmployeeDto
     public ?string $patronymic = null;
     public ?\DateTimeImmutable $birthday = null;
     public ?Gender $gender = null;
-    public int $balance;
+    public float $balance;
     public \DateTimeImmutable $hiredAt;
     public ?\DateTimeImmutable $firedAt = null;
 
@@ -27,7 +27,6 @@ final class EmployeeDto
         $self = new self();
 
         $user = $employee->getUser();
-        $self->id = $user->getId();
         $self->email = $user->getEmail();
         $self->phone = $user->getPhone();
         $self->lastName = $user->getLastName();
@@ -35,6 +34,8 @@ final class EmployeeDto
         $self->patronymic = $user->getPatronymic();
         $self->birthday = $user->getBirthday();
         $self->gender = $user->getGender();
+
+        $self->id = $employee->getId();
         $self->balance = $employee->getFormattedBalance();
         $self->hiredAt = $employee->getHiredAt();
         $self->firedAt = $employee->getFiredAt();

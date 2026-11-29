@@ -144,7 +144,7 @@ final class EmployeeController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $employee = $this->employeeService->link($user);
+                $employee = $this->employeeService->link($userId);
                 $this->addFlash('success', 'Сотрудник привязан');
 
                 return $this->redirectToRoute('admin_employee_index', ['id' => $employee->getId()]);
@@ -153,7 +153,7 @@ final class EmployeeController extends AbstractController
             }
         }
 
-        return $this->render('customer/admin/employee/link.html.twig', [
+        return $this->render('organization/admin/employee/link.html.twig', [
             'form' => $form,
             'user' => UserDto::fromUser($user),
         ]);

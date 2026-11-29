@@ -48,7 +48,7 @@ final class PositionController extends AbstractController
     {
         $positions = $this->positionService->getAll();
 
-        return $this->render('organization/admin/positions/list.html.twig', [
+        return $this->render('organization/admin/position/list.html.twig', [
             'positions' => $positions,
         ]);
     }
@@ -95,15 +95,14 @@ final class PositionController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 $this->positionService->update($position, $dto);
+                $this->addFlash('success', 'Данные должности обновлены');
+
+                return $this->redirectToRoute('admin_position_index', ['id' => $position->getId()]);
             } catch (PositionNameAlreadyTakenException $e) {
                 $form->get('name')->addError(new FormError($e->getMessage()));
             } catch (PositionArchivedException $e) {
                 $this->addFlash('error', $e->getMessage());
             }
-            $this->addFlash('success', 'Данные должности обновлены');
-
-            return $this->redirectToRoute('admin_position_index', ['id' => $position->getId()]);
-
         }
 
         return $this->render('organization/admin/position/edit.html.twig', [

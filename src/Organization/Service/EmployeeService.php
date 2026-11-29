@@ -23,6 +23,7 @@ use App\Organization\Exception\EmployeeNotFoundException;
 use App\Organization\Repository\EmployeeRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class EmployeeService
@@ -77,23 +78,29 @@ final readonly class EmployeeService
      * @throws EmployeeAlreadyExistsException
      * @throws UserDeactivatedException
      */
-    public function link(User $user): Employee
+    public function link(int $userId): Employee
     {
-        if ($this->employeeRepository->findOneBy(['user' => $user]) !== null) {
-            throw new EmployeeAlreadyExistsException();
-        }
+        return $this->entityManager->wrapInTransaction(function () use ($userId): Employee
+        {
+            $user = $this->userService->getById($userId, LockMode::PESSIMISTIC_WRITE);
 
-        $this->userService->ensureActive($user);
+            if ($this->employeeRepository->findOneBy(['user' => $user]) !== null) {
+                throw new EmployeeAlreadyExistsException();
+            }
 
-        $employee = new Employee(user: $user, hiredAt: new \DateTimeImmutable());
-        $user->addRole(Role::EMPLOYEE);
-        try {
-            $this->employeeRepository->save($employee);
-        } catch (UniqueConstraintViolationException $e) {
-            throw $this->mapUniqueViolation($e);
-        }
+            $this->userService->ensureActive($user);
 
-        return $employee;
+            $employee = new Employee(user: $user, hiredAt: new \DateTimeImmutable());
+            $user->addRole(Role::EMPLOYEE);
+
+            try {
+                $this->employeeRepository->save($employee, false);
+            } catch (UniqueConstraintViolationException $e) {
+                throw $this->mapUniqueViolation($e);
+            }
+
+            return $employee;
+        });
     }
 
     /**
@@ -109,7 +116,7 @@ final readonly class EmployeeService
                 $this->employeeRepository->remove($employee, false);
             });
         } catch (ForeignKeyConstraintViolationException $e) {
-            throw new EmployeeHasRelatedDataException();
+            throw new EmployeeHasRelatedDataException($e);
         }
     }
 

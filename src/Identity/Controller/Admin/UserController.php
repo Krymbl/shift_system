@@ -63,14 +63,12 @@ final class UserController extends AbstractController
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');
         }
 
-        $user = $this->userService->getById($id, LockMode::PESSIMISTIC_WRITE);
-
         try {
             if ($action === 'activate') {
-                $this->userService->activate($user);
+                $this->userService->activate($id);
                 $message = 'Пользователь активирован';
             } else {
-                $this->userService->deactivate($user);
+                $this->userService->deactivate($id);
                 $message = 'Пользователь деактивирован';
             }
 
