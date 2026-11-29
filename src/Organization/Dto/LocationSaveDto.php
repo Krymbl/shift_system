@@ -10,7 +10,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 //todo обрабатывать уникальность имени
 final class LocationSaveDto
 {
-    #[Assert\NotBlank(message: 'Имя обязательно')]
+    #[Assert\NotBlank(message: 'Название обязательно')]
     #[Assert\Length(
         max: 255,
         maxMessage: 'Название должно содержать не больше {{ limit }} символов',

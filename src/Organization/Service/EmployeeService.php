@@ -7,17 +7,21 @@ namespace App\Organization\Service;
 use App\Customer\Exception\ClientAlreadyExistsException;
 use App\Identity\Entity\User;
 use App\Identity\Enum\Role;
-use App\Identity\Exception\EmailAlreadyTakenException;
-use App\Identity\Exception\PhoneAlreadyTakenException;
+use App\Identity\Exception\UserDeactivatedException;
+use App\Identity\Exception\UserEmailAlreadyTakenException;
+use App\Identity\Exception\UserPhoneAlreadyTakenException;
 use App\Identity\Exception\UserHasRelatedDataException;
 use App\Identity\Service\UserService;
 use App\Organization\Dto\EmployeeSaveDto;
 use App\Organization\Entity\Employee;
 use App\Organization\Exception\EmployeeAlreadyExistsException;
 use App\Organization\Exception\EmployeeAlreadyFiredException;
+use App\Organization\Exception\EmployeeFiredException;
+use App\Organization\Exception\EmployeeHasRelatedDataException;
 use App\Organization\Exception\EmployeeNotFiredException;
 use App\Organization\Exception\EmployeeNotFoundException;
 use App\Organization\Repository\EmployeeRepository;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -35,8 +39,8 @@ final readonly class EmployeeService
     }
 
     /**
-     * @throws PhoneAlreadyTakenException
-     * @throws EmailAlreadyTakenException
+     * @throws UserPhoneAlreadyTakenException
+     * @throws UserEmailAlreadyTakenException
      * @throws UniqueConstraintViolationException
      */
     public function create(EmployeeSaveDto $dto): Employee
@@ -57,23 +61,29 @@ final readonly class EmployeeService
     }
 
     /**
-     * @throws PhoneAlreadyTakenException
+     * @throws UserPhoneAlreadyTakenException
      * @throws UniqueConstraintViolationException
+     * @throws UserDeactivatedException
+     * @throws EmployeeFiredException
      */
     public function update(Employee $employee, EmployeeSaveDto $dto): void
     {
+        $this->ensureHire($employee);
         $this->userService->update($employee->getUser(), $dto->userSaveDto);
     }
 
     /**
      * @throws UniqueConstraintViolationException
      * @throws EmployeeAlreadyExistsException
+     * @throws UserDeactivatedException
      */
     public function link(User $user): Employee
     {
         if ($this->employeeRepository->findOneBy(['user' => $user]) !== null) {
             throw new EmployeeAlreadyExistsException();
         }
+
+        $this->userService->ensureActive($user);
 
         $employee = new Employee(user: $user, hiredAt: new \DateTimeImmutable());
         $user->addRole(Role::EMPLOYEE);
@@ -87,20 +97,20 @@ final readonly class EmployeeService
     }
 
     /**
-     * @noinspection PhpDocRedundantThrowsInspection
-     * @throws UserHasRelatedDataException
-     * todo прокидывать EmployeeHasReleatedDataException
+     * @throws EmployeeHasRelatedDataException
      * todo будто если есть у юзера еще и аккаунта клиента, то надо спрашивать, удалять только сотрудника или полностью учетку с акком клиента
      */
     public function delete(Employee $employee): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($employee): void
-        {
-            $user = $employee->getUser();
-
-            $this->employeeRepository->remove($employee);
-            $this->userService->delete($user);
-        });
+        try {
+            $this->entityManager->wrapInTransaction(function () use ($employee): void
+            {
+                $employee->getUser()->removeRole(Role::CLIENT);
+                $this->employeeRepository->remove($employee);
+            });
+        } catch (ForeignKeyConstraintViolationException $e) {
+            throw new EmployeeHasRelatedDataException();
+        }
     }
 
     /**
@@ -108,21 +118,22 @@ final readonly class EmployeeService
      */
     public function fire(Employee $employee): void
     {
-        if ($employee->isFired()) {
-            throw new EmployeeAlreadyFiredException();
-        }
+        if ($employee->isFired()) throw new EmployeeAlreadyFiredException();
+
         $employee->setFiredAt(new \DateTimeImmutable());
         $this->employeeRepository->save($employee);
     }
 
     /**
      * @throws EmployeeNotFiredException
+     * @throws UserDeactivatedException
      */
     public function reverseFire(Employee $employee): void
     {
-        if (!$employee->isFired()) {
-            throw new EmployeeNotFiredException();
-        }
+        if (!$employee->isFired()) throw new EmployeeNotFiredException();
+
+        if ($employee->getUser()->isDeactivated()) throw new UserDeactivatedException();
+
         $employee->setFiredAt(null);
         $this->employeeRepository->save($employee);
     }
@@ -157,10 +168,10 @@ final readonly class EmployeeService
     /**
      * @throws UniqueConstraintViolationException
      */
-    public function mapUniqueViolation(UniqueConstraintViolationException $e): ClientAlreadyExistsException
+    public function mapUniqueViolation(UniqueConstraintViolationException $e): EmployeeAlreadyExistsException
     {
         /**
-         * @var class-string<ClientAlreadyExistsException> $exceptionClass
+         * @var class-string<EmployeeAlreadyExistsException> $exceptionClass
          */
         foreach (self::UNIQUE_EXCEPTIONS as $indexName => $exceptionClass) {
             if (str_contains($e->getMessage(), $indexName)) {
@@ -169,5 +180,15 @@ final readonly class EmployeeService
         }
 
         throw $e;
+    }
+
+    /**
+     * @throws EmployeeFiredException
+     */
+    private function ensureHire(Employee $employee): void
+    {
+        if ($employee->isFired()) {
+            throw new EmployeeFiredException();
+        }
     }
 }

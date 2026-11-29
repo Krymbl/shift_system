@@ -1,0 +1,146 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Organization\Service;
+
+use App\Organization\Dto\PositionSaveDto;
+use App\Organization\Entity\Position;
+use App\Organization\Exception\PositionAlreadyArchivedException;
+use App\Organization\Exception\PositionArchivedException;
+use App\Organization\Exception\PositionHasRelatedDataException;
+use App\Organization\Exception\PositionNameAlreadyTakenException;
+use App\Organization\Exception\PositionNotArchivedException;
+use App\Organization\Exception\PositionNotFoundException;
+use App\Organization\Repository\PositionRepository;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+
+final readonly class PositionService
+{
+
+    private const array UNIQUE_EXCEPTIONS = [
+        'position_name_lower_uniq' => PositionNameAlreadyTakenException::class,
+    ];
+
+    public function __construct(
+        private PositionRepository $positionRepository
+    ) {
+    }
+
+    /**
+     * @throws UniqueConstraintViolationException
+     * @throws PositionNameAlreadyTakenException
+     */
+    public function create(PositionSaveDto $dto): Position
+    {
+        try {
+            $position = new Position($dto->name);
+            $this->positionRepository->save($position);
+
+            return $position;
+        } catch (UniqueConstraintViolationException $e) {
+            throw $this->mapUniqueViolation($e);
+        }
+    }
+
+    //todo тут остановился 28.11 15:12
+
+    /**
+     * @throws UniqueConstraintViolationException
+     * @throws PositionArchivedException
+     * @throws PositionNameAlreadyTakenException
+     */
+    public function update(Position $position, PositionSaveDto $dto): void
+    {
+        $this->ensureActive($position);
+
+        try {
+            $position->setName($dto->name);
+            $this->positionRepository->save($position);
+        } catch (UniqueConstraintViolationException $e) {
+            throw $this->mapUniqueViolation($e);
+        }
+    }
+
+    /**
+     * @throws PositionHasRelatedDataException
+     */
+    public function delete(Position $position): void
+    {
+        try {
+            $this->positionRepository->remove($position);
+        } catch (ForeignKeyConstraintViolationException $e) {
+            throw new PositionHasRelatedDataException($e);
+        }
+    }
+
+    /**
+     * @throws PositionAlreadyArchivedException
+     */
+    public function archive(Position $position): void
+    {
+        if ($position->isArchived()) throw new PositionAlreadyArchivedException();
+
+        $position->setArchivedAt(new \DateTimeImmutable());
+        $this->positionRepository->save($position);
+    }
+
+    /**
+     * @throws PositionNotArchivedException
+     */
+    public function unarchive(Position $position): void
+    {
+        if (!$position->isArchived()) throw new PositionNotArchivedException();
+
+        $position->setArchivedAt(null);
+        $this->positionRepository->save($position);
+    }
+
+    /**
+     * @throws PositionNotFoundException
+     */
+    public function getById(int $id): Position
+    {
+        $position = $this->positionRepository->find($id);
+
+        if (null === $position) {
+            throw new PositionNotFoundException;
+        }
+
+        return $position;
+    }
+
+    /**
+     * @return list<Position>
+     */
+    public function getAll(): array
+    {
+        return $this->positionRepository->findAll();
+    }
+
+    /**
+     * @throws UniqueConstraintViolationException
+     */
+    public function mapUniqueViolation(UniqueConstraintViolationException $e): PositionNameAlreadyTakenException
+    {
+        /**
+         * @var class-string<PositionNameAlreadyTakenException> $exceptionClass
+         */
+        foreach (self::UNIQUE_EXCEPTIONS as $indexName => $exceptionClass) {
+            if (str_contains($e->getMessage(), $indexName)) {
+                return new $exceptionClass($e);
+            }
+        }
+
+        throw $e;
+    }
+
+    /**
+     * @throws PositionArchivedException
+     */
+    private function ensureActive(Position $position): void
+    {
+        if ($position->isArchived()) throw new PositionArchivedException();
+    }
+}

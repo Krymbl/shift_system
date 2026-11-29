@@ -7,6 +7,7 @@ namespace App\Organization\Service;
 use App\Organization\Dto\LocationSaveDto;
 use App\Organization\Entity\Location;
 use App\Organization\Exception\LocationAlreadyClosedException;
+use App\Organization\Exception\LocationClosedException;
 use App\Organization\Exception\LocationHasRelatedDataException;
 use App\Organization\Exception\LocationNameAlreadyTakenException;
 use App\Organization\Exception\LocationNotClosedException;
@@ -50,9 +51,12 @@ final readonly class LocationService
     /**
      * @throws UniqueConstraintViolationException
      * @throws LocationNameAlreadyTakenException
+     * @throws LocationClosedException
      */
     public function update(Location $location, LocationSaveDto $dto): void
     {
+        $this->ensureOpen($location);
+
         try {
             $location->setName($dto->name);
             $location->setAddress($dto->address);
@@ -65,7 +69,6 @@ final readonly class LocationService
     }
 
     /**
-     * Вызывается только суперадмином в крайних случаях
      * @throws LocationHasRelatedDataException
      */
     public function delete(Location $location): void
@@ -106,9 +109,7 @@ final readonly class LocationService
     {
         $location = $this->locationRepository->find($id);
 
-        if (null === $location) {
-            throw new LocationNotFoundException;
-        }
+        if (null === $location) throw new LocationNotFoundException;
 
         return $location;
     }
@@ -136,5 +137,15 @@ final readonly class LocationService
         }
 
         throw $e;
+    }
+
+    /**
+     * @throws LocationClosedException
+     */
+    private function ensureOpen(Location $location): void
+    {
+        if ($location->isClosed()) {
+            throw new LocationClosedException();
+        }
     }
 }

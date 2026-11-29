@@ -6,6 +6,8 @@ namespace App\Organization\Repository;
 
 use App\Organization\Entity\Position;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -18,6 +20,10 @@ final class PositionRepository extends ServiceEntityRepository
         parent::__construct($registry, Position::class);
     }
 
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws UniqueConstraintViolationException
+     */
     public function save(Position $position, bool $flush = true): void
     {
         $this->getEntityManager()->persist($position);
@@ -27,6 +33,11 @@ final class PositionRepository extends ServiceEntityRepository
         }
     }
 
+    /**
+     * Вызывается только суперадмином в крайних случаях
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws ForeignKeyConstraintViolationException При нарушении внешнего ключа
+     */
     public function remove(Position $position, bool $flush = true): void
     {
         $this->getEntityManager()->remove($position);

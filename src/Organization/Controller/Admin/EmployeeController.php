@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace App\Organization\Controller\Admin;
 
-use App\Customer\Service\ClientService;
 use App\Identity\Dto\UserDto;
-use App\Identity\Exception\EmailAlreadyTakenException;
-use App\Identity\Exception\PhoneAlreadyTakenException;
-use App\Identity\Exception\UserHasRelatedDataException;
+use App\Identity\Exception\UserDeactivatedException;
+use App\Identity\Exception\UserEmailAlreadyTakenException;
+use App\Identity\Exception\UserNotFoundException;
+use App\Identity\Exception\UserPhoneAlreadyTakenException;
 use App\Identity\Service\UserService;
 use App\Organization\Dto\EmployeeDto;
 use App\Organization\Dto\EmployeeLinkDto;
 use App\Organization\Dto\EmployeeSaveDto;
-use App\Organization\Entity\Employee;
 use App\Organization\Exception\EmployeeAlreadyExistsException;
+use App\Organization\Exception\EmployeeAlreadyFiredException;
+use App\Organization\Exception\EmployeeFiredException;
+use App\Organization\Exception\EmployeeHasRelatedDataException;
+use App\Organization\Exception\EmployeeNotFiredException;
 use App\Organization\Exception\EmployeeNotFoundException;
 use App\Organization\Form\EmployeeLinkType;
 use App\Organization\Form\EmployeeSaveType;
@@ -27,7 +30,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
-#[Route(path: '/admin/employee', name: 'admin_employee_', methods: ['GET', 'POST'])]
+#[Route(path: '/admin/employee', name: 'admin_employee_')]
 final class EmployeeController extends AbstractController
 {
     public function __construct(
@@ -49,7 +52,7 @@ final class EmployeeController extends AbstractController
         ]);
     }
 
-    #[Route(path: '/list', name: 'list', requirements: ['id' => '\d+'], methods: ['GET'])]
+    #[Route(path: '/', name: 'list', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function list(): Response
     {
         $employee = $this->employeeService->getAll();
@@ -76,10 +79,10 @@ final class EmployeeController extends AbstractController
                 $employee = $this->employeeService->create($dto);
                 $this->addFlash('success', 'Клиент создан');
 
-                return $this->redirectToRoute('employee_index', ['id' => $employee->getId()]);
-            } catch (PhoneAlreadyTakenException $e) {
+                return $this->redirectToRoute('admin_employee_index', ['id' => $employee->getId()]);
+            } catch (UserPhoneAlreadyTakenException $e) {
                 $form->get('userSaveDto')->get('phone')->addError(new FormError($e->getMessage()));
-            } catch (EmailAlreadyTakenException $e) {
+            } catch (UserEmailAlreadyTakenException $e) {
                 $this->addFlash(
                     'notice',
                     'Аккаунт с такой почтой уже существует, привязать клиента к этому аккаунту?'
@@ -93,6 +96,10 @@ final class EmployeeController extends AbstractController
         ]);
     }
 
+    /**
+     * @throws UniqueConstraintViolationException
+     * @throws EmployeeNotFoundException
+     */
     #[Route(path: '/edit/{id}', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
@@ -109,9 +116,11 @@ final class EmployeeController extends AbstractController
                 $this->employeeService->update($employee, $dto);
                 $this->addFlash('success', 'Данные клиента обновлены');
 
-                return $this->redirectToRoute('employee_index', ['id' => $employee->getId()]);
-            } catch (PhoneAlreadyTakenException $e) {
+                return $this->redirectToRoute('admin_employee_index', ['id' => $employee->getId()]);
+            } catch (UserPhoneAlreadyTakenException $e) {
                 $form->get('userSaveDto')->get('phone')->addError(new FormError($e->getMessage()));
+            } catch (UserDeactivatedException|EmployeeFiredException $e) {
+                $this->addFlash('error', $e->getMessage());
             }
         }
 
@@ -120,6 +129,10 @@ final class EmployeeController extends AbstractController
         ]);
     }
 
+    /**
+     * @throws UserNotFoundException
+     * @throws UniqueConstraintViolationException
+     */
     #[Route(path: '/link/{userId}', name: 'link', requirements: ['userId' => '\d+'], methods: ['GET', 'POST'])]
     public function link(int $userId, Request $request): Response
     {
@@ -134,9 +147,9 @@ final class EmployeeController extends AbstractController
                 $employee = $this->employeeService->link($user);
                 $this->addFlash('success', 'Клиент создан');
 
-                return $this->redirectToRoute('employee_index', ['id' => $employee->getId()]);
-            } catch (EmployeeAlreadyExistsException $e) {
-                $form->addError(new FormError($e->getMessage()));
+                return $this->redirectToRoute('admin_employee_index', ['id' => $employee->getId()]);
+            } catch (EmployeeAlreadyExistsException|UserDeactivatedException $e) {
+                $this->addFlash('error', $e->getMessage());
             }
         }
 
@@ -146,20 +159,59 @@ final class EmployeeController extends AbstractController
         ]);
     }
 
+    /**
+     * @throws EmployeeNotFoundException
+     */
     #[Route(path: '/delete/{id}', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
-    #[IsCsrfTokenValid(id: 'delete_employee')] //todo отлавливать исключение в глоабльном хендлере
+    #[IsCsrfTokenValid(id: 'employee_delete')] //todo отлавливать исключение в глоабльном хендлере
     public function delete(int $id): Response
     {
-        $client = $this->employeeService->getById($id);
+        $employee = $this->employeeService->getById($id);
         try {
-            $this->employeeService->delete($client);
+            $this->employeeService->delete($employee);
             $this->addFlash('success', "Успешно удален сотрудник с id $id");
 
-            return $this->redirectToRoute('client_list');
-        } catch (UserHasRelatedDataException $e) {
+            return $this->redirectToRoute('employee_list');
+        } catch (EmployeeHasRelatedDataException $e) {
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('employee_index', ['id' => $client->getId()]);
+        return $this->redirectToRoute('admin_employee_index', ['id' => $employee->getId()]);
+    }
+
+    /**
+     * @throws EmployeeNotFoundException
+     */
+    #[Route(
+        path: '/{action}/{id}',
+        name: 'change_status',
+        requirements: ['action' => 'fire|reverse', 'id' => '\d+'],
+        methods: ['POST'],
+    )]
+    public function changeStatus(int $id, string $action, Request $request): Response
+    {
+        $tokenId = 'employee_'.$action;
+
+        if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException('Недействительный CSRF-токен');
+        }
+
+        $employee = $this->employeeService->getById($id);
+
+        try {
+            if ($action === 'reverse') {
+                $this->employeeService->fire($employee);
+                $message = 'Сотрудник восстановлен';
+            } else {
+                $this->employeeService->reverseFire($employee);
+                $message = 'Сотрудник уволен';
+            }
+
+            $this->addFlash('success', $message);
+        } catch (EmployeeAlreadyFiredException|EmployeeNotFiredException|UserDeactivatedException $e) {
+            $this->addFlash('error', $e->getMessage());
+        }
+
+        return $this->redirectToRoute('admin_employee_index', ['id' => $id]);
     }
 }

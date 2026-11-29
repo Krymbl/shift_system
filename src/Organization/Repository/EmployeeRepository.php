@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Organization\Repository;
 
+use App\Identity\Entity\User;
 use App\Organization\Entity\Employee;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -32,6 +34,11 @@ final class EmployeeRepository extends ServiceEntityRepository
         }
     }
 
+    /**
+     * Вызывается только суперадмином в крайних случаях
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws ForeignKeyConstraintViolationException При нарушении внешнего ключа
+     */
     public function remove(Employee $employee, bool $flush = true): void
     {
         $this->getEntityManager()->remove($employee);
@@ -66,6 +73,11 @@ final class EmployeeRepository extends ServiceEntityRepository
             ->addSelect('u')
             ->getQuery()
             ->getResult();
+    }
+
+    public function hasActiveEmployment(User $user): bool
+    {
+        return $this->findOneBy(['user' => $user, 'firedAt' => null]) !== null;
     }
 
     public function flush(): void
