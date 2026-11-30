@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Organization\Controller\Admin;
 
 use App\Organization\Dto\PositionSaveDto;
-use App\Organization\Exception\PositionAlreadyArchivedException;
-use App\Organization\Exception\PositionArchivedException;
-use App\Organization\Exception\PositionHasRelatedDataException;
-use App\Organization\Exception\PositionNameAlreadyTakenException;
-use App\Organization\Exception\PositionNotArchivedException;
-use App\Organization\Exception\PositionNotFoundException;
+use App\Organization\Exception\Position\PositionAlreadyArchivedException;
+use App\Organization\Exception\Position\PositionArchivedException;
+use App\Organization\Exception\Position\PositionHasRelatedDataException;
+use App\Organization\Exception\Position\PositionNameAlreadyTakenException;
+use App\Organization\Exception\Position\PositionNotArchivedException;
+use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Form\PositionSaveType;
 use App\Organization\Service\PositionService;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;

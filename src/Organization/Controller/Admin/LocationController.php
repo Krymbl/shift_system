@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Organization\Controller\Admin;
 
 use App\Organization\Dto\LocationSaveDto;
-use App\Organization\Exception\LocationAlreadyClosedException;
-use App\Organization\Exception\LocationClosedException;
-use App\Organization\Exception\LocationHasRelatedDataException;
-use App\Organization\Exception\LocationNameAlreadyTakenException;
-use App\Organization\Exception\LocationAlreadyOpenException;
-use App\Organization\Exception\LocationNotFoundException;
+use App\Organization\Exception\Location\LocationAlreadyClosedException;
+use App\Organization\Exception\Location\LocationAlreadyOpenException;
+use App\Organization\Exception\Location\LocationClosedException;
+use App\Organization\Exception\Location\LocationHasRelatedDataException;
+use App\Organization\Exception\Location\LocationNameAlreadyTakenException;
+use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Form\LocationSaveType;
 use App\Organization\Service\LocationService;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
