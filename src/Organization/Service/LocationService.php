@@ -6,12 +6,12 @@ namespace App\Organization\Service;
 
 use App\Organization\Dto\LocationSaveDto;
 use App\Organization\Entity\Location;
-use App\Organization\Exception\LocationAlreadyClosedException;
-use App\Organization\Exception\LocationClosedException;
-use App\Organization\Exception\LocationHasRelatedDataException;
-use App\Organization\Exception\LocationNameAlreadyTakenException;
-use App\Organization\Exception\LocationAlreadyOpenException;
-use App\Organization\Exception\LocationNotFoundException;
+use App\Organization\Exception\Location\LocationAlreadyClosedException;
+use App\Organization\Exception\Location\LocationAlreadyOpenException;
+use App\Organization\Exception\Location\LocationClosedException;
+use App\Organization\Exception\Location\LocationHasRelatedDataException;
+use App\Organization\Exception\Location\LocationNameAlreadyTakenException;
+use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Repository\LocationRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -117,7 +117,7 @@ final readonly class LocationService
     {
         $location = $this->locationRepository->find($id);
 
-        if (null === $location) throw new LocationNotFoundException;
+        if ($location === null) throw new LocationNotFoundException;
 
         return $location;
     }
@@ -150,7 +150,7 @@ final readonly class LocationService
     /**
      * @throws LocationClosedException
      */
-    private function ensureOpen(Location $location): void
+    public function ensureOpen(Location $location): void
     {
         if ($location->isClosed()) {
             throw new LocationClosedException();

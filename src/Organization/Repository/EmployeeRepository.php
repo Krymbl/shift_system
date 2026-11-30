@@ -51,7 +51,7 @@ final class EmployeeRepository extends ServiceEntityRepository
     }
 
     /**
-     * С жадной подгрузкой юзера
+     * С жадной подгрузкой User
      */
     public function findByIdWithUser(int $id, ?LockMode $lockMode = null): ?Employee
     {
@@ -71,7 +71,7 @@ final class EmployeeRepository extends ServiceEntityRepository
     }
 
     /**
-     * С жадной подгрузкой юзера
+     * С жадной подгрузкой User
      * @return list<Employee>
      */
     public function findAllWithUser(): array
@@ -79,6 +79,8 @@ final class EmployeeRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('e')
             ->innerJoin('e.user', 'u')
             ->addSelect('u')
+            ->orderBy('u.name', 'ASC')
+            ->addOrderBy('e.id', 'ASC')
             ->getQuery()
             ->getResult();
     }

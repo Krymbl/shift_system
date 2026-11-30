@@ -4,22 +4,19 @@ declare(strict_types=1);
 
 namespace App\Organization\Service;
 
-use App\Customer\Exception\ClientAlreadyExistsException;
-use App\Identity\Entity\User;
 use App\Identity\Enum\Role;
 use App\Identity\Exception\UserDeactivatedException;
 use App\Identity\Exception\UserEmailAlreadyTakenException;
 use App\Identity\Exception\UserPhoneAlreadyTakenException;
-use App\Identity\Exception\UserHasRelatedDataException;
 use App\Identity\Service\UserService;
 use App\Organization\Dto\EmployeeSaveDto;
 use App\Organization\Entity\Employee;
-use App\Organization\Exception\EmployeeAlreadyExistsException;
-use App\Organization\Exception\EmployeeAlreadyFiredException;
-use App\Organization\Exception\EmployeeFiredException;
-use App\Organization\Exception\EmployeeHasRelatedDataException;
-use App\Organization\Exception\EmployeeNotFiredException;
-use App\Organization\Exception\EmployeeNotFoundException;
+use App\Organization\Exception\Employee\EmployeeAlreadyExistsException;
+use App\Organization\Exception\Employee\EmployeeAlreadyFiredException;
+use App\Organization\Exception\Employee\EmployeeFiredException;
+use App\Organization\Exception\Employee\EmployeeHasRelatedDataException;
+use App\Organization\Exception\Employee\EmployeeNotFiredException;
+use App\Organization\Exception\Employee\EmployeeNotFoundException;
 use App\Organization\Repository\EmployeeRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
