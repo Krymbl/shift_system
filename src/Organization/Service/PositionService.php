@@ -15,6 +15,7 @@ use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Repository\PositionRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\LockMode;
 
 final readonly class PositionService
 {
@@ -106,9 +107,9 @@ final readonly class PositionService
     /**
      * @throws PositionNotFoundException
      */
-    public function getById(int $id): Position
+    public function getById(int $id, ?LockMode $lockMode = null): Position
     {
-        $position = $this->positionRepository->find($id);
+        $position = $this->positionRepository->find($id, $lockMode);
 
         if (null === $position) {
             throw new PositionNotFoundException();
@@ -145,7 +146,7 @@ final readonly class PositionService
     /**
      * @throws PositionArchivedException
      */
-    private function ensureActive(Position $position): void
+    public function ensureActive(Position $position): void
     {
         if ($position->isArchived()) throw new PositionArchivedException();
     }

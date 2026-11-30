@@ -36,6 +36,35 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
         }
     }
 
+    public function findByIdWithRelations(int $id): array
+    {
+        return $this->createQueryBuilder('ea')
+            ->innerJoin('ea.employee', 'e')
+            ->innerJoin('ea.position', 'p')
+            ->innerJoin('ea.department', 'd')
+            ->addSelect('e')
+            ->addSelect('p')
+            ->addSelect('d')
+            ->where('ea.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getResult();
+    }
+
+    public function findAllWithRelations(): array
+    {
+        return $this->createQueryBuilder('ea')
+            ->innerJoin('ea.employee', 'e')
+            ->innerJoin('ea.position', 'p')
+            ->innerJoin('ea.department', 'd')
+            ->addSelect('e')
+            ->addSelect('p')
+            ->addSelect('d')
+            ->orderBy('ea.createdAt', 'DESC')
+            ->getQuery()
+            ->getResult();
+    }
+
     public function flush(): void
     {
         $this->getEntityManager()->flush();

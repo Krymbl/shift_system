@@ -18,7 +18,7 @@ final class DepartmentSaveDto
     )]
     public ?string $name = null;
 
-    #[Assert\NotBlank(message: 'Точка обязательна')]
+    #[Assert\NotBlank(message: 'Точка обязательна', groups: ['create'])]
     public ?Location $location = null;
 
     public static function fromDepartment(Department $department): self

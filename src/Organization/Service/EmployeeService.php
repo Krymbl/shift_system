@@ -44,7 +44,8 @@ final readonly class EmployeeService
     public function create(EmployeeSaveDto $dto): Employee
     {
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($dto): Employee {
+            return $this->entityManager->wrapInTransaction(function () use ($dto): Employee
+            {
                 $userDto = $dto->userSaveDto;
                 $user = $this->userService->create($userDto, Role::EMPLOYEE);
 
@@ -199,7 +200,7 @@ final readonly class EmployeeService
     /**
      * @throws EmployeeFiredException
      */
-    private function ensureEmployed(Employee $employee): void
+    public function ensureEmployed(Employee $employee): void
     {
         if ($employee->isFired()) {
             throw new EmployeeFiredException();

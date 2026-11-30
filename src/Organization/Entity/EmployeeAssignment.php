@@ -92,6 +92,11 @@ class EmployeeAssignment
         return $this->startedAt;
     }
 
+    public function isEnded(): bool
+    {
+        return $this->endedAt !== null;
+    }
+
     public function getEndedAt(): ?\DateTimeImmutable
     {
         return $this->endedAt;

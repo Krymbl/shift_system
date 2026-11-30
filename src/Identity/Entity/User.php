@@ -87,6 +87,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->gender = $gender;
     }
 
+    public function getFullName(): string
+    {
+        $result = $this->firstName . ' ' . $this->lastName;
+
+        if ($this->patronymic !== null) {
+            $result .= ' ' . $this->patronymic;
+        }
+
+        return $result;
+    }
+
     public function getId(): ?int
     {
         return $this->id;

@@ -112,7 +112,7 @@ final readonly class DepartmentService
      */
     public function delete(int $id): void
     {
-        $department = $this->getById($id);
+        $department = $this->getById($id, false);
 
         try {
             $this->departmentRepository->remove($department);
@@ -165,7 +165,7 @@ final readonly class DepartmentService
     /**
      * @throws DepartmentClosedException
      */
-    private function ensureOpen(Department $department): void
+    public function ensureOpen(Department $department): void
     {
         if ($department->isClosed()) {
             throw new DepartmentClosedException();
