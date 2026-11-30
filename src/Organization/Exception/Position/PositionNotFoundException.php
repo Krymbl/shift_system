@@ -12,9 +12,8 @@ final class PositionNotFoundException extends AbstractBusinessException
     protected const int STATUS_CODE = Response::HTTP_NOT_FOUND;
 
     public function __construct(
-        string $message = 'Должность не найдена',
         ?\Throwable $previous = null
     ) {
-        parent::__construct($message, $previous);
+        parent::__construct('Должность не найдена', $previous);
     }
 }

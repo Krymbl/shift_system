@@ -12,9 +12,8 @@ final class EmployeeNotFoundException extends AbstractBusinessException
     protected const int STATUS_CODE = Response::HTTP_NOT_FOUND;
 
     public function __construct(
-        string $message = 'Сотрудник не найден',
         ?\Throwable $previous = null
     ) {
-        parent::__construct($message, $previous);
+        parent::__construct('Сотрудник не найден', $previous);
     }
 }

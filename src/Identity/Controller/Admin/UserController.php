@@ -74,7 +74,7 @@ final class UserController extends AbstractController
 
             $this->addFlash('success', $message);
         } catch (UserAlreadyActiveException|UserAlreadyDeactivatedException|UserHasActiveEmploymentException $e) {
-            $this->addFlash('error', $e->getMessage());
+            $this->addFlash('error', 'Ошибка: '.$e->getMessage());
         }
 
         return $this->redirectToRoute('admin_user_index', ['id' => $id]);

@@ -111,7 +111,7 @@ final readonly class PositionService
         $position = $this->positionRepository->find($id);
 
         if (null === $position) {
-            throw new PositionNotFoundException;
+            throw new PositionNotFoundException();
         }
 
         return $position;

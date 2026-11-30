@@ -166,7 +166,7 @@ final readonly class UserService
         try {
             $this->userRepository->remove($user);
         } catch (ForeignKeyConstraintViolationException $e) {
-            throw new UserHasRelatedDataException($user->getId(), $e);
+            throw new UserHasRelatedDataException($e);
         }
     }
 
@@ -178,7 +178,7 @@ final readonly class UserService
        $user = $this->userRepository->find($id, $lockMode);
 
        if ($user === null) {
-           throw new UserNotFoundException("Пользователь с id $id не найден");
+           throw new UserNotFoundException();
        }
 
        return $user;
@@ -193,7 +193,7 @@ final readonly class UserService
 
         $user = $this->userRepository->findOneBy(['email' => $email]);
         if ($user === null) {
-            throw new UserNotFoundException("Пользователь с email $email не найден");
+            throw new UserNotFoundException();
         }
 
         return $user;

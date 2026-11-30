@@ -14,6 +14,6 @@ final class ClientAlreadyExistsException extends AbstractBusinessException
     public function __construct(
         ?\Throwable $previous = null
     ) {
-        parent::__construct("Клиент на этой учетной записи уже существует", $previous);
+        parent::__construct('Клиент на этой учетной записи уже существует', $previous);
     }
 }

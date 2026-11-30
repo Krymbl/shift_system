@@ -14,6 +14,6 @@ final class LocationAlreadyClosedException extends AbstractBusinessException
     public function __construct(
         ?\Throwable $previous = null
     ) {
-        parent::__construct("Точка уже закрыта", $previous);
+        parent::__construct('Точка уже закрыта', $previous);
     }
 }

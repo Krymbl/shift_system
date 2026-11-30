@@ -117,7 +117,7 @@ final readonly class LocationService
     {
         $location = $this->locationRepository->find($id);
 
-        if ($location === null) throw new LocationNotFoundException;
+        if ($location === null) throw new LocationNotFoundException();
 
         return $location;
     }

@@ -14,7 +14,7 @@ final class UserHasActiveEmploymentException extends AbstractBusinessException
     public function __construct(
         ?\Throwable $previous = null
     ) {
-        parent::__construct('Пользователь трудоустроен', $previous);
+        parent::__construct('Пользователь уже трудоустроен', $previous);
     }
 
 }

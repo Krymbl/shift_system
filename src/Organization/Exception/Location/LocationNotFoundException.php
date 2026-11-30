@@ -12,9 +12,8 @@ final class LocationNotFoundException extends AbstractBusinessException
     protected const int STATUS_CODE = Response::HTTP_NOT_FOUND;
 
     public function __construct(
-        string $message = 'Точка не найдена',
         ?\Throwable $previous = null
     ) {
-        parent::__construct($message, $previous);
+        parent::__construct('Точка не найдена', $previous);
     }
 }

@@ -14,6 +14,6 @@ final class PositionAlreadyArchivedException extends AbstractBusinessException
     public function __construct(
         ?\Throwable $previous = null
     ) {
-        parent::__construct("Должность уже архивирована", $previous);
+        parent::__construct('Должность уже архивирована"', $previous);
     }
 }

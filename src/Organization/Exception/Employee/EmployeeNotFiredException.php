@@ -14,6 +14,6 @@ final class EmployeeNotFiredException extends AbstractBusinessException
     public function __construct(
         ?\Throwable $previous = null
     ) {
-        parent::__construct("Сотрудник не уволен", $previous);
+        parent::__construct('Сотрудник не уволен', $previous);
     }
 }

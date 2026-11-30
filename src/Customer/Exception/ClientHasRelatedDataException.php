@@ -13,7 +13,7 @@ final class ClientHasRelatedDataException extends AbstractBusinessException
     public function __construct(
         ?\Throwable $previous = null
     ) {
-        parent::__construct("У клиент есть связанные данные", $previous);
+        parent::__construct('У клиента есть связанные данные', $previous);
     }
 
 }

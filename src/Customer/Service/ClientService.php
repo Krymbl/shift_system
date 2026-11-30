@@ -131,7 +131,7 @@ final readonly class ClientService
             : $this->clientRepository->find($id, $lockMode);
 
         if ($client === null) {
-            throw new ClientNotFoundException($id);
+            throw new ClientNotFoundException();
         }
 
         return $client;
