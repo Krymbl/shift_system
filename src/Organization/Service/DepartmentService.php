@@ -17,6 +17,7 @@ use App\Organization\Repository\DepartmentRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class DepartmentService
 {
@@ -27,6 +28,7 @@ final readonly class DepartmentService
     public function __construct(
         private DepartmentRepository $departmentRepository,
         private LocationService $locationService,
+        private EntityManagerInterface $entityManager,
     ) {
     }
 
@@ -37,16 +39,21 @@ final readonly class DepartmentService
      */
     public function create(DepartmentSaveDto $dto): Department
     {
-        $this->locationService->ensureOpen($dto->location);
-
         try {
-            $department = new Department($dto->name, $dto->location);
-            $this->departmentRepository->save($department);
+            return $this->entityManager->wrapInTransaction(function () use ($dto): Department
+            {
+                $this->locationService->ensureOpen(
+                    $this->locationService->getById($dto->location->getId(), LockMode::PESSIMISTIC_READ)
+                );
+
+                $department = new Department($dto->name, $dto->location);
+                $this->departmentRepository->save($department);
+
+                return $department;
+            });
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
-
-        return $department;
     }
 
     /**
@@ -56,11 +63,14 @@ final readonly class DepartmentService
      */
     public function update(Department $department, DepartmentSaveDto $dto): void
     {
-        $this->ensureOpen($department);
-
         try {
-            $department->setName($dto->name);
-            $this->departmentRepository->save($department);
+            $this->entityManager->wrapInTransaction(function () use ($department, $dto): void
+            {
+                $department = $this->getById($department->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
+                $this->ensureOpen($department);
+
+                $department->setName($dto->name);
+            });
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
@@ -72,14 +82,15 @@ final readonly class DepartmentService
      */
     public function close(int $id): void
     {
-        $department = $this->getById($id);
+        $this->entityManager->wrapInTransaction(function () use ($id): void {
+            $department = $this->getById($id, false);
 
-        if ($department->isClosed()) {
-            throw new DepartmentAlreadyClosedException();
-        }
+            if ($department->isClosed()) {
+                throw new DepartmentAlreadyClosedException();
+            }
 
-        $department->setClosedAt(new \DateTimeImmutable());
-        $this->departmentRepository->save($department);
+            $department->setClosedAt(new \DateTimeImmutable());
+        });
     }
 
     /**
@@ -90,17 +101,16 @@ final readonly class DepartmentService
      */
     public function reopen(int $id): void
     {
-        $department = $this->getById($id);
-
-        if (!$department->isClosed()) {
-            throw new DepartmentAlreadyOpenException();
-        }
-
-        $this->locationService->ensureOpen($department->getLocation());
-
-        $department->setClosedAt(null);
         try {
-            $this->departmentRepository->save($department);
+            $this->entityManager->wrapInTransaction(function () use ($id): void {
+                $department = $this->getById($id, lockMode: LockMode::PESSIMISTIC_WRITE);
+
+                if (!$department->isClosed()) {
+                    throw new DepartmentAlreadyOpenException();
+                }
+
+                $department->setClosedAt(null);
+            });
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
@@ -164,11 +174,14 @@ final readonly class DepartmentService
 
     /**
      * @throws DepartmentClosedException
+     * @throws LocationClosedException
      */
     public function ensureOpen(Department $department): void
     {
         if ($department->isClosed()) {
             throw new DepartmentClosedException();
         }
+
+        $this->locationService->ensureOpen($department->getLocation());
     }
 }

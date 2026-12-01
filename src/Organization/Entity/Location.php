@@ -41,7 +41,7 @@ class Location
     ) {
         $this->name = $name;
         $this->address = $address;
-        $this->phone = $phone;
+        $this->setPhone($phone);
     }
 
     public function getId(): ?int
@@ -74,7 +74,6 @@ class Location
         return $this->phone;
     }
 
-    //TODO нормализатор телефона
     public function setPhone(?string $phone): void
     {
         $this->phone = PhoneNormalizer::normalize($phone);

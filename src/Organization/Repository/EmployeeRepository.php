@@ -79,7 +79,8 @@ final class EmployeeRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('e')
             ->innerJoin('e.user', 'u')
             ->addSelect('u')
-            ->orderBy('u.name', 'ASC')
+            ->addOrderBy('u.lastName', 'ASC')
+            ->orderBy('u.firstName', 'ASC')
             ->addOrderBy('e.id', 'ASC')
             ->getQuery()
             ->getResult();

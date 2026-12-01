@@ -11,7 +11,7 @@ final class ClientSaveDto
 {
     #[Assert\NotBlank(message: 'Пользователь обязателен')]
     #[Assert\Valid]
-    public ?UserSaveDto $userSaveDto = null;
+    public ?UserSaveDto $user = null;
 
     #[Assert\Length(
         max: 1000,
@@ -22,7 +22,7 @@ final class ClientSaveDto
     public static function fromClient(Client $client): self
     {
         $self = new self();
-        $self->userSaveDto = UserSaveDto::fromUser($client->getUser());
+        $self->user = UserSaveDto::fromUser($client->getUser());
         $self->note = $client->getNote();
         return $self;
     }

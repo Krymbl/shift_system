@@ -17,6 +17,7 @@ security:
         main:
             lazy: true
             provider: app_user_provider
+            user_checker: App\Identity\Security\UserChecker
 
             form_login:
                 login_path: login

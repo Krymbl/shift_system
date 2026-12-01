@@ -81,7 +81,7 @@ final class EmployeeController extends AbstractController
 
                 return $this->redirectToRoute('admin_employee_index', ['id' => $employee->getId()]);
             } catch (UserPhoneAlreadyTakenException $e) {
-                $form->get('userSaveDto')->get('phone')->addError(new FormError($e->getMessage()));
+                $form->get('user')->get('phone')->addError(new FormError($e->getMessage()));
             } catch (UserEmailAlreadyTakenException $e) {
                 $this->addFlash(
                     'notice',
@@ -118,7 +118,7 @@ final class EmployeeController extends AbstractController
 
                 return $this->redirectToRoute('admin_employee_index', ['id' => $employee->getId()]);
             } catch (UserPhoneAlreadyTakenException $e) {
-                $form->get('userSaveDto')->get('phone')->addError(new FormError($e->getMessage()));
+                $form->get('user')->get('phone')->addError(new FormError($e->getMessage()));
             } catch (UserDeactivatedException|EmployeeFiredException $e) {
                 $this->addFlash('error', $e->getMessage());
             }

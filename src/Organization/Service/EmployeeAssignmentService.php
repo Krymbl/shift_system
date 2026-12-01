@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace App\Organization\Service;
 
 use App\Organization\Dto\EmployeeAssignmentSaveDto;
+use App\Organization\Entity\Department;
 use App\Organization\Entity\Employee;
 use App\Organization\Entity\EmployeeAssignment;
+use App\Organization\Entity\Position;
 use App\Organization\Exception\Department\DepartmentClosedException;
-use App\Organization\Exception\Department\DepartmentNotFoundException;
 use App\Organization\Exception\Employee\EmployeeFiredException;
-use App\Organization\Exception\Employee\EmployeeNotFoundException;
-use App\Organization\Exception\EmployeeAssignment\EmployeeAssigmentAlreadyExistsException;
-use App\Organization\Exception\EmployeeAssignment\EmployeeAssigmentEndedException;
-use App\Organization\Exception\EmployeeAssignment\EmployeeAssigmentNotFoundException;
+use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentAlreadyExistsException;
+use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentEndedException;
+use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentNotFoundException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentAlreadyEndedException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentHasRelatedDataException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentNotEndedException;
+use App\Organization\Exception\Location\LocationClosedException;
 use App\Organization\Exception\Position\PositionArchivedException;
-use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Repository\EmployeeAssignmentRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -28,8 +28,10 @@ use Doctrine\ORM\EntityManagerInterface;
 final readonly class EmployeeAssignmentService
 {
     private const array UNIQUE_EXCEPTIONS = [
-        'employee_assignment_active_uniq' => EmployeeAssigmentAlreadyExistsException::class,
+        'employee_assignment_active_uniq' => EmployeeAssignmentAlreadyExistsException::class,
     ];
+
+    private const array RELATIONS = ['employee', 'position', 'department'];
 
     public function __construct(
         private EmployeeAssignmentRepository $employeeAssignmentRepository,
@@ -37,18 +39,23 @@ final readonly class EmployeeAssignmentService
         private EmployeeService $employeeService,
         private PositionService $positionService,
         private DepartmentService $departmentService,
-    ){}
+        private LocationService $locationService,
+    ) {
+    }
 
     /**
      * @throws UniqueConstraintViolationException
-     * @throws EmployeeAssigmentAlreadyExistsException
+     * @throws EmployeeAssignmentAlreadyExistsException
      */
     public function create(EmployeeAssignmentSaveDto $dto): EmployeeAssignment
     {
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($dto): EmployeeAssignment
-            {
-                $this->check($dto);
+            return $this->entityManager->wrapInTransaction(function () use ($dto): EmployeeAssignment {
+                $this->ensureCanAssign(
+                    $this->employeeService->getById($dto->employee->getId(), false),
+                    $this->positionService->getById($dto->position->getId()),
+                    $this->departmentService->getById($dto->department->getId())
+                );
 
                 $assignment = new EmployeeAssignment(
                     hourlyRate: $dto->hourlyRate,
@@ -67,19 +74,19 @@ final readonly class EmployeeAssignmentService
         }
     }
 
+
     /**
      * @throws UniqueConstraintViolationException
-     * @throws EmployeeAssigmentAlreadyExistsException
-     * @throws EmployeeAssigmentEndedException
+     * @throws EmployeeAssignmentAlreadyExistsException
+     * @throws EmployeeAssignmentEndedException
      */
     public function update(EmployeeAssignment $assignment, EmployeeAssignmentSaveDto $dto): void
     {
-        $this->ensureNotEnded($assignment);
-
         try {
-            $this->entityManager->wrapInTransaction(function () use ($assignment, $dto): void
-            {
-                $this->check($dto);
+            $this->entityManager->wrapInTransaction(function () use ($assignment, $dto): void {
+                $assignment = $this->getById($assignment->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
+                $this->ensureNotEnded($assignment);
+
                 $assignment->setHourlyRate($dto->hourlyRate);
             });
         } catch (UniqueConstraintViolationException $e) {
@@ -89,7 +96,7 @@ final readonly class EmployeeAssignmentService
 
     /**
      * @throws EmployeeAssignmentHasRelatedDataException
-     * @throws EmployeeAssigmentNotFoundException
+     * @throws EmployeeAssignmentNotFoundException
      */
     public function delete(int $id): void
     {
@@ -104,43 +111,65 @@ final readonly class EmployeeAssignmentService
 
     /**
      * @throws EmployeeAssignmentAlreadyEndedException
-     * @throws EmployeeAssigmentNotFoundException
+     * @throws EmployeeAssignmentNotFoundException
      */
     public function end(int $id): void
     {
-        $assignment = $this->getById($id);
+        $this->entityManager->wrapInTransaction(function () use ($id): void {
+            $assignment = $this->getById($id, false, LockMode::PESSIMISTIC_WRITE);
 
-        if ($assignment->isEnded()) throw new EmployeeAssignmentAlreadyEndedException();
+            if ($assignment->isEnded()) {
+                throw new EmployeeAssignmentAlreadyEndedException();
+            }
 
-        $assignment->setEndedAt(new \DateTimeImmutable());
-        $this->employeeAssignmentRepository->save($assignment);
+            $assignment->setEndedAt(new \DateTimeImmutable());
+        });
     }
 
     /**
      * @throws EmployeeAssignmentNotEndedException
-     * @throws EmployeeAssigmentNotFoundException
+     * @throws EmployeeAssignmentNotFoundException
+     * @throws UniqueConstraintViolationException
+     * @throws EmployeeAssignmentAlreadyExistsException
      */
     public function reinstate(int $id): void
     {
-        $assignment = $this->getById($id);
+        try {
+            $this->entityManager->wrapInTransaction(function () use ($id): void {
+                $assignment = $this->getById($id, lockMode: LockMode::PESSIMISTIC_WRITE);
 
-        if (!$assignment->isEnded()) throw new EmployeeAssignmentNotEndedException();
+                if (!$assignment->isEnded()) {
+                    throw new EmployeeAssignmentNotEndedException();
+                }
 
-        $assignment->setEndedAt(null);
-        $this->employeeAssignmentRepository->save($assignment);
+                $this->ensureCanAssign(
+                    $assignment->getEmployee(),
+                    $assignment->getPosition(),
+                    $assignment->getDepartment(),
+                );
+
+                $assignment->setEndedAt(null);
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            throw $this->mapUniqueViolation($e);
+        }
     }
 
     /**
-     * @throws EmployeeAssigmentNotFoundException
+     * @throws EmployeeAssignmentNotFoundException
      */
-    public function getById(int $id, bool $withRelations = true): EmployeeAssignment
+    public function getById(int $id, bool $withRelations = true, ?LockMode $lockMode = null): EmployeeAssignment
     {
         $assignment = $withRelations
-            ? $this->employeeAssignmentRepository->findByIdWithRelations($id)
-            : $this->employeeAssignmentRepository->find($id);
+            ? $this->employeeAssignmentRepository->findByIdWithRelations(
+                $id,
+                self::RELATIONS,
+                $lockMode
+            )
+            : $this->employeeAssignmentRepository->find($id, $lockMode);
 
         if ($assignment === null) {
-            throw new EmployeeAssigmentNotFoundException();
+            throw new EmployeeAssignmentNotFoundException();
         }
 
         return $assignment;
@@ -149,17 +178,17 @@ final readonly class EmployeeAssignmentService
     public function getAll(bool $withRelations = true): array
     {
         return $withRelations
-            ? $this->employeeAssignmentRepository->findAllWithRelations()
+            ? $this->employeeAssignmentRepository->findAllWithRelations(self::RELATIONS)
             : $this->employeeAssignmentRepository->findAll();
     }
 
     /**
      * @throws UniqueConstraintViolationException
      */
-    public function mapUniqueViolation(UniqueConstraintViolationException $e): EmployeeAssigmentAlreadyExistsException
+    public function mapUniqueViolation(UniqueConstraintViolationException $e): EmployeeAssignmentAlreadyExistsException
     {
         /**
-         * @var class-string<EmployeeAssigmentAlreadyExistsException> $exceptionClass
+         * @var class-string<EmployeeAssignmentAlreadyExistsException> $exceptionClass
          */
         foreach (self::UNIQUE_EXCEPTIONS as $indexName => $exceptionClass) {
             if (str_contains($e->getMessage(), $indexName)) {
@@ -171,35 +200,26 @@ final readonly class EmployeeAssignmentService
     }
 
     /**
-     * @throws EmployeeAssigmentEndedException
+     * @throws EmployeeAssignmentEndedException
      */
     public function ensureNotEnded(EmployeeAssignment $assignment): void
     {
         if ($assignment->isEnded()) {
-            throw new EmployeeAssigmentEndedException();
+            throw new EmployeeAssignmentEndedException();
         }
     }
 
     /**
      * @throws DepartmentClosedException
      * @throws EmployeeFiredException
-     * @throws PositionNotFoundException
      * @throws PositionArchivedException
-     * @throws EmployeeNotFoundException
-     * @throws DepartmentNotFoundException
+     * @throws LocationClosedException
      */
-    private function check(EmployeeAssignmentSaveDto $dto): void
+    private function ensureCanAssign(Employee $employee, Position $position, Department $department): void
     {
-        $this->employeeService->ensureEmployed(
-            $this->employeeService->getById($dto->employeeId, lockMode: LockMode::PESSIMISTIC_READ)
-        );
-
-        $this->positionService->ensureActive(
-            $this->positionService->getById($dto->positionId, lockMode: LockMode::PESSIMISTIC_READ),
-        );
-
-        $this->departmentService->ensureOpen(
-            $this->departmentService->getById($dto->departmentId, lockMode: LockMode::PESSIMISTIC_READ)
-        );
+        $this->employeeService->ensureEmployed($employee);
+        $this->positionService->ensureActive($position);
+        $this->departmentService->ensureOpen($department);
+        $this->locationService->ensureOpen($department->getLocation());
     }
 }

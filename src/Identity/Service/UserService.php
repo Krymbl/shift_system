@@ -73,17 +73,20 @@ final readonly class UserService
      */
     public function update(User $user, UserSaveDto $dto): void
     {
-        $this->ensureActive($user);
-
-        $user->setPhone($dto->phone);
-        $user->setLastName($dto->lastName);
-        $user->setFirstName($dto->firstName);
-        $user->setPatronymic($dto->patronymic);
-        $user->setBirthday($dto->birthday);
-        $user->setGender($dto->gender);
-
         try {
-            $this->userRepository->save($user);
+            $this->entityManager->wrapInTransaction(function () use ($user, $dto): void
+            {
+                $user = $this->getById($user->getId(),LockMode::PESSIMISTIC_WRITE);
+
+                $this->ensureActive($user);
+
+                $user->setPhone($dto->phone);
+                $user->setLastName($dto->lastName);
+                $user->setFirstName($dto->firstName);
+                $user->setPatronymic($dto->patronymic);
+                $user->setBirthday($dto->birthday);
+                $user->setGender($dto->gender);
+            });
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
@@ -148,13 +151,16 @@ final readonly class UserService
      */
     public function activate(int $id): void
     {
-        $user = $this->getById($id);
+        $this->entityManager->wrapInTransaction(function () use ($id): void
+        {
+            $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
-        if (!$user->isDeactivated()) {
-            throw new UserAlreadyActiveException();
-        }
-        $user->setDeactivatedAt(null);
-        $this->userRepository->save($user);
+            if (!$user->isDeactivated()) {
+                throw new UserAlreadyActiveException();
+            }
+
+            $user->setDeactivatedAt(null);
+        });
     }
 
     /**

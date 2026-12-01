@@ -79,8 +79,8 @@ final class DepartmentRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('d')
             ->innerJoin('d.location', 'l')
             ->addSelect('l')
-            ->addOrderBy('d.name', 'ASC')
-            ->orderBy('l.name', 'ASC')
+            ->orderBy('d.name', 'ASC')
+            ->addOrderBy('l.name', 'ASC')
             ->addOrderBy('d.id', 'ASC')
             ->getQuery()
             ->getResult();

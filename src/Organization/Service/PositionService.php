@@ -16,6 +16,7 @@ use App\Organization\Repository\PositionRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class PositionService
 {
@@ -25,7 +26,8 @@ final readonly class PositionService
     ];
 
     public function __construct(
-        private PositionRepository $positionRepository
+        private PositionRepository $positionRepository,
+        private EntityManagerInterface $entityManager,
     ) {
     }
 
@@ -52,11 +54,14 @@ final readonly class PositionService
      */
     public function update(Position $position, PositionSaveDto $dto): void
     {
-        $this->ensureActive($position);
-
         try {
-            $position->setName($dto->name);
-            $this->positionRepository->save($position);
+            $this->entityManager->wrapInTransaction(function () use ($position, $dto): void
+            {
+                $position = $this->getById($position->getId(), LockMode::PESSIMISTIC_WRITE);
+                $this->ensureActive($position);
+
+                $position->setName($dto->name);
+            });
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
@@ -82,12 +87,16 @@ final readonly class PositionService
      */
     public function archive(int $id): void
     {
-        $position = $this->getById($id);
+        $this->entityManager->wrapInTransaction(function () use ($id): void
+        {
+            $position = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
-        if ($position->isArchived()) throw new PositionAlreadyArchivedException();
+            if ($position->isArchived()) {
+                throw new PositionAlreadyArchivedException();
+            }
 
-        $position->setArchivedAt(new \DateTimeImmutable());
-        $this->positionRepository->save($position);
+            $position->setArchivedAt(new \DateTimeImmutable());
+        });
     }
 
     /**
@@ -96,12 +105,16 @@ final readonly class PositionService
      */
     public function unarchive(int $id): void
     {
-        $position = $this->getById($id);
+        $this->entityManager->wrapInTransaction(function () use ($id): void
+        {
+            $position = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
-        if (!$position->isArchived()) throw new PositionNotArchivedException();
+            if (!$position->isArchived()) {
+                throw new PositionNotArchivedException();
+            }
 
-        $position->setArchivedAt(null);
-        $this->positionRepository->save($position);
+            $position->setArchivedAt(null);
+        });
     }
 
     /**

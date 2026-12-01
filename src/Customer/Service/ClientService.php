@@ -45,7 +45,7 @@ final readonly class ClientService
     {
         try {
             return $this->entityManager->wrapInTransaction(function () use ($dto): Client {
-                $userDto = $dto->userSaveDto;
+                $userDto = $dto->user;
                 $user = $this->userService->create($userDto, Role::CLIENT);
 
                 $client = new Client(user: $user, note: $dto->note);
@@ -65,11 +65,16 @@ final readonly class ClientService
      */
     public function update(Client $client, ClientSaveDto $dto): void
     {
-        $user = $client->getUser();
-        $this->userService->ensureActive($user);
+        $this->entityManager->wrapInTransaction(function () use ($client, $dto): void
+        {
+            $client = $this->getById($client->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
 
-        $client->setNote($dto->note);
-        $this->userService->update($user, $dto->userSaveDto);
+            $user = $client->getUser();
+            $this->userService->ensureActive($user);
+
+            $client->setNote($dto->note);
+            $this->userService->update($user, $dto->user);
+        });
     }
 
     /**

@@ -49,7 +49,7 @@ final class ClientController extends AbstractController
         ]);
     }
 
-    #[Route(path: '/', name: 'list', requirements: ['id' => '\d+'], methods: ['GET'])]
+    #[Route(path: '/', name: 'list', methods: ['GET'])]
     public function list(): Response
     {
         $clients = $this->clientService->getAll();
@@ -75,7 +75,7 @@ final class ClientController extends AbstractController
 
                 return $this->redirectToRoute('admin_client_index', ['id' => $client->getId()]);
             } catch (UserPhoneAlreadyTakenException $e) {
-                $form->get('userSaveDto')->get('phone')->addError(new FormError($e->getMessage()));
+                $form->get('user')->get('phone')->addError(new FormError($e->getMessage()));
             } catch (UserEmailAlreadyTakenException $e) {
                 $this->addFlash(
                     'notice',
@@ -112,7 +112,7 @@ final class ClientController extends AbstractController
 
                 return $this->redirectToRoute('admin_client_index', ['id' => $client->getId()]);
             } catch (UserPhoneAlreadyTakenException $e) {
-                $form->get('userSaveDto')->get('phone')->addError(new FormError($e->getMessage()));
+                $form->get('user')->get('phone')->addError(new FormError($e->getMessage()));
             } catch (UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
             }

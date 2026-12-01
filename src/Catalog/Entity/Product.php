@@ -11,6 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ProductRepository::class)]
 #[ORM\Table(options: ['comment' => 'Продукт/товар'])]
+#[ORM\UniqueConstraint(name: 'product_article_unique', columns: ['article'])]
 #[ORM\HasLifecycleCallbacks]
 class Product
 {

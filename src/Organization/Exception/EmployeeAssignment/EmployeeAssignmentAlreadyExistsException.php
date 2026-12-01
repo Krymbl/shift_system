@@ -7,7 +7,7 @@ namespace App\Organization\Exception\EmployeeAssignment;
 use App\Common\Exception\AbstractBusinessException;
 use Symfony\Component\HttpFoundation\Response;
 
-final class EmployeeAssigmentAlreadyExistsException extends AbstractBusinessException
+final class EmployeeAssignmentAlreadyExistsException extends AbstractBusinessException
 {
     protected const int STATUS_CODE = Response::HTTP_CONFLICT;
 

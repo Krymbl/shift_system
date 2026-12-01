@@ -24,7 +24,7 @@ class WorkObject
         options: ['comment' => 'Дополнительный уникальный идентификатор'])]
     private ?string $identifier = null;
 
-    #[ORM\Column(type: 'json', options: ['jsonb' => true, 'default' => '{}', 'comment' => 'Постоянные данные объекта'])]
+    #[ORM\Column(type: 'jsonb', options: ['default' => '{}', 'comment' => 'Постоянные данные объекта'])]
     private array $attributes = [];
 
     #[ORM\ManyToOne(targetEntity: Client::class)]

@@ -53,11 +53,6 @@ class Employee
         return $this->balance;
     }
 
-    public function getFormattedBalance(): float
-    {
-        return $this->balance / 100;
-    }
-
     public function getUser(): User
     {
         return $this->user;

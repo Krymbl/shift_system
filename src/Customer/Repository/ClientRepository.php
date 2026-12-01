@@ -78,7 +78,8 @@ final class ClientRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('c')
             ->innerJoin('c.user', 'u')
             ->addSelect('u')
-            ->orderBy('u.name', 'ASC')
+            ->orderBy('u.lastName', 'ASC')
+            ->addOrderBy('u.firstName', 'ASC')
             ->addOrderBy('c.id', 'ASC')
             ->getQuery()
             ->getResult();

@@ -12,12 +12,12 @@ final class EmployeeSaveDto
 {
     #[Assert\NotBlank(message: 'Пользователь обязателен')]
     #[Assert\Valid]
-    public ?UserSaveDto $userSaveDto = null;
+    public ?UserSaveDto $user = null;
 
     public static function fromEmployee(Employee $employee): self
     {
         $self = new self();
-        $self->userSaveDto = UserSaveDto::fromUser($employee->getUser());
+        $self->user = UserSaveDto::fromUser($employee->getUser());
         return $self;
     }
 }

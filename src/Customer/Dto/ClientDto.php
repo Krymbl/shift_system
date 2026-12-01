@@ -25,8 +25,9 @@ final class ClientDto
         $self = new self();
         $user = $client->getUser();
 
-        $self->id = $user->getId();
+        $self->id = $client->getId();
         $self->note = $client->getNote();
+
         $self->email = $user->getEmail();
         $self->phone = $user->getPhone();
         $self->lastName = $user->getLastName();

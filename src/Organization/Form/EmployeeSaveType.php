@@ -17,7 +17,7 @@ final class EmployeeSaveType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $builder->add('userSaveDto', UserSaveType::class, [
+        $builder->add('user', UserSaveType::class, [
                 'mode' => $options['mode'],
                 'label' => false,
             ]);

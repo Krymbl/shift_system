@@ -19,18 +19,11 @@ final class EmployeeAssignmentSaveDto
     #[Assert\NotBlank(message: 'Сотрудник обязателен', groups: ['create'])]
     public ?Employee $employee = null;
 
-    public ?int $employeeId = null;
-
     #[Assert\NotBlank(message: 'Должность обязательна', groups: ['create'])]
     public ?Position $position = null;
 
-    public ?int $positionId = null;
-
     #[Assert\NotBlank(message: 'Отдел обязателен', groups: ['create'])]
     public ?Department $department = null;
-
-    public ?int $departmentId = null;
-
 
     public static function fromEmployeeAssignment(EmployeeAssignment $employeeAssignment): self
     {

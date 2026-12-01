@@ -15,6 +15,7 @@ use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 final class EmployeeAssignmentSaveType extends AbstractType
@@ -75,6 +76,10 @@ final class EmployeeAssignmentSaveType extends AbstractType
         $resolver->setDefaults([
             'data_class' => EmployeeAssignmentSaveDto::class,
             'mode' => 'edit',
+            'validation_groups' => static fn (Options $options): array =>
+            $options['mode'] === 'create'
+                ? ['Default', 'create']
+                : ['Default'],
             'attr' => [
                 'class' => 'employee-assigment-save-form',
             ],

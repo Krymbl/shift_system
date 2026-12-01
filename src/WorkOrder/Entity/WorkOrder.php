@@ -36,11 +36,7 @@ class WorkOrder
     ])]
     private ?int $finalPriceSnapshot = null;
 
-    #[ORM\Column(type: 'json', options: [
-        'jsonb' => true,
-        'default' => '{}',
-        'comment' => 'Данные визита',
-    ])]
+    #[ORM\Column(type: 'jsonb', options: ['default' => '{}', 'comment' => 'Данные визита'])]
     private array $visitInfo = [];
 
     #[ORM\ManyToOne(targetEntity: Location::class)]

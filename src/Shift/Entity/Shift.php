@@ -122,7 +122,7 @@ class Shift
         return $this->employee;
     }
 
-    public function isOpened(): bool
+    public function isOpen(): bool
     {
         return $this->status === ShiftStatus::OPEN;
     }

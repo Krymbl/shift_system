@@ -46,7 +46,7 @@ final readonly class EmployeeService
         try {
             return $this->entityManager->wrapInTransaction(function () use ($dto): Employee
             {
-                $userDto = $dto->userSaveDto;
+                $userDto = $dto->user;
                 $user = $this->userService->create($userDto, Role::EMPLOYEE);
 
                 $employee = new Employee(user: $user, hiredAt: new \DateTimeImmutable());
@@ -68,7 +68,7 @@ final readonly class EmployeeService
     public function update(Employee $employee, EmployeeSaveDto $dto): void
     {
         $this->ensureEmployed($employee);
-        $this->userService->update($employee->getUser(), $dto->userSaveDto);
+        $this->userService->update($employee->getUser(), $dto->user);
     }
 
     /**
@@ -127,7 +127,7 @@ final readonly class EmployeeService
      */
     public function fire(int $id): void
     {
-        $employee = $this->getById($id);
+        $employee = $this->getById($id, false);
 
         if ($employee->isFired()) throw new EmployeeAlreadyFiredException();
 

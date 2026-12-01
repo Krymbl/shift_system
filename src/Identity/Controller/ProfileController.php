@@ -71,7 +71,7 @@ final class ProfileController extends AbstractController
         ]);
     }
 
-    #[Route(path: '/password', name: 'password_change', methods: ['GET', 'POST'])]
+    #[Route(path: '/password', name: 'change_password', methods: ['GET', 'POST'])]
     public function changePassword(#[CurrentUser] User $user, Request $request): Response
     {
         $dto = new UserUpdatePasswordDto();
@@ -97,7 +97,7 @@ final class ProfileController extends AbstractController
     /**
      * @throws UniqueConstraintViolationException
      */
-    #[Route(path: '/email', name: 'email_change', methods: ['GET', 'POST'])]
+    #[Route(path: '/email', name: 'change_mail', methods: ['GET', 'POST'])]
     public function changeEmail(#[CurrentUser] User $user, Request $request): Response
     {
         $dto = UserUpdateEmailDto::fromUser($user);

@@ -15,6 +15,8 @@ use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Repository\LocationRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class LocationService
 {
@@ -23,7 +25,8 @@ final readonly class LocationService
     ];
 
     public function __construct(
-        private LocationRepository $locationRepository
+        private LocationRepository $locationRepository,
+        private EntityManagerInterface $entityManager,
     ) {
     }
 
@@ -55,14 +58,15 @@ final readonly class LocationService
      */
     public function update(Location $location, LocationSaveDto $dto): void
     {
-        $this->ensureOpen($location);
-
         try {
-            $location->setName($dto->name);
-            $location->setAddress($dto->address);
-            $location->setPhone($dto->phone);
+            $this->entityManager->wrapInTransaction(function () use ($location, $dto): void {
+                $location = $this->getById($location->getId());
+                $this->ensureOpen($location);
 
-            $this->locationRepository->save($location);
+                $location->setName($dto->name);
+                $location->setAddress($dto->address);
+                $location->setPhone($dto->phone);
+            });
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
@@ -88,12 +92,15 @@ final readonly class LocationService
      */
     public function close(int $id): void
     {
-        $location = $this->getById($id);
+        $this->entityManager->wrapInTransaction(function () use ($id): void {
+            $location = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
-        if ($location->isClosed()) throw new LocationAlreadyClosedException();
+            if ($location->isClosed()) {
+                throw new LocationAlreadyClosedException();
+            }
 
-        $location->setClosedAt(new \DateTimeImmutable());
-        $this->locationRepository->save($location);
+            $location->setClosedAt(new \DateTimeImmutable());
+        });
     }
 
     /**
@@ -102,22 +109,27 @@ final readonly class LocationService
      */
     public function reopen(int $id): void
     {
-        $location = $this->getById($id);
+        $this->entityManager->wrapInTransaction(function () use ($id): void {
+            $location = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
-        if (!$location->isClosed()) throw new LocationAlreadyOpenException();
+            if (!$location->isClosed()) {
+                throw new LocationAlreadyOpenException();
+            }
 
-        $location->setClosedAt(null);
-        $this->locationRepository->save($location);
+            $location->setClosedAt(null);
+        });
     }
 
     /**
      * @throws LocationNotFoundException
      */
-    public function getById(int $id): Location
+    public function getById(int $id, ?LockMode $lockMode = null): Location
     {
-        $location = $this->locationRepository->find($id);
+        $location = $this->locationRepository->find($id, $lockMode);
 
-        if ($location === null) throw new LocationNotFoundException();
+        if ($location === null) {
+            throw new LocationNotFoundException();
+        }
 
         return $location;
     }

@@ -87,12 +87,11 @@ class LedgerEntry
     public static function byShift(
         Shift $shift,
         int $amount,
-        Employee $employee,
     ): self {
         return new self(
             amount: $amount,
             type: LedgerEntryType::SHIFT,
-            employee: $employee,
+            employee: $shift->getEmployee(),
             shift: $shift,
         );
     }
