@@ -34,7 +34,7 @@ final readonly class EmployeeAssignmentService
     private const array RELATIONS = ['employee', 'position', 'department'];
 
     public function __construct(
-        private EmployeeAssignmentRepository $employeeAssignmentRepository,
+        private EmployeeAssignmentRepository $repository,
         private EntityManagerInterface $entityManager,
         private EmployeeService $employeeService,
         private PositionService $positionService,
@@ -65,7 +65,7 @@ final readonly class EmployeeAssignmentService
                     startedAt: new \DateTimeImmutable(),
                 );
 
-                $this->employeeAssignmentRepository->save($assignment, false);
+                $this->repository->save($assignment, false);
 
                 return $assignment;
             });
@@ -103,7 +103,7 @@ final readonly class EmployeeAssignmentService
         $assignment = $this->getById($id);
 
         try {
-            $this->employeeAssignmentRepository->remove($assignment);
+            $this->repository->remove($assignment);
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new EmployeeAssignmentHasRelatedDataException($e);
         }
@@ -161,12 +161,12 @@ final readonly class EmployeeAssignmentService
     public function getById(int $id, bool $withRelations = true, ?LockMode $lockMode = null): EmployeeAssignment
     {
         $assignment = $withRelations
-            ? $this->employeeAssignmentRepository->findByIdWithRelations(
+            ? $this->repository->findByIdWithRelations(
                 $id,
                 self::RELATIONS,
                 $lockMode
             )
-            : $this->employeeAssignmentRepository->find($id, $lockMode);
+            : $this->repository->find($id, $lockMode);
 
         if ($assignment === null) {
             throw new EmployeeAssignmentNotFoundException();
@@ -178,8 +178,8 @@ final readonly class EmployeeAssignmentService
     public function getAll(bool $withRelations = true): array
     {
         return $withRelations
-            ? $this->employeeAssignmentRepository->findAllWithRelations(self::RELATIONS)
-            : $this->employeeAssignmentRepository->findAll();
+            ? $this->repository->findAllWithRelations(self::RELATIONS)
+            : $this->repository->findAll();
     }
 
     /**

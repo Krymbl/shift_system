@@ -6,6 +6,8 @@ namespace App\Catalog\Repository;
 
 use App\Catalog\Entity\Product;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -18,6 +20,10 @@ final class ProductRepository extends ServiceEntityRepository
         parent::__construct($registry, Product::class);
     }
 
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws UniqueConstraintViolationException
+     */
     public function save(Product $product, bool $flush = true): void
     {
         $this->getEntityManager()->persist($product);
@@ -27,6 +33,11 @@ final class ProductRepository extends ServiceEntityRepository
         }
     }
 
+    /**
+     * Вызывается только суперадмином в крайних случаях
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws ForeignKeyConstraintViolationException При нарушении внешнего ключа
+     */
     public function remove(Product $product, bool $flush = true): void
     {
         $this->getEntityManager()->remove($product);

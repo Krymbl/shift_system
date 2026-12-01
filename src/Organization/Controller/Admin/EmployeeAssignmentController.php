@@ -36,7 +36,7 @@ final class EmployeeAssignmentController extends AbstractController
     {
         $assignment = $this->service->getById($id);
 
-        return $this->render('organization/admin/assignment/index.html.twig', [
+        return $this->render('organization/admin/employee-assignment/index.html.twig', [
             'assignment' => $assignment,
         ]);
     }
@@ -44,10 +44,10 @@ final class EmployeeAssignmentController extends AbstractController
     #[Route(path: '/', name: 'list', methods: ['GET'])]
     public function list(): Response
     {
-        $assignment = $this->service->getAll();
+        $assignments = $this->service->getAll();
 
-        return $this->render('organization/admin/assignment/list.html.twig', [
-            'assignment' => $assignment,
+        return $this->render('organization/admin/employee-assignment/list.html.twig', [
+            'assignments' => $assignments,
         ]);
     }
 
@@ -68,13 +68,13 @@ final class EmployeeAssignmentController extends AbstractController
                 $assignment = $this->service->create($dto);
                 $this->addFlash('success', 'Сотрудник назначен');
 
-                return $this->redirectToRoute('admin_employee_index', ['id' => $assignment->getId()]);
+                return $this->redirectToRoute('admin_employee-assignment_index', ['id' => $assignment->getId()]);
             } catch (EmployeeAssignmentAlreadyExistsException $e) {
                 $this->addFlash('error', $e->getMessage());
             }
         }
 
-        return $this->render('organization/admin/assignment/create.html.twig', [
+        return $this->render('organization/admin/employee-assignment/create.html.twig', [
             'form' => $form,
         ]);
     }
@@ -99,13 +99,13 @@ final class EmployeeAssignmentController extends AbstractController
                 $this->service->update($assignment, $dto);
                 $this->addFlash('success', 'Данные назначения сотрудника изменены');
 
-                return $this->redirectToRoute('admin_employee_index', ['id' => $assignment->getId()]);
+                return $this->redirectToRoute('admin_employee-assignment_index', ['id' => $id]);
             } catch (EmployeeAssignmentAlreadyExistsException|EmployeeAssignmentEndedException $e) {
                 $this->addFlash('error', $e->getMessage());
             }
         }
 
-        return $this->render('organization/admin/assignment/edit.html.twig', [
+        return $this->render('organization/admin/employee-assignment/edit.html.twig', [
             'form' => $form,
         ]);
     }
@@ -121,12 +121,12 @@ final class EmployeeAssignmentController extends AbstractController
             $this->service->delete($id);
             $this->addFlash('success', 'Удалено назначение сотрудника');
 
-            return $this->redirectToRoute('admin_employee_list');
+            return $this->redirectToRoute('admin_employee-assignment_list');
         } catch (EmployeeAssignmentHasRelatedDataException $e) {
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_employee_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_employee-assignment_index', ['id' => $id]);
     }
 
     /**
@@ -136,12 +136,12 @@ final class EmployeeAssignmentController extends AbstractController
     #[Route(
         path: '/{action}/{id}',
         name: 'change_status',
-        requirements: ['action' => 'утв|reinstate', 'id' => '\d+'],
+        requirements: ['action' => 'end|reinstate', 'id' => '\d+'],
         methods: ['POST'],
     )]
     public function changeStatus(int $id, string $action, Request $request): Response
     {
-        $tokenId = 'employee_'.$action;
+        $tokenId = 'employee-assignment_'.$action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');
@@ -164,6 +164,6 @@ final class EmployeeAssignmentController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_employee_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_employee-assignment_index', ['id' => $id]);
     }
 }
