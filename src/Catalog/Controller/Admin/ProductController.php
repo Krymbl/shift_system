@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
-namespace App\Catalog\Controller;
-
+namespace App\Catalog\Controller\Admin;
 
 use App\Catalog\Dto\ProductSaveDto;
-use App\Catalog\Entity\Product;
+use App\Catalog\Exception\Product\ProductAlreadyArchivedException;
+use App\Catalog\Exception\Product\ProductArchivedException;
+use App\Catalog\Exception\Product\ProductArticleAlreadyTakenException;
+use App\Catalog\Exception\Product\ProductHasRelatedDataException;
+use App\Catalog\Exception\Product\ProductNotArchivedException;
+use App\Catalog\Exception\Product\ProductNotFoundException;
 use App\Catalog\Form\ProductSaveType;
 use App\Catalog\Service\ProductService;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -22,8 +26,7 @@ final class ProductController extends AbstractController
 {
     public function __construct(
         private readonly ProductService $service,
-    )
-    {
+    ) {
     }
 
     /**
@@ -42,10 +45,10 @@ final class ProductController extends AbstractController
     #[Route(path: '/', name: 'list', methods: ['GET'])]
     public function list(): Response
     {
-        $product = $this->service->getAll();
+        $products = $this->service->getAll();
 
         return $this->render('catalog/admin/product/list.html.twig', [
-            'product' => $product,
+            'products' => $products,
         ]);
     }
 
@@ -83,6 +86,12 @@ final class ProductController extends AbstractController
     public function edit(int $id, Request $request): Response
     {
         $product = $this->service->getById($id);
+        if ($product->isArchived()) {
+            $this->addFlash('error', new ProductArchivedException()->getMessage());
+
+            return $this->redirectToRoute('admin_product_index', ['id' => $id]);
+        }
+
         $dto = ProductSaveDto::fromProduct($product);
 
         $form = $this->createForm(ProductSaveType::class, $dto);
@@ -93,11 +102,13 @@ final class ProductController extends AbstractController
                 $this->service->update($product, $dto);
                 $this->addFlash('success', 'Товар изменен');
 
-                return $this->redirectToRoute('admin_product_index', ['id' => $product]);
+                return $this->redirectToRoute('admin_product_index', ['id' => $id]);
             } catch (ProductArticleAlreadyTakenException $e) {
                 $form->get('article')->addError(new FormError($e->getMessage()));
             } catch (ProductArchivedException $e) {
                 $this->addFlash('error', $e->getMessage());
+
+                return $this->redirectToRoute('admin_product_index', ['id' => $id]);
             }
         }
 
@@ -126,7 +137,6 @@ final class ProductController extends AbstractController
     }
 
     /**
-     * @throws UniqueConstraintViolationException
      * @throws ProductNotFoundException
      */
     #[Route(
@@ -137,7 +147,7 @@ final class ProductController extends AbstractController
     )]
     public function changeStatus(int $id, string $action, Request $request): Response
     {
-        $tokenId = 'prodcut_'.$action;
+        $tokenId = 'product_'.$action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');

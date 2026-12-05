@@ -6,6 +6,12 @@ namespace App\Catalog\Service;
 
 use App\Catalog\Dto\ProductSaveDto;
 use App\Catalog\Entity\Product;
+use App\Catalog\Exception\Product\ProductAlreadyArchivedException;
+use App\Catalog\Exception\Product\ProductArchivedException;
+use App\Catalog\Exception\Product\ProductArticleAlreadyTakenException;
+use App\Catalog\Exception\Product\ProductHasRelatedDataException;
+use App\Catalog\Exception\Product\ProductNotArchivedException;
+use App\Catalog\Exception\Product\ProductNotFoundException;
 use App\Catalog\Repository\ProductRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -45,7 +51,6 @@ final readonly class ProductService
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
-
     }
 
     /**
@@ -63,6 +68,7 @@ final readonly class ProductService
 
                 $product->setName($dto->name);
                 $product->setPrice($dto->price);
+                // TODO: Запретить смену единицы измерения, если товар уже есть в заказ-наряде.
                 $product->setUnit($dto->unit);
                 $product->setDescription($dto->description);
                 $product->setArticle($dto->article);
@@ -78,10 +84,11 @@ final readonly class ProductService
      */
     public function delete(int $id): void
     {
-        $product = $this->getById($id);
-
         try {
-            $this->repository->remove($product);
+            $this->entityManager->wrapInTransaction(function () use ($id): void {
+                $product = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
+                $this->repository->remove($product, flush: false);
+            });
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new ProductHasRelatedDataException($e);
         }
@@ -100,6 +107,7 @@ final readonly class ProductService
                 throw new ProductAlreadyArchivedException();
             }
 
+            // TODO: Уточнить, какие заказ-наряды должны препятствовать архивации товара.
             $product->setArchivedAt(new \DateTimeImmutable());
         });
     }
@@ -107,23 +115,18 @@ final readonly class ProductService
     /**
      * @throws ProductNotArchivedException
      * @throws ProductNotFoundException
-     * @throws UniqueConstraintViolationException
      */
     public function reinstate(int $id): void
     {
-        try {
-            $this->entityManager->wrapInTransaction(function () use ($id): void {
-                $product = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
+        $this->entityManager->wrapInTransaction(function () use ($id): void {
+            $product = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
-                if (!$product->isArchived()) {
-                    throw new ProductNotArchivedException();
-                }
+            if (!$product->isArchived()) {
+                throw new ProductNotArchivedException();
+            }
 
-                $product->setArchivedAt(null);
-            });
-        } catch (UniqueConstraintViolationException $e) {
-            throw $this->mapUniqueViolation($e);
-        }
+            $product->setArchivedAt(null);
+        });
     }
 
     /**
@@ -140,9 +143,10 @@ final readonly class ProductService
         return $product;
     }
 
+    /** @return list<Product> */
     public function getAll(): array
     {
-        return $this->repository->findAll();
+        return $this->repository->findBy([], ['name' => 'ASC', 'id' => 'ASC']);
     }
 
     /**
@@ -171,5 +175,4 @@ final readonly class ProductService
             throw new ProductArchivedException();
         }
     }
-
 }

@@ -6,12 +6,13 @@ namespace App\Catalog\Dto;
 
 use App\Catalog\Entity\Product;
 use App\Catalog\Enum\ProductUnit;
+use App\Common\Util\Normalizer;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[UniqueEntity(
     fields: ['article'],
-    message: 'Товар с таким артикулем уже создан',
+    message: 'Товар с таким артикулом уже существует',
     entityClass: Product::class,
     errorPath: 'article',
     identifierFieldNames: ['id'],
@@ -20,8 +21,10 @@ final class ProductSaveDto
 {
     public ?int $id = null;
 
-    #[Assert\LessThanOrEqual(value: 50, message: 'Длина артикуля не больше {{ limit }} символов')]
-    public ?string $article = null;
+    #[Assert\Length(max: 50, maxMessage: 'Артикул не должен превышать {{ limit }} символов')]
+    public ?string $article = null {
+        set => Normalizer::articleNormalize($value);
+    }
 
     #[Assert\NotBlank(message: 'Название обязательно')]
     #[Assert\Length(
@@ -32,16 +35,17 @@ final class ProductSaveDto
     )]
     public ?string $name = null;
 
-    #[Assert\LessThanOrEqual(value: 2000, message: 'Описание не больше {{ limit }} символов')]
+    #[Assert\Length(max: 2000, maxMessage: 'Описание не больше {{ limit }} символов')]
     public ?string $description = null;
 
     #[Assert\NotBlank(message: 'Стоимость обязательна')]
-    #[Assert\GreaterThanOrEqual(value: 0, message: 'Стоимость не должна быть отрицательной')]
-    public ?int $price = null;
+    #[Assert\Length(min: 0, minMessage: 'Стоимость не должна быть отрицательной')]
+    public ?int $price = null {
+        set => $value === null ? null : $value * 100;
+    }
 
     #[Assert\NotBlank(message: 'Единица измерения обязательна')]
     public ?ProductUnit $unit = null;
-
 
     public static function fromProduct(Product $product): self
     {

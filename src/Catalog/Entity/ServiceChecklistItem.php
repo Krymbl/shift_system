@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Catalog\Entity;
 
 use App\Catalog\Repository\ServiceChecklistItemRepository;
-use App\Common\Traits\TimestampableTrait;
+use App\Common\Trait\TimestampableTrait;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ServiceChecklistItemRepository::class)]

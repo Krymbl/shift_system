@@ -6,7 +6,8 @@ namespace App\Catalog\Entity;
 
 use App\Catalog\Enum\ProductUnit;
 use App\Catalog\Repository\ProductRepository;
-use App\Common\Traits\TimestampableTrait;
+use App\Common\Trait\TimestampableTrait;
+use App\Common\Util\Normalizer;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ProductRepository::class)]
@@ -43,7 +44,6 @@ class Product
     #[ORM\Column(type: 'date_immutable', nullable: true, options: ['comment' => 'Дата архивации'])]
     private ?\DateTimeImmutable $archivedAt = null;
 
-
     public function __construct(
         string $name,
         int $price,
@@ -70,14 +70,7 @@ class Product
 
     public function setArticle(?string $article): void
     {
-        if ($article === null) {
-            $this->article = null;
-
-            return;
-        }
-        $article = mb_strtoupper(preg_replace('/\s+/u', '', $article));
-
-        $this->article = $article === '' ? null : $article;
+        $this->article = Normalizer::articleNormalize($article);
     }
 
     public function getName(): string
@@ -134,5 +127,4 @@ class Product
     {
         $this->archivedAt = $archivedAt;
     }
-
 }

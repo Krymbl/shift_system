@@ -9,6 +9,7 @@ use App\Catalog\Enum\ProductUnit;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
+use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -23,11 +24,11 @@ final class ProductSaveType extends AbstractType
                 'attr' => [
                     'class' => 'name-input',
                     'placeholder' => 'Введите название',
-                    'minLength' => 3,
+                    'minlength' => 3,
                     'maxlength' => 255,
                 ],
             ])
-            ->add('description', TextType::class, [
+            ->add('description', TextareaType::class, [
                 'label' => 'Описание',
                 'required' => false,
                 'attr' => [
@@ -36,32 +37,33 @@ final class ProductSaveType extends AbstractType
                     'maxlength' => 2000,
                 ],
             ])
-            ->add('price',  NumberType::class, [
-                'label' => 'Цена',
+            ->add('price', NumberType::class, [
+                'label' => 'Цена за единицу, рублим.',
+                'invalid_message' => 'Введите число',
                 'attr' => [
                     'class' => 'price-input',
-                    'placeholder' => 'Введите цену',
+                    'placeholder' => 'Введите цену в рублях',
                     'min' => 0,
+                    'step' => 0.01,
                 ],
             ])
-            ->add('unit',  EnumType::class, [
+            ->add('unit', EnumType::class, [
                 'label' => 'Единица измерения',
                 'class' => ProductUnit::class,
-                'choice_label' => fn(ProductUnit $unit) => $unit->getTitle(),
+                'choice_label' => static fn (ProductUnit $unit): string => $unit->getTitle(),
                 'placeholder' => '- Не выбрано -',
                 'attr' => [
                     'class' => 'unit-input',
                 ],
             ])
             ->add('article', TextType::class, [
-                'label' => 'Артикуль',
+                'label' => 'Артикул',
                 'required' => false,
                 'attr' => [
                     'class' => 'article-input',
-                    'placeholder' => 'Введите артикуль',
+                    'placeholder' => 'Введите артикул',
                 ],
             ]);
-
     }
 
     public function configureOptions(OptionsResolver $resolver): void

@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Dto;
+
+use App\Catalog\Entity\ServiceType;
+use App\Organization\Entity\Position;
+use Symfony\Component\Validator\Constraints as Assert;
+
+final class ServiceTypeSaveDto
+{
+    #[Assert\NotBlank(message: 'Имя обязательно')]
+    #[Assert\Length(
+        min: 3,
+        max: 255,
+        minMessage: 'Название не меньше {{ limit }} символов',
+        maxMessage: 'Название не больше {{ limit }} символов',
+    )]
+    public ?string $name = null;
+
+    #[Assert\Length(max: 2000, maxMessage: 'Описание не больше {{ limit }} символов')]
+    public ?string $description = null;
+
+    public bool $internal = false;
+
+    public ?int $clientPrice = null {
+        set => $value === null ? null : $value * 100;
+    }
+
+    #[Assert\NotBlank(message: 'Оплата сотруднику обязательна')]
+    public ?int $employeePay = null {
+        set => $value === null ? null : $value * 100;
+    }
+
+    #[Assert\NotBlank(message: 'Продолжительность услуги обязательна')]
+    public ?int $durationMinutes = null;
+
+    public ?Position $requiredPosition = null;
+
+    /** @var ServiceChecklistItemSaveDto[] */
+    #[Assert\Valid]
+    public array $checklistItems = [];
+
+    public static function fromServiceType(ServiceType $serviceType): self
+    {
+        $dto = new self();
+        $dto->name = $serviceType->getName();
+        $dto->description = $serviceType->getDescription();
+        $dto->internal = $serviceType->isInternal();
+        $dto->clientPrice = $serviceType->getClientPrice();
+        $dto->employeePay = $serviceType->getEmployeePay();
+        $dto->durationMinutes = $serviceType->getDurationMinutes();
+        $dto->requiredPosition = $serviceType->getRequiredPosition();
+
+        return $dto;
+    }
+}

@@ -1,0 +1,172 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Controller\Admin;
+
+use App\Catalog\Dto\ServiceTypeSaveDto;
+use App\Catalog\Exception\ServiceType\ServiceTypeAlreadyArchivedException;
+use App\Catalog\Exception\ServiceType\ServiceTypeArchivedException;
+use App\Catalog\Exception\ServiceType\ServiceTypeHasRelatedDataException;
+use App\Catalog\Exception\ServiceType\ServiceTypeNameAlreadyTakenException;
+use App\Catalog\Exception\ServiceType\ServiceTypeNotArchivedException;
+use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
+use App\Catalog\Form\ServiceTypeSaveType;
+use App\Catalog\Service\ServiceTypeService;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
+
+#[Route(path: '/admin/service-type', name: 'admin_service-type_')]
+final class ServiceTypeController extends AbstractController
+{
+    public function __construct(
+        private readonly ServiceTypeService $service,
+    ) {
+    }
+
+    /**
+     * @throws ServiceTypeNotFoundException
+     */
+    #[Route(path: '/{id}', name: 'index', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function index(int $id): Response
+    {
+        $serviceType = $this->service->getById($id);
+
+        return $this->render('catalog/admin/service-type/index.html.twig', [
+            'serviceType' => $serviceType,
+        ]);
+    }
+
+    #[Route(path: '/', name: 'list', methods: ['GET'])]
+    public function list(): Response
+    {
+        $serviceTypes = $this->service->getAll();
+
+        return $this->render('catalog/admin/service-type/list.html.twig', [
+            'serviceTypes' => $serviceTypes,
+        ]);
+    }
+
+    /**
+     * @throws UniqueConstraintViolationException
+     */
+    #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
+    public function create(Request $request): Response
+    {
+        $dto = new ServiceTypeSaveDto();
+        $form = $this->createForm(ServiceTypeSaveType::class, $dto);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            try {
+                $serviceType = $this->service->create($dto);
+                $this->addFlash('success', 'Услуга создана');
+
+                return $this->redirectToRoute('admin_service-type_index', ['id' => $serviceType->getId()]);
+            } catch (ServiceTypeNameAlreadyTakenException $e) {
+                $form->get('name')->addError(new FormError($e->getMessage()));
+            }
+        }
+
+        return $this->render('catalog/admin/service-type/create.html.twig', [
+            'form' => $form,
+        ]);
+    }
+
+    /**
+     * @throws ServiceTypeNotFoundException
+     * @throws UniqueConstraintViolationException
+     */
+    #[Route(path: '/edit/{id}', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    public function edit(int $id, Request $request): Response
+    {
+        $serviceType = $this->service->getById($id);
+        if ($serviceType->isArchived()) {
+            $this->addFlash('error', new ServiceTypeArchivedException()->getMessage());
+
+            return $this->redirectToRoute('admin_service-type_index', ['id' => $id]);
+        }
+
+        $dto = ServiceTypeSaveDto::fromServiceType($serviceType);
+
+        $form = $this->createForm(ServiceTypeSaveType::class, $dto);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            try {
+                $this->service->update($serviceType, $dto);
+                $this->addFlash('success', 'Услуга изменена');
+
+                return $this->redirectToRoute('admin_service-type_index', ['id' => $id]);
+            } catch (ServiceTypeNameAlreadyTakenException $e) {
+                $form->get('name')->addError(new FormError($e->getMessage()));
+            } catch (ServiceTypeArchivedException $e) {
+                $this->addFlash('error', $e->getMessage());
+
+                return $this->redirectToRoute('admin_service-type_index', ['id' => $id]);
+            }
+        }
+
+        return $this->render('catalog/admin/service-type/edit.html.twig', [
+            'form' => $form,
+        ]);
+    }
+
+    /**
+     * @throws ServiceTypeNotFoundException
+     */
+    #[Route(path: '/delete/{id}', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[IsCsrfTokenValid(id: 'service_type_delete')]
+    public function delete(int $id): Response
+    {
+        try {
+            $this->service->delete($id);
+            $this->addFlash('success', 'Услуга удалена');
+
+            return $this->redirectToRoute('admin_service-type_list');
+        } catch (ServiceTypeHasRelatedDataException $e) {
+            $this->addFlash('error', $e->getMessage());
+        }
+
+        return $this->redirectToRoute('admin_service-type_index', ['id' => $id]);
+    }
+
+    /**
+     * @throws ServiceTypeNotFoundException
+     */
+    #[Route(
+        path: '/{action}/{id}',
+        name: 'change_status',
+        requirements: ['action' => 'archive|reinstate', 'id' => '\d+'],
+        methods: ['POST'],
+    )]
+    public function changeStatus(int $id, string $action, Request $request): Response
+    {
+        $tokenId = 'service-type_'.$action;
+
+        if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException('Недействительный CSRF-токен');
+        }
+
+        try {
+            if ($action === 'reinstate') {
+                $this->service->reinstate($id);
+                $message = 'Услуга восстановлена из архива';
+            } else {
+                $this->service->archive($id);
+                $message = 'Услуга перенесена в архив';
+            }
+
+            $this->addFlash('success', $message);
+        } catch (ServiceTypeNotArchivedException|ServiceTypeAlreadyArchivedException $e) {
+            $this->addFlash('error', $e->getMessage());
+        }
+
+        return $this->redirectToRoute('admin_service-type_index', ['id' => $id]);
+    }
+}

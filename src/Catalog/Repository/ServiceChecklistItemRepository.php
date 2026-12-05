@@ -6,6 +6,8 @@ namespace App\Catalog\Repository;
 
 use App\Catalog\Entity\ServiceChecklistItem;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -18,6 +20,7 @@ final class ServiceChecklistItemRepository extends ServiceEntityRepository
         parent::__construct($registry, ServiceChecklistItem::class);
     }
 
+    //todo индекс связанный с позицией? Его надо делать уникальным вообще?
     public function save(ServiceChecklistItem $serviceChecklistItem, bool $flush = true): void
     {
         $this->getEntityManager()->persist($serviceChecklistItem);
@@ -40,4 +43,5 @@ final class ServiceChecklistItemRepository extends ServiceEntityRepository
     {
         $this->getEntityManager()->flush();
     }
+    //todo Нет смысла загружать все проверки отдельно, только вместе с самой услугой по факту
 }
