@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Dto;
 
-use App\Common\Util\PhoneNormalizer;
+use App\Common\Util\Normalizer;
 use App\Identity\Entity\User;
 use App\Identity\Enum\Gender;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
@@ -44,7 +44,7 @@ final class UserSaveDto
     #[Assert\Regex(pattern: '/^\+\d{11,15}$/',
         message: 'Проверьте номер телефона, например +7 900 255-45-36 или 8 900 255-45-36')]
     public ?string $phone = null {
-        set => PhoneNormalizer::normalize($value);
+        set => Normalizer::phoneNormalize($value);
     }
 
     #[Assert\NotBlank(message: 'Фамилия обязательна')]

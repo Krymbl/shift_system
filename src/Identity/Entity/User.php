@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Identity\Entity;
 
-use App\Common\Traits\TimestampableTrait;
-use App\Common\Util\PhoneNormalizer;
+use App\Common\Trait\TimestampableTrait;
+use App\Common\Util\Normalizer;
 use App\Identity\Enum\Gender;
 use App\Identity\Enum\Role;
 use App\Identity\Repository\UserRepository;
@@ -120,7 +120,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function setPhone(string $phone): void
     {
-        $this->phone = PhoneNormalizer::normalize($phone);
+        $this->phone = Normalizer::phoneNormalize($phone);
     }
 
     public function getPassword(): string
