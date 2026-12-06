@@ -131,15 +131,10 @@ final readonly class ClientService
      */
     public function getById(int $id, bool $withUser = true, ?LockMode $lockMode = null): Client
     {
-        $client = $withUser
+        return ($withUser
             ? $this->clientRepository->findByIdWithUser($id, $lockMode)
-            : $this->clientRepository->find($id, $lockMode);
-
-        if ($client === null) {
-            throw new ClientNotFoundException();
-        }
-
-        return $client;
+            : $this->clientRepository->find($id, $lockMode)
+        ) ?? throw new ClientNotFoundException();
     }
 
     /**
