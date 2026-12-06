@@ -13,6 +13,8 @@ use App\Catalog\Exception\ServiceType\ServiceTypeHasRelatedDataException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
 use App\Catalog\Repository\ServiceTypeRepository;
+use App\Organization\Exception\Position\PositionArchivedException;
+use App\Organization\Service\PositionService;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
@@ -27,6 +29,7 @@ final readonly class ServiceTypeService
     public function __construct(
         private ServiceTypeRepository $repository,
         private ServiceChecklistItemService $serviceChecklistItemService,
+        private PositionService $positionService,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -34,13 +37,15 @@ final readonly class ServiceTypeService
     /**
      * @throws ServiceTypeNameAlreadyTakenException
      * @throws UniqueConstraintViolationException
+     * @throws PositionArchivedException
      */
     public function create(ServiceTypeSaveDto $dto): ServiceType
     {
         try {
-            // TODO: Проверить состояние выбранной должности с учётом параллельной архивации.
             return $this->entityManager->wrapInTransaction(function () use ($dto): ServiceType
             {
+                $this->positionService->ensureActive($dto->requiredPosition);
+
                 $serviceType = $dto->internal
                     ? ServiceType::internal(
                         $dto->name,
@@ -89,7 +94,11 @@ final readonly class ServiceTypeService
                 $serviceType->setDescription($dto->description);
                 $serviceType->setDurationMinutes($dto->durationMinutes);
                 $serviceType->setEmployeePay($dto->employeePay);
-                $serviceType->setRequiredPosition($dto->requiredPosition);
+
+                if ($dto->requiredPosition !== $serviceType->getRequiredPosition()) {
+                    $this->positionService->ensureActive($dto->requiredPosition);
+                    $serviceType->setRequiredPosition($dto->requiredPosition);
+                }
 
                 if ($dto->internal) {
                     $serviceType->makeInternal();
@@ -110,8 +119,13 @@ final readonly class ServiceTypeService
     {
         try {
             $this->entityManager->wrapInTransaction(function () use ($id): void {
-                $serviceType = $this->getById($id, false, LockMode::PESSIMISTIC_WRITE);
-                $this->repository->remove($serviceType, flush: false);
+                $serviceType = $this->getById($id, true, LockMode::PESSIMISTIC_WRITE);
+
+                foreach ($serviceType->getServiceChecklistItems() as $checklistItem) {
+                    $this->serviceChecklistItemService->delete($checklistItem);
+                }
+
+                $this->repository->remove($serviceType, false);
             });
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new ServiceTypeHasRelatedDataException($e);
@@ -138,6 +152,7 @@ final readonly class ServiceTypeService
     /**
      * @throws ServiceTypeNotArchivedException
      * @throws ServiceTypeNotFoundException
+     * todo как-то првоерять, что должность неархивированная. А если архивированная, давать доступ скинуть джолжность.
      */
     public function reinstate(int $id): void
     {

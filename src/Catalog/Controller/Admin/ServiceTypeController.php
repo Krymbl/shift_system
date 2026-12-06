@@ -13,6 +13,7 @@ use App\Catalog\Exception\ServiceType\ServiceTypeNotArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
 use App\Catalog\Form\ServiceTypeSaveType;
 use App\Catalog\Service\ServiceTypeService;
+use App\Organization\Exception\Position\PositionArchivedException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
@@ -70,6 +71,8 @@ final class ServiceTypeController extends AbstractController
                 return $this->redirectToRoute('admin_service-type_index', ['id' => $serviceType->getId()]);
             } catch (ServiceTypeNameAlreadyTakenException $e) {
                 $form->get('name')->addError(new FormError($e->getMessage()));
+            } catch (PositionArchivedException $e) {
+                $this->addFlash('error', $e->getMessage());
             }
         }
 

@@ -43,5 +43,4 @@ final class ServiceChecklistItemRepository extends ServiceEntityRepository
     {
         $this->getEntityManager()->flush();
     }
-    //todo Нет смысла загружать все проверки отдельно, только вместе с самой услугой по факту
 }

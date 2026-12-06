@@ -7,6 +7,8 @@ namespace App\Catalog\Entity;
 use App\Catalog\Repository\ServiceTypeRepository;
 use App\Common\Trait\TimestampableTrait;
 use App\Organization\Entity\Position;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ServiceTypeRepository::class)]
@@ -49,6 +51,9 @@ class ServiceType
     //service_type_archived_at_check
     #[ORM\Column(type: 'date_immutable', nullable: true, options: ['comment' => 'Дата архивации'])]
     private ?\DateTimeImmutable $archivedAt = null;
+
+    #[ORM\OneToMany(targetEntity: ServiceChecklistItem::class, mappedBy: 'serviceType')]
+    private Collection $serviceChecklistItems;
 
 
     public static function internal(
@@ -104,6 +109,7 @@ class ServiceType
         $this->employeePay = $employeePay;
         $this->description = $description;
         $this->requiredPosition = $requiredPosition;
+        $this->serviceChecklistItems = new ArrayCollection();
     }
 
     public function makeInternal(): void
@@ -196,5 +202,15 @@ class ServiceType
     public function setArchivedAt(?\DateTimeImmutable $archivedAt): void
     {
         $this->archivedAt = $archivedAt;
+    }
+
+    public function getServiceChecklistItems(): Collection
+    {
+        return $this->serviceChecklistItems;
+    }
+
+    public function setServiceChecklistItems(Collection $serviceChecklistItems): void
+    {
+        $this->serviceChecklistItems = $serviceChecklistItems;
     }
 }
