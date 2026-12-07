@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Catalog\Controller\Admin;
 
 use App\Catalog\Dto\ServiceChecklistItemSaveDto;
-use App\Catalog\Exception\ServiceChecklistItem\ServiceChecklistItemHasRelatedDataException;
 use App\Catalog\Exception\ServiceChecklistItem\ServiceChecklistItemNotFoundException;
 use App\Catalog\Form\ServiceChecklistItemSaveType;
 use App\Catalog\Service\ServiceChecklistItemService;
@@ -22,15 +21,15 @@ final class ServiceChecklistItemController extends AbstractController
     {
     }
 
-    #[Route('/create', name: 'create', methods: ['GET', 'POST'])]
-    public function create(Request $request): Response
+    #[Route('/create/{serviceTypeId}', name: 'create', requirements: ['serviceTypeId' => '\d+'], methods: ['GET', 'POST'])]
+    public function create(int $serviceTypeId, Request $request): Response
     {
         $dto = new ServiceChecklistItemSaveDto();
         $form = $this->createForm(ServiceChecklistItemSaveType::class, $dto);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $serviceChecklistItem = $this->service->create($dto);
+            $serviceChecklistItem = $this->service->create($serviceTypeId, $dto);
             $this->addFlash('success', 'Пункт чек-листа услуги создан');
 
             return $this->redirectToRoute('admin_service-checklist-item_edit', [
@@ -73,15 +72,9 @@ final class ServiceChecklistItemController extends AbstractController
     #[IsCsrfTokenValid('service-checklist-item_delete')]
     public function delete(int $id): Response
     {
-        try {
-            $this->service->delete($id);
-            $this->addFlash('success', 'Пункт чек-листа услуги удалён');
+        $serviceTypeId = $this->service->delete($id);
+        $this->addFlash('success', 'Пункт чек-листа услуги удалён');
 
-            return $this->redirectToRoute('admin_service-checklist-item_create');
-        } catch (ServiceChecklistItemHasRelatedDataException $e) {
-            $this->addFlash('error', $e->getMessage());
-
-            return $this->redirectToRoute('admin_service-checklist-item_edit', ['id' => $id]);
-        }
+        return $this->redirectToRoute('admin_service-type_index', ['id' => $serviceTypeId]);
     }
 }
