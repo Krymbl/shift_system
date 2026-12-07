@@ -24,16 +24,25 @@ final class ServiceTypeSaveDto
 
     public bool $internal = false;
 
-    public ?int $clientPrice = null {
-        set => $value === null ? null : $value * 100;
-    }
+    #[Assert\When(
+        expression: 'this.internal == false',
+        constraints: [
+            new Assert\NotNull(message: 'Укажите цену для клиента'),
+            new Assert\Positive(message: 'Цена должна быть больше нуля'),
+        ],
+    )]
+    #[Assert\When(
+        expression: 'this.internal == true',
+        constraints: [new Assert\IsNull(message: 'У внутренней услуги нет цены для клиента')],
+    )]
+    public ?int $clientPrice = null;
 
-    #[Assert\NotBlank(message: 'Оплата сотруднику обязательна')]
-    public ?int $employeePay = null {
-        set => $value === null ? null : $value * 100;
-    }
+    #[Assert\NotNull(message: 'Оплата сотруднику обязательна')]
+    #[Assert\PositiveOrZero]
+    public ?int $employeePay = null;
 
-    #[Assert\NotBlank(message: 'Продолжительность услуги обязательна')]
+    #[Assert\NotNull(message: 'Продолжительность услуги обязательна')]
+    #[Assert\Positive]
     public ?int $durationMinutes = null;
 
     public ?Position $requiredPosition = null;
@@ -52,6 +61,10 @@ final class ServiceTypeSaveDto
         $dto->employeePay = $serviceType->getEmployeePay();
         $dto->durationMinutes = $serviceType->getDurationMinutes();
         $dto->requiredPosition = $serviceType->getRequiredPosition();
+
+        foreach ($serviceType->getServiceChecklistItems() as $item) {
+            $dto->checklistItems[] = ServiceChecklistItemSaveDto::fromServiceChecklistItem($item);
+        }
 
         return $dto;
     }

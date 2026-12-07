@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace App\Catalog\Dto;
 
 use App\Catalog\Entity\ServiceChecklistItem;
-use App\Catalog\Entity\ServiceType;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final class ServiceChecklistItemSaveDto
 {
-    #[Assert\NotBlank(message: 'Позиция обязательна')]
-    #[Assert\Length(min: 0, minMessage: 'Позиция не может быть отрциательной')]
+    #[Assert\Positive(message: 'ID пункта должен быть больше нуля')]
+    public ?int $id = null;
+
+    #[Assert\NotNull(message: 'Позиция обязательна')]
+    #[Assert\Positive(message: 'Позиция должна быть больше нуля')]
     public ?int $position = null;
 
     #[Assert\NotBlank(message: 'Текст обязателен')]
@@ -23,14 +25,12 @@ final class ServiceChecklistItemSaveDto
     )]
     public ?string $text = null;
 
-    public ?ServiceType $serviceType = null;
-
     public static function fromServiceChecklistItem(ServiceChecklistItem $serviceChecklistItem): self
     {
         $dto = new self();
+        $dto->id = $serviceChecklistItem->getId();
         $dto->position = $serviceChecklistItem->getPosition();
         $dto->text = $serviceChecklistItem->getText();
-        $dto->serviceType = $serviceChecklistItem->getServiceType();
 
         return $dto;
     }

@@ -9,15 +9,15 @@ use App\Organization\Entity\Position;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
+use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
-use Symfony\Component\Form\Extension\Core\Type\NumberType;
+use Symfony\Component\Form\Extension\Core\Type\MoneyType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
-use Symfony\Component\TypeInfo\Type\CollectionType;
 
 final class ServiceTypeSaveType extends AbstractType
 {
@@ -50,18 +50,28 @@ final class ServiceTypeSaveType extends AbstractType
                     'class' => 'internal-checkbox',
                 ],
             ])
-            ->add('clientPrice', NumberType::class, [
+            ->add('clientPrice', MoneyType::class, [
+                'currency' => 'RUB',
+                'divisor' => 100,
+                'input' => 'integer',
+                'scale' => 2,
+                'html5' => true,
                 'label' => 'Цена для клиента, рубли',
                 'invalid_message' => 'Введите число',
                 'required' => false,
                 'attr' => [
                     'class' => 'price-input',
                     'placeholder' => 'Введите цену в рублях',
-                    'min' => 1,
+                    'min' => 0.01,
                     'step' => 0.01,
                 ],
             ])
-            ->add('employeePay', NumberType::class, [
+            ->add('employeePay', MoneyType::class, [
+                'currency' => 'RUB',
+                'divisor' => 100,
+                'input' => 'integer',
+                'scale' => 2,
+                'html5' => true,
                 'label' => 'Оплата сотруднику, рубли',
                 'invalid_message' => 'Введите число',
                 'attr' => [
@@ -77,7 +87,7 @@ final class ServiceTypeSaveType extends AbstractType
                     'class' => 'duration-input',
                     'placeholder' => 'Введите длительность в минутах',
                     'min' => 1,
-                    'step' => 0.02,
+                    'step' => 1,
                 ],
             ])
             ->add('requiredPosition', EntityType::class, [
@@ -90,6 +100,7 @@ final class ServiceTypeSaveType extends AbstractType
             ->add('checklistItems', CollectionType::class, [
                 'entry_type' => ServiceChecklistItemSaveType::class,
                 'allow_add' => true,
+                'allow_delete' => true,
             ]);
 
         $builder->addEventListener(

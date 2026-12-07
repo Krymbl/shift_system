@@ -8,7 +8,7 @@ use App\Catalog\Dto\ProductSaveDto;
 use App\Catalog\Enum\ProductUnit;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
-use Symfony\Component\Form\Extension\Core\Type\NumberType;
+use Symfony\Component\Form\Extension\Core\Type\MoneyType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
@@ -37,8 +37,13 @@ final class ProductSaveType extends AbstractType
                     'maxlength' => 2000,
                 ],
             ])
-            ->add('price', NumberType::class, [
-                'label' => 'Цена за единицу, рублим.',
+            ->add('price', MoneyType::class, [
+                'currency' => 'RUB',
+                'divisor' => 100,
+                'input' => 'integer',
+                'scale' => 2,
+                'html5' => true,
+                'label' => 'Цена за единицу, руб.',
                 'invalid_message' => 'Введите число',
                 'attr' => [
                     'class' => 'price-input',

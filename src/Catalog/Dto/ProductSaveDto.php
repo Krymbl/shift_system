@@ -38,11 +38,9 @@ final class ProductSaveDto
     #[Assert\Length(max: 2000, maxMessage: 'Описание не больше {{ limit }} символов')]
     public ?string $description = null;
 
-    #[Assert\NotBlank(message: 'Стоимость обязательна')]
-    #[Assert\Length(min: 0, minMessage: 'Стоимость не должна быть отрицательной')]
-    public ?int $price = null {
-        set => $value === null ? null : $value * 100;
-    }
+    #[Assert\NotNull(message: 'Стоимость обязательна')]
+    #[Assert\PositiveOrZero(message: 'Стоимость не должна быть отрицательной')]
+    public ?int $price = null;
 
     #[Assert\NotBlank(message: 'Единица измерения обязательна')]
     public ?ProductUnit $unit = null;
