@@ -31,7 +31,7 @@ final readonly class ServiceTypeService
 
     public function __construct(
         private ServiceTypeRepository $repository,
-        private ServiceChecklistItemRepository $itemRepository,
+        private ServiceChecklistItemService $checklistService,
         private PositionService $positionService,
         private EntityManagerInterface $entityManager,
     ) {
@@ -46,7 +46,8 @@ final readonly class ServiceTypeService
     public function create(ServiceTypeSaveDto $dto): ServiceType
     {
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($dto): ServiceType {
+            return $this->entityManager->wrapInTransaction(function () use ($dto): ServiceType
+            {
                 if ($dto->requiredPosition !== null) {
                     $position = $this->positionService->getById(
                         $dto->requiredPosition->getId(),
@@ -76,14 +77,9 @@ final readonly class ServiceTypeService
 
                 $this->repository->save($serviceType, false);
 
+                //todo перенумеровывать список или довериться фронту?
                 foreach ($dto->checklistItems as $checklistItem) {
-                    if ($checklistItem->id !== null) {
-                        throw new ServiceChecklistConflictException();
-                    }
-
-                    $item = new ServiceChecklistItem($checklistItem->position, $checklistItem->text, $serviceType);
-                    $serviceType->getServiceChecklistItems()->add($item);
-                    $this->itemRepository->save($item, flush: false);
+                    $this->checklistService->create($serviceType, $checklistItem);
                 }
 
                 return $serviceType;
@@ -115,15 +111,13 @@ final readonly class ServiceTypeService
                 $serviceType->setDurationMinutes($dto->durationMinutes);
                 $serviceType->setEmployeePay($dto->employeePay);
 
-                if ($dto->requiredPosition !== $serviceType->getRequiredPosition()) {
-                    $position = $dto->requiredPosition;
-                    if ($position !== null) {
-                        $position = $this->positionService->getById($position->getId(), LockMode::PESSIMISTIC_WRITE);
-                        $this->positionService->ensureActive($position);
-                    }
-
-                    $serviceType->setRequiredPosition($position);
+                $position = $dto->requiredPosition;
+                if ($position !== null) {
+                    $position = $this->positionService->getById($position->getId(), LockMode::PESSIMISTIC_WRITE);
+                    $this->positionService->ensureActive($position);
                 }
+
+                $serviceType->setRequiredPosition($position);
 
                 if ($dto->internal) {
                     $serviceType->makeInternal();
@@ -146,23 +140,21 @@ final readonly class ServiceTypeService
             $remaining[$item->getId()] = $item;
         }
 
-        foreach ($dto->checklistItems as $row) {
-            if ($row->id === null) {
-                $item = new ServiceChecklistItem($row->position, $row->text, $serviceType);
-                $serviceType->getServiceChecklistItems()->add($item);
-                $this->itemRepository->save($item, flush: false);
+        foreach ($dto->checklistItems as $itemDto) {
+            if ($itemDto->id === null) {
+                $this->checklistService->create($serviceType, $itemDto);
                 continue;
             }
 
-            $item = $remaining[$row->id] ?? throw new ServiceChecklistConflictException();
-            unset($remaining[$row->id]);
-            $item->setPosition($row->position);
-            $item->setText($row->text);
+            $item = $remaining[$itemDto->id] ?? throw new ServiceChecklistConflictException();
+            unset($remaining[$itemDto->id]);
+
+            $item->setPosition($itemDto->position);
+            $item->setText($itemDto->text);
         }
 
         foreach ($remaining as $item) {
-            $serviceType->getServiceChecklistItems()->removeElement($item);
-            $this->itemRepository->remove($item, flush: false);
+            $this->checklistService->delete($item->getId());
         }
     }
 

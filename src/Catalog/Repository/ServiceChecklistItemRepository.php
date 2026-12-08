@@ -20,7 +20,6 @@ final class ServiceChecklistItemRepository extends ServiceEntityRepository
         parent::__construct($registry, ServiceChecklistItem::class);
     }
 
-    //todo индекс связанный с позицией? Его надо делать уникальным вообще?
     public function save(ServiceChecklistItem $serviceChecklistItem, bool $flush = true): void
     {
         $this->getEntityManager()->persist($serviceChecklistItem);

@@ -23,10 +23,8 @@ final class ServiceChecklistItemSaveType extends AbstractType
             ->add('position', IntegerType::class, [
                 'label' => 'Позиция',
                 'attr' => [
-                    'class' => 'position-input',
-                    'placeholder' => 'Позиция',
-                    'min' => 1,
-                    'step' => 1,
+                    'readonly' => true,
+                    'class' => 'position-input'
                 ],
             ])
             ->add('text', TextType::class, [
@@ -38,22 +36,6 @@ final class ServiceChecklistItemSaveType extends AbstractType
                     'maxlength' => 255
                 ],
             ]);
-
-        $builder->get('id')->addModelTransformer(new CallbackTransformer(
-            static fn (?int $id): string => (string) $id,
-            static function (?string $value): ?int {
-                if ($value === null || $value === '') {
-                    return null;
-                }
-
-                $id = filter_var($value, FILTER_VALIDATE_INT);
-                if ($id === false || (string) $id !== $value) {
-                    throw new TransformationFailedException('Некорректный ID пункта');
-                }
-
-                return $id;
-            },
-        ));
     }
 
     public function configureOptions(OptionsResolver $resolver): void

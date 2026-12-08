@@ -101,6 +101,11 @@ final class ServiceTypeSaveType extends AbstractType
                 'entry_type' => ServiceChecklistItemSaveType::class,
                 'allow_add' => true,
                 'allow_delete' => true,
+                'entry_options' => [
+                    'position_readonly' => true,
+                    'row_attr' => ['data-checklist-row' => ''],
+                ],
+                'attr' => ['data-controller' => 'checklist'],
             ]);
 
         $builder->addEventListener(
@@ -114,8 +119,19 @@ final class ServiceTypeSaveType extends AbstractType
 
                 if (isset($inputs['internal'])) {
                     $inputs['clientPrice'] = null;
-                    $event->setData($inputs);
                 }
+
+                if (is_array($inputs['checklistItems'] ?? null)) {
+                    $position = 1;
+                    foreach ($inputs['checklistItems'] as $key => $item) {
+                        if (is_array($item)) {
+                            $inputs['checklistItems'][$key]['position'] = (string)$position;
+                            ++$position;
+                        }
+                    }
+                }
+
+                $event->setData($inputs);
             }
         );
         //todo обработчик на дианмичсекое появление инупта в зависимости от чекбокса?

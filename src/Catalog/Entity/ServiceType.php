@@ -205,6 +205,9 @@ class ServiceType
         $this->archivedAt = $archivedAt;
     }
 
+    /**
+     * @return Collection<ServiceChecklistItem>
+     */
     public function getServiceChecklistItems(): Collection
     {
         return $this->serviceChecklistItems;

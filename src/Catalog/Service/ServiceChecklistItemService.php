@@ -18,61 +18,38 @@ final readonly class ServiceChecklistItemService
 {
     public function __construct(
         private ServiceChecklistItemRepository $repository,
-        private ServiceTypeService $serviceTypeService,
         private EntityManagerInterface $entityManager,
     ) {
     }
 
-    public function create(int $serviceTypeId, ServiceChecklistItemSaveDto $dto): ServiceChecklistItem
+    public function create(ServiceType $serviceType, ServiceChecklistItemSaveDto $dto): ServiceChecklistItem
     {
-        return $this->entityManager->wrapInTransaction(function () use ($serviceTypeId, $dto): ServiceChecklistItem {
-            $serviceType = $this->getEditableServiceType($serviceTypeId);
-            // TODO проверить порядок пунктов услуги.
-            $item = new ServiceChecklistItem(
-                $dto->position,
-                $dto->text,
-                $serviceType,
-            );
-            // TODO (приоритет): согласовать вставку и перенумерацию пунктов под блокировкой услуги.
-            $this->repository->save($item, flush: false);
+        $item = new ServiceChecklistItem(
+            $dto->position,
+            $dto->text,
+            $serviceType,
+        );
+        $this->repository->save($item, flush: false);
 
-            return $item;
-        });
+        return $item;
     }
 
     public function update(ServiceChecklistItem $item, ServiceChecklistItemSaveDto $dto): void
     {
         $this->entityManager->wrapInTransaction(function () use ($item, $dto): void {
-            $this->getEditableServiceType($item->getServiceType()->getId());
             $item = $this->getById($item->getId(), LockMode::PESSIMISTIC_WRITE);
             $item->setPosition($dto->position);
             $item->setText($dto->text);
         });
     }
 
-    public function delete(int $id): int
-    {
-        return $this->entityManager->wrapInTransaction(function () use ($id): int {
-            $serviceTypeId = $this->getById($id)->getServiceType()->getId();
-            $this->getEditableServiceType($serviceTypeId);
-            $item = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
-            // TODO (приоритет): после удаления перенумеровать оставшиеся позиции под той же блокировкой.
-            $this->repository->remove($item, flush: false);
-
-            return $serviceTypeId;
-        });
-    }
-
     /**
-     * @throws ServiceTypeNotFoundException
-     * @throws ServiceTypeArchivedException
+     * @throws ServiceChecklistItemNotFoundException
      */
-    private function getEditableServiceType(int $id): ServiceType
+    public function delete(int $id): void
     {
-        $serviceType = $this->serviceTypeService->getById($id, withChecklistItems: false, lockMode: LockMode::PESSIMISTIC_WRITE);
-        $this->serviceTypeService->ensureNotArchived($serviceType);
-
-        return $serviceType;
+        $item = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
+        $this->repository->remove($item, flush: false);
     }
 
     /** @throws ServiceChecklistItemNotFoundException */
