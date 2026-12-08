@@ -36,11 +36,8 @@ final readonly class ServiceChecklistItemService
 
     public function update(ServiceChecklistItem $item, ServiceChecklistItemSaveDto $dto): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($item, $dto): void {
-            $item = $this->getById($item->getId(), LockMode::PESSIMISTIC_WRITE);
-            $item->setPosition($dto->position);
-            $item->setText($dto->text);
-        });
+        $item->setPosition($dto->position);
+        $item->setText($dto->text);
     }
 
     /**

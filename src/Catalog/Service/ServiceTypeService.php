@@ -38,7 +38,6 @@ final readonly class ServiceTypeService
     }
 
     /**
-     * @throws ServiceChecklistConflictException
      * @throws ServiceTypeNameAlreadyTakenException
      * @throws UniqueConstraintViolationException
      * @throws PositionArchivedException
@@ -146,11 +145,11 @@ final readonly class ServiceTypeService
                 continue;
             }
 
+
             $item = $remaining[$itemDto->id] ?? throw new ServiceChecklistConflictException();
             unset($remaining[$itemDto->id]);
 
-            $item->setPosition($itemDto->position);
-            $item->setText($itemDto->text);
+            $this->checklistService->update($item, $itemDto);
         }
 
         foreach ($remaining as $item) {

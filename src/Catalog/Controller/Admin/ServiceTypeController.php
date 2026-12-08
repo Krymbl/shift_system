@@ -70,8 +70,6 @@ final class ServiceTypeController extends AbstractController
                 $this->addFlash('success', 'Услуга создана');
 
                 return $this->redirectToRoute('admin_service-type_index', ['id' => $serviceType->getId()]);
-            } catch (ServiceChecklistConflictException $e) {
-                $form->get('checklistItems')->addError(new FormError($e->getMessage()));
             } catch (ServiceTypeNameAlreadyTakenException $e) {
                 $form->get('name')->addError(new FormError($e->getMessage()));
             } catch (PositionArchivedException $e) {

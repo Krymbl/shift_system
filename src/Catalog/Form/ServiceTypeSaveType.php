@@ -102,7 +102,6 @@ final class ServiceTypeSaveType extends AbstractType
                 'allow_add' => true,
                 'allow_delete' => true,
                 'entry_options' => [
-                    'position_readonly' => true,
                     'row_attr' => ['data-checklist-row' => ''],
                 ],
                 'attr' => ['data-controller' => 'checklist'],
