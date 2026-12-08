@@ -12,6 +12,7 @@ use App\Catalog\Exception\Product\ProductArticleAlreadyTakenException;
 use App\Catalog\Exception\Product\ProductHasRelatedDataException;
 use App\Catalog\Exception\Product\ProductNotArchivedException;
 use App\Catalog\Exception\Product\ProductNotFoundException;
+use App\Catalog\Exception\Product\ProductUnitChangeNotAllowedException;
 use App\Catalog\Repository\ProductRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -58,6 +59,7 @@ final readonly class ProductService
      * @throws UniqueConstraintViolationException
      * @throws ProductNotFoundException
      * @throws ProductArchivedException
+     * @throws ProductUnitChangeNotAllowedException
      */
     public function update(Product $product, ProductSaveDto $dto): void
     {
@@ -66,9 +68,12 @@ final readonly class ProductService
                 $product = $this->getById($product->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
                 $this->ensureNotArchived($product);
 
+                if ($dto->unit !== $product->getUnit() && $this->repository->isUsedInWorkOrders($product)) {
+                    throw new ProductUnitChangeNotAllowedException();
+                }
+
                 $product->setName($dto->name);
                 $product->setPrice($dto->price);
-                // TODO: Запретить смену единицы измерения, если товар уже есть в заказ-наряде.
                 $product->setUnit($dto->unit);
                 $product->setDescription($dto->description);
                 $product->setArticle($dto->article);

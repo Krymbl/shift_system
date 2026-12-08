@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Catalog\Repository;
 
 use App\Catalog\Entity\Product;
+use App\WorkOrder\Entity\WorkOrderProduct;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -45,6 +46,18 @@ final class ProductRepository extends ServiceEntityRepository
         if ($flush) {
             $this->getEntityManager()->flush();
         }
+    }
+
+    public function isUsedInWorkOrders(Product $product): bool
+    {
+        return $this->getEntityManager()->createQueryBuilder()
+            ->select('wop.id')
+            ->from(WorkOrderProduct::class, 'wop')
+            ->where('wop.product = :product')
+            ->setParameter('product', $product)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult() !== null;
     }
 
     public function flush(): void

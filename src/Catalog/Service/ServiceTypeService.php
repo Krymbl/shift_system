@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Catalog\Service;
 
 use App\Catalog\Dto\ServiceTypeSaveDto;
+use App\Catalog\Entity\ServiceChecklistItem;
 use App\Catalog\Entity\ServiceType;
 use App\Catalog\Exception\ServiceType\ServiceChecklistConflictException;
 use App\Catalog\Exception\ServiceType\ServiceTypeAlreadyArchivedException;
@@ -30,7 +31,7 @@ final readonly class ServiceTypeService
 
     public function __construct(
         private ServiceTypeRepository $repository,
-        private ServiceChecklistItemService $itemService,
+        private ServiceChecklistItemRepository $itemRepository,
         private PositionService $positionService,
         private EntityManagerInterface $entityManager,
     ) {
@@ -80,7 +81,9 @@ final readonly class ServiceTypeService
                         throw new ServiceChecklistConflictException();
                     }
 
-                    $this->itemService->create($serviceType->getId(), $checklistItem);
+                    $item = new ServiceChecklistItem($checklistItem->position, $checklistItem->text, $serviceType);
+                    $serviceType->getServiceChecklistItems()->add($item);
+                    $this->itemRepository->save($item, flush: false);
                 }
 
                 return $serviceType;
@@ -145,7 +148,9 @@ final readonly class ServiceTypeService
 
         foreach ($dto->checklistItems as $row) {
             if ($row->id === null) {
-                $this->itemService->create($serviceType->getId(), $item);
+                $item = new ServiceChecklistItem($row->position, $row->text, $serviceType);
+                $serviceType->getServiceChecklistItems()->add($item);
+                $this->itemRepository->save($item, flush: false);
                 continue;
             }
 
@@ -157,7 +162,7 @@ final readonly class ServiceTypeService
 
         foreach ($remaining as $item) {
             $serviceType->getServiceChecklistItems()->removeElement($item);
-            $this->itemService->delete($item);
+            $this->itemRepository->remove($item, flush: false);
         }
     }
 

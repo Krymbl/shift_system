@@ -53,10 +53,9 @@ final readonly class ServiceChecklistItemService
     public function delete(int $id): int
     {
         return $this->entityManager->wrapInTransaction(function () use ($id): int {
-            $item = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
-
-            $serviceTypeId = $item->getServiceType()->getId();
+            $serviceTypeId = $this->getById($id)->getServiceType()->getId();
             $this->getEditableServiceType($serviceTypeId);
+            $item = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
             // TODO (приоритет): после удаления перенумеровать оставшиеся позиции под той же блокировкой.
             $this->repository->remove($item, flush: false);
 

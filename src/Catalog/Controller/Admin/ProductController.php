@@ -11,6 +11,7 @@ use App\Catalog\Exception\Product\ProductArticleAlreadyTakenException;
 use App\Catalog\Exception\Product\ProductHasRelatedDataException;
 use App\Catalog\Exception\Product\ProductNotArchivedException;
 use App\Catalog\Exception\Product\ProductNotFoundException;
+use App\Catalog\Exception\Product\ProductUnitChangeNotAllowedException;
 use App\Catalog\Form\ProductSaveType;
 use App\Catalog\Service\ProductService;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -105,6 +106,8 @@ final class ProductController extends AbstractController
                 return $this->redirectToRoute('admin_product_index', ['id' => $id]);
             } catch (ProductArticleAlreadyTakenException $e) {
                 $form->get('article')->addError(new FormError($e->getMessage()));
+            } catch (ProductUnitChangeNotAllowedException $e) {
+                $form->get('unit')->addError(new FormError($e->getMessage()));
             } catch (ProductArchivedException $e) {
                 $this->addFlash('error', $e->getMessage());
 
