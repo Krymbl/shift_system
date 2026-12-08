@@ -7,61 +7,78 @@ namespace App\Catalog\Service;
 use App\Catalog\Dto\ServiceChecklistItemSaveDto;
 use App\Catalog\Entity\ServiceChecklistItem;
 use App\Catalog\Entity\ServiceType;
-use App\Catalog\Exception\ServiceChecklistItem\ServiceChecklistItemHasRelatedDataException;
 use App\Catalog\Exception\ServiceChecklistItem\ServiceChecklistItemNotFoundException;
+use App\Catalog\Exception\ServiceType\ServiceTypeArchivedException;
+use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
 use App\Catalog\Repository\ServiceChecklistItemRepository;
-use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class ServiceChecklistItemService
 {
     public function __construct(
         private ServiceChecklistItemRepository $repository,
+        private ServiceTypeService $serviceTypeService,
         private EntityManagerInterface $entityManager,
     ) {
     }
 
-    public function create(ServiceChecklistItemSaveDto $dto, bool $flush = true): ServiceChecklistItem
+    public function create(int $serviceTypeId, ServiceChecklistItemSaveDto $dto): ServiceChecklistItem
     {
-        // TODO проверить порядок пунктов услуги.
-        $item = new ServiceChecklistItem(
-            $dto->position,
-            $dto->text,
-            $dto->serviceType,
-        );
+        return $this->entityManager->wrapInTransaction(function () use ($serviceTypeId, $dto): ServiceChecklistItem {
+            $serviceType = $this->getEditableServiceType($serviceTypeId);
+            // TODO проверить порядок пунктов услуги.
+            $item = new ServiceChecklistItem(
+                $dto->position,
+                $dto->text,
+                $serviceType,
+            );
+            // TODO (приоритет): согласовать вставку и перенумерацию пунктов под блокировкой услуги.
+            $this->repository->save($item, flush: false);
 
-        $this->repository->save($item, $flush);
-
-        return $item;
+            return $item;
+        });
     }
 
     public function update(ServiceChecklistItem $item, ServiceChecklistItemSaveDto $dto): void
     {
         $this->entityManager->wrapInTransaction(function () use ($item, $dto): void {
-            // TODO: Обновление: проверить порядок пунктов услуги.
-
-            $item = $this->getById($item->getId());
-
+            $this->getEditableServiceType($item->getServiceType()->getId());
+            $item = $this->getById($item->getId(), LockMode::PESSIMISTIC_WRITE);
             $item->setPosition($dto->position);
             $item->setText($dto->text);
         });
     }
 
-    /**
-     * @throws ServiceChecklistItemNotFoundException
-     * @throws ServiceChecklistItemHasRelatedDataException
-     */
-    public function delete(int $id): void
+    public function delete(int $id): int
     {
-        $this->entityManager->wrapInTransaction(function () use ($id): void {
-            $this->repository->remove($this->getById($id), false);
+        return $this->entityManager->wrapInTransaction(function () use ($id): int {
+            $item = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
+
+            $serviceTypeId = $item->getServiceType()->getId();
+            $this->getEditableServiceType($serviceTypeId);
+            // TODO (приоритет): после удаления перенумеровать оставшиеся позиции под той же блокировкой.
+            $this->repository->remove($item, flush: false);
+
+            return $serviceTypeId;
         });
     }
 
-    /** @throws ServiceChecklistItemNotFoundException */
-    public function getById(int $id): ServiceChecklistItem
+    /**
+     * @throws ServiceTypeNotFoundException
+     * @throws ServiceTypeArchivedException
+     */
+    private function getEditableServiceType(int $id): ServiceType
     {
-        return $this->repository->find($id) ?? throw new ServiceChecklistItemNotFoundException();
+        $serviceType = $this->serviceTypeService->getById($id, withChecklistItems: false, lockMode: LockMode::PESSIMISTIC_WRITE);
+        $this->serviceTypeService->ensureNotArchived($serviceType);
+
+        return $serviceType;
+    }
+
+    /** @throws ServiceChecklistItemNotFoundException */
+    public function getById(int $id, ?LockMode $lockMode = null): ServiceChecklistItem
+    {
+        return $this->repository->find($id, $lockMode) ?? throw new ServiceChecklistItemNotFoundException();
     }
 }

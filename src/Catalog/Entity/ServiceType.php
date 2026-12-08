@@ -53,6 +53,7 @@ class ServiceType
     private ?\DateTimeImmutable $archivedAt = null;
 
     #[ORM\OneToMany(targetEntity: ServiceChecklistItem::class, mappedBy: 'serviceType')]
+    #[ORM\OrderBy(['position' => 'ASC', 'id' => 'ASC'])]
     private Collection $serviceChecklistItems;
 
 
@@ -207,10 +208,5 @@ class ServiceType
     public function getServiceChecklistItems(): Collection
     {
         return $this->serviceChecklistItems;
-    }
-
-    public function setServiceChecklistItems(Collection $serviceChecklistItems): void
-    {
-        $this->serviceChecklistItems = $serviceChecklistItems;
     }
 }

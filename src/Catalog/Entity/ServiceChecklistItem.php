@@ -26,7 +26,7 @@ class ServiceChecklistItem
     #[ORM\Column(type: 'string', length: 255, options: ['comment' => 'Текст пункта'])]
     private string $text;
 
-    #[ORM\ManyToOne(targetEntity: ServiceType::class)]
+    #[ORM\ManyToOne(targetEntity: ServiceType::class, inversedBy: 'serviceChecklistItems')]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE', options: ['comment' => 'ВК Услуга'])]
     private ServiceType $serviceType;
 

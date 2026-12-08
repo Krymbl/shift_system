@@ -52,9 +52,11 @@ final class ServiceTypeRepository extends ServiceEntityRepository
     public function findByIdWithChecklistItems(int $id, ?LockMode $lockMode = null): ?ServiceType
     {
         $query = $this->createQueryBuilder('s')
-            ->leftJoin('sci.serviceType', 'sci')
+            ->leftJoin('s.serviceChecklistItems', 'sci')
             ->addSelect('sci')
             ->where('s.id = :id')
+            ->addOrderBy('sci.position')
+            ->addOrderBy('sci.id')
             ->setParameter('id', $id)
             ->getQuery();
 
@@ -67,16 +69,18 @@ final class ServiceTypeRepository extends ServiceEntityRepository
     }
 
     /**
-     * С жадной подгрузкой User
+     * С жадной подгрузкой
      * @return list<ServiceType>
      */
     public function findAllWithChecklistItems(): array
     {
         return $this->createQueryBuilder('s')
-            ->leftJoin('sci.serviceType', 'sci')
+            ->leftJoin('s.serviceChecklistItems', 'sci')
             ->addSelect('sci')
-            ->orderBy('s.name', 'ASC')
-            ->addOrderBy('s.id', 'ASC')
+            ->orderBy('s.name')
+            ->addOrderBy('sci.position')
+            ->addOrderBy('sci.id')
+            ->addOrderBy('s.id')
             ->getQuery()
             ->getResult();
     }

@@ -6,12 +6,14 @@ namespace App\Catalog\Service;
 
 use App\Catalog\Dto\ServiceTypeSaveDto;
 use App\Catalog\Entity\ServiceType;
+use App\Catalog\Exception\ServiceType\ServiceChecklistConflictException;
 use App\Catalog\Exception\ServiceType\ServiceTypeAlreadyArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeArchivedException;
-use App\Catalog\Exception\ServiceType\ServiceTypeNameAlreadyTakenException;
 use App\Catalog\Exception\ServiceType\ServiceTypeHasRelatedDataException;
+use App\Catalog\Exception\ServiceType\ServiceTypeNameAlreadyTakenException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
+use App\Catalog\Repository\ServiceChecklistItemRepository;
 use App\Catalog\Repository\ServiceTypeRepository;
 use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Service\PositionService;
@@ -28,13 +30,14 @@ final readonly class ServiceTypeService
 
     public function __construct(
         private ServiceTypeRepository $repository,
-        private ServiceChecklistItemService $serviceChecklistItemService,
+        private ServiceChecklistItemService $itemService,
         private PositionService $positionService,
         private EntityManagerInterface $entityManager,
     ) {
     }
 
     /**
+     * @throws ServiceChecklistConflictException
      * @throws ServiceTypeNameAlreadyTakenException
      * @throws UniqueConstraintViolationException
      * @throws PositionArchivedException
@@ -42,9 +45,16 @@ final readonly class ServiceTypeService
     public function create(ServiceTypeSaveDto $dto): ServiceType
     {
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($dto): ServiceType
-            {
-                $this->positionService->ensureActive($dto->requiredPosition);
+            return $this->entityManager->wrapInTransaction(function () use ($dto): ServiceType {
+                if ($dto->requiredPosition !== null) {
+                    $position = $this->positionService->getById(
+                        $dto->requiredPosition->getId(),
+                        LockMode::PESSIMISTIC_WRITE
+                    );
+                    $this->positionService->ensureActive($position);
+                } else {
+                    $position = null;
+                }
 
                 $serviceType = $dto->internal
                     ? ServiceType::internal(
@@ -52,7 +62,7 @@ final readonly class ServiceTypeService
                         $dto->durationMinutes,
                         $dto->employeePay,
                         $dto->description,
-                        $dto->requiredPosition
+                        $position
                     )
                     : ServiceType::billable(
                         $dto->name,
@@ -60,13 +70,17 @@ final readonly class ServiceTypeService
                         $dto->employeePay,
                         $dto->clientPrice,
                         $dto->description,
-                        $dto->requiredPosition
+                        $position
                     );
 
                 $this->repository->save($serviceType, false);
 
                 foreach ($dto->checklistItems as $checklistItem) {
-                    $this->serviceChecklistItemService->create($checklistItem, false);
+                    if ($checklistItem->id !== null) {
+                        throw new ServiceChecklistConflictException();
+                    }
+
+                    $this->itemService->create($serviceType->getId(), $checklistItem);
                 }
 
                 return $serviceType;
@@ -77,10 +91,12 @@ final readonly class ServiceTypeService
     }
 
     /**
+     * @throws ServiceChecklistConflictException
      * @throws ServiceTypeNameAlreadyTakenException
      * @throws UniqueConstraintViolationException
      * @throws ServiceTypeNotFoundException
      * @throws ServiceTypeArchivedException
+     * @throws PositionArchivedException
      */
     public function update(ServiceType $serviceType, ServiceTypeSaveDto $dto): void
     {
@@ -89,15 +105,21 @@ final readonly class ServiceTypeService
                 $serviceType = $this->getById($serviceType->getId(), false, lockMode: LockMode::PESSIMISTIC_WRITE);
                 $this->ensureNotArchived($serviceType);
 
-                // TODO: Согласовать изменение услуги с архивацией выбранной должности.
+                $this->updateChecklist($serviceType, $dto);
+
                 $serviceType->setName($dto->name);
                 $serviceType->setDescription($dto->description);
                 $serviceType->setDurationMinutes($dto->durationMinutes);
                 $serviceType->setEmployeePay($dto->employeePay);
 
                 if ($dto->requiredPosition !== $serviceType->getRequiredPosition()) {
-                    $this->positionService->ensureActive($dto->requiredPosition);
-                    $serviceType->setRequiredPosition($dto->requiredPosition);
+                    $position = $dto->requiredPosition;
+                    if ($position !== null) {
+                        $position = $this->positionService->getById($position->getId(), LockMode::PESSIMISTIC_WRITE);
+                        $this->positionService->ensureActive($position);
+                    }
+
+                    $serviceType->setRequiredPosition($position);
                 }
 
                 if ($dto->internal) {
@@ -112,6 +134,34 @@ final readonly class ServiceTypeService
     }
 
     /**
+     * @throws ServiceChecklistConflictException
+     */
+    private function updateChecklist(ServiceType $serviceType, ServiceTypeSaveDto $dto): void
+    {
+        $remaining = [];
+        foreach ($serviceType->getServiceChecklistItems() as $item) {
+            $remaining[$item->getId()] = $item;
+        }
+
+        foreach ($dto->checklistItems as $row) {
+            if ($row->id === null) {
+                $this->itemService->create($serviceType->getId(), $item);
+                continue;
+            }
+
+            $item = $remaining[$row->id] ?? throw new ServiceChecklistConflictException();
+            unset($remaining[$row->id]);
+            $item->setPosition($row->position);
+            $item->setText($row->text);
+        }
+
+        foreach ($remaining as $item) {
+            $serviceType->getServiceChecklistItems()->removeElement($item);
+            $this->itemService->delete($item);
+        }
+    }
+
+    /**
      * @throws ServiceTypeHasRelatedDataException
      * @throws ServiceTypeNotFoundException
      */
@@ -119,13 +169,8 @@ final readonly class ServiceTypeService
     {
         try {
             $this->entityManager->wrapInTransaction(function () use ($id): void {
-                $serviceType = $this->getById($id, true, LockMode::PESSIMISTIC_WRITE);
-
-                foreach ($serviceType->getServiceChecklistItems() as $checklistItem) {
-                    $this->serviceChecklistItemService->delete($checklistItem);
-                }
-
-                $this->repository->remove($serviceType, false);
+                $serviceType = $this->getById($id, false, LockMode::PESSIMISTIC_WRITE);
+                $this->repository->remove($serviceType, flush: false);
             });
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new ServiceTypeHasRelatedDataException($e);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Catalog\Controller\Admin;
 
 use App\Catalog\Dto\ServiceTypeSaveDto;
+use App\Catalog\Exception\ServiceType\ServiceChecklistConflictException;
 use App\Catalog\Exception\ServiceType\ServiceTypeAlreadyArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeHasRelatedDataException;
@@ -69,10 +70,12 @@ final class ServiceTypeController extends AbstractController
                 $this->addFlash('success', 'Услуга создана');
 
                 return $this->redirectToRoute('admin_service-type_index', ['id' => $serviceType->getId()]);
+            } catch (ServiceChecklistConflictException $e) {
+                $form->get('checklistItems')->addError(new FormError($e->getMessage()));
             } catch (ServiceTypeNameAlreadyTakenException $e) {
                 $form->get('name')->addError(new FormError($e->getMessage()));
             } catch (PositionArchivedException $e) {
-                $this->addFlash('error', $e->getMessage());
+                $form->get('requiredPosition')->addError(new FormError($e->getMessage()));
             }
         }
 
@@ -106,8 +109,12 @@ final class ServiceTypeController extends AbstractController
                 $this->addFlash('success', 'Услуга изменена');
 
                 return $this->redirectToRoute('admin_service-type_index', ['id' => $id]);
+            } catch (ServiceChecklistConflictException $e) {
+                $form->get('checklistItems')->addError(new FormError($e->getMessage()));
             } catch (ServiceTypeNameAlreadyTakenException $e) {
                 $form->get('name')->addError(new FormError($e->getMessage()));
+            } catch (PositionArchivedException $e) {
+                $form->get('requiredPosition')->addError(new FormError($e->getMessage()));
             } catch (ServiceTypeArchivedException $e) {
                 $this->addFlash('error', $e->getMessage());
 
