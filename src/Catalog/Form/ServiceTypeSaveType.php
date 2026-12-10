@@ -6,6 +6,8 @@ namespace App\Catalog\Form;
 
 use App\Catalog\Dto\ServiceTypeSaveDto;
 use App\Organization\Entity\Position;
+use App\Organization\Repository\PositionRepository;
+use Doctrine\ORM\QueryBuilder;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
@@ -23,6 +25,8 @@ final class ServiceTypeSaveType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
+        $currentPosition = ($options['data'] ?? null)?->requiredPosition;
+
         $builder
             ->add('name', TextType::class, [
                 'label' => 'Название',
@@ -57,7 +61,7 @@ final class ServiceTypeSaveType extends AbstractType
                 'scale' => 2,
                 'html5' => true,
                 'label' => 'Цена для клиента, рубли',
-                'invalid_message' => 'Введите число',
+                'invalid_message' => 'Введите сумму с точностью до копеек',
                 'required' => false,
                 'attr' => [
                     'class' => 'price-input',
@@ -73,7 +77,7 @@ final class ServiceTypeSaveType extends AbstractType
                 'scale' => 2,
                 'html5' => true,
                 'label' => 'Оплата сотруднику, рубли',
-                'invalid_message' => 'Введите число',
+                'invalid_message' => 'Введите сумму с точностью до копеек',
                 'attr' => [
                     'class' => 'pay-input',
                     'placeholder' => 'Введите оплату в рублях',
@@ -93,7 +97,20 @@ final class ServiceTypeSaveType extends AbstractType
             ->add('requiredPosition', EntityType::class, [
                 'label' => 'Рекомендуемая должность',
                 'class' => Position::class,
-                'choice_label' => 'name',
+                'query_builder' => static function (PositionRepository $repository) use ($currentPosition): QueryBuilder {
+                    $query = $repository->createQueryBuilder('p')
+                        ->where('p.archivedAt IS NULL')
+                        ->orderBy('p.name', 'ASC');
+
+                    if ($currentPosition?->isArchived()) {
+                        $query->orWhere('p.id = :currentId')->setParameter('currentId', $currentPosition->getId());
+                    }
+
+                    return $query;
+                },
+                'choice_label' => static fn (Position $position): string => $position->isArchived()
+                    ? $position->getName().' (в архиве — снимите или замените)'
+                    : $position->getName(),
                 'placeholder' => '- Не выбрана -',
                 'required' => false,
             ])
@@ -106,6 +123,10 @@ final class ServiceTypeSaveType extends AbstractType
                 ],
                 'attr' => ['data-controller' => 'checklist'],
             ]);
+
+        foreach (['clientPrice', 'employeePay'] as $field) {
+            $builder->get($field)->addEventListener(FormEvents::PRE_SUBMIT, new MoneyPrecisionListener());
+        }
 
         $builder->addEventListener(
             FormEvents::PRE_SUBMIT,

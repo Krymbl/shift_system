@@ -12,6 +12,7 @@ use Symfony\Component\Form\Extension\Core\Type\MoneyType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 final class ProductSaveType extends AbstractType
@@ -44,7 +45,7 @@ final class ProductSaveType extends AbstractType
                 'scale' => 2,
                 'html5' => true,
                 'label' => 'Цена за единицу, руб.',
-                'invalid_message' => 'Введите число',
+                'invalid_message' => 'Введите сумму с точностью до копеек',
                 'attr' => [
                     'class' => 'price-input',
                     'placeholder' => 'Введите цену в рублях',
@@ -69,6 +70,8 @@ final class ProductSaveType extends AbstractType
                     'placeholder' => 'Введите артикул',
                 ],
             ]);
+
+        $builder->get('price')->addEventListener(FormEvents::PRE_SUBMIT, new MoneyPrecisionListener());
     }
 
     public function configureOptions(OptionsResolver $resolver): void
