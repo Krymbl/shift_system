@@ -13,6 +13,16 @@ enum TaskStatus: string
     case ACCEPTED = 'accepted';
     case CANCELLED = 'cancelled';
 
+    public function allowsEditing(): bool
+    {
+        return in_array($this, [self::NEW, self::ASSIGNED, self::IN_PROGRESS], true);
+    }
+
+    public function allowsFullEditing(): bool
+    {
+        return $this === self::NEW;
+    }
+
     public function getTitle(): string
     {
         return match ($this) {

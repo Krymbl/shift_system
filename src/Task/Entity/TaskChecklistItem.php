@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Task\Entity;
 
-use App\Common\Traits\TimestampableTrait;
+use App\Common\Trait\TimestampableTrait;
 use App\Identity\Entity\User;
 use App\Task\Repository\TaskChecklistItemRepository;
 use Doctrine\ORM\Mapping as ORM;
@@ -27,7 +27,7 @@ class TaskChecklistItem
     #[ORM\Column(type: 'string', length: 255, options: ['comment' => 'Текст пункта'])]
     private string $text;
 
-    #[ORM\ManyToOne(targetEntity: Task::class)]
+    #[ORM\ManyToOne(targetEntity: Task::class, inversedBy: 'taskChecklistItems')]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE',
         options: ['comment' => 'ВК Задача. Пункты живут только вместе с задачей'])]
     private Task $task;

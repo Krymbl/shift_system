@@ -6,6 +6,8 @@ namespace App\Task\Repository;
 
 use App\Task\Entity\Task;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -18,6 +20,11 @@ final class TaskRepository extends ServiceEntityRepository
         parent::__construct($registry, Task::class);
     }
 
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws UniqueConstraintViolationException
+     * @throws ForeignKeyConstraintViolationException
+     */
     public function save(Task $task, bool $flush = true): void
     {
         $this->getEntityManager()->persist($task);
@@ -27,6 +34,10 @@ final class TaskRepository extends ServiceEntityRepository
         }
     }
 
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws ForeignKeyConstraintViolationException
+     */
     public function remove(Task $task, bool $flush = true): void
     {
         $this->getEntityManager()->remove($task);

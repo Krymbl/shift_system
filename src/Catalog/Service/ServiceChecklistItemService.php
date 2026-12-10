@@ -7,18 +7,12 @@ namespace App\Catalog\Service;
 use App\Catalog\Dto\ServiceChecklistItemSaveDto;
 use App\Catalog\Entity\ServiceChecklistItem;
 use App\Catalog\Entity\ServiceType;
-use App\Catalog\Exception\ServiceChecklistItem\ServiceChecklistItemNotFoundException;
-use App\Catalog\Exception\ServiceType\ServiceTypeArchivedException;
-use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
 use App\Catalog\Repository\ServiceChecklistItemRepository;
-use Doctrine\DBAL\LockMode;
-use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class ServiceChecklistItemService
 {
     public function __construct(
         private ServiceChecklistItemRepository $repository,
-        private EntityManagerInterface $entityManager,
     ) {
     }
 
@@ -40,18 +34,8 @@ final readonly class ServiceChecklistItemService
         $item->setText($dto->text);
     }
 
-    /**
-     * @throws ServiceChecklistItemNotFoundException
-     */
-    public function delete(int $id): void
+    public function delete(ServiceChecklistItem $item): void
     {
-        $item = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
         $this->repository->remove($item, flush: false);
-    }
-
-    /** @throws ServiceChecklistItemNotFoundException */
-    public function getById(int $id, ?LockMode $lockMode = null): ServiceChecklistItem
-    {
-        return $this->repository->find($id, $lockMode) ?? throw new ServiceChecklistItemNotFoundException();
     }
 }

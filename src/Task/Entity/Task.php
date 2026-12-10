@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Task\Entity;
 
 use App\Catalog\Entity\ServiceType;
-use App\Common\Traits\TimestampableTrait;
+use App\Common\Trait\TimestampableTrait;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Location;
 use App\Organization\Entity\Position;
@@ -13,6 +13,8 @@ use App\Shift\Entity\Shift;
 use App\Task\Enum\TaskStatus;
 use App\Task\Repository\TaskRepository;
 use App\WorkOrder\Entity\WorkOrder;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 
 //task_active_by_location
@@ -97,6 +99,11 @@ class Task
     ])]
     private ?\DateTimeImmutable $deadlineAt = null;
 
+    /** @var Collection<TaskChecklistItem> */
+    #[ORM\OneToMany(targetEntity: TaskChecklistItem::class, mappedBy: 'task')]
+    #[ORM\OrderBy(['position' => 'ASC', 'id' => 'ASC'])]
+    private Collection $taskChecklistItems;
+
     public function __construct(
         string $name,
         int $employeePaySnapshot,
@@ -119,6 +126,13 @@ class Task
         $this->workOrder = $workOrder;
         $this->serviceType = $serviceType;
         $this->requiredPosition = $requiredPosition;
+        $this->taskChecklistItems = new ArrayCollection();
+    }
+
+    /** @return Collection<int, TaskChecklistItem> */
+    public function getTaskChecklistItems(): Collection
+    {
+        return $this->taskChecklistItems;
     }
 
     public function assign(Shift $shift): void
@@ -229,11 +243,6 @@ class Task
     public function getWorkOrder(): ?WorkOrder
     {
         return $this->workOrder;
-    }
-
-    public function setWorkOrder(?WorkOrder $workOrder): void
-    {
-        $this->workOrder = $workOrder;
     }
 
     public function getShift(): ?Shift

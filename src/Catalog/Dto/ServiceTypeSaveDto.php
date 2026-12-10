@@ -35,15 +35,15 @@ final class ServiceTypeSaveDto
         expression: 'this.internal == true',
         constraints: [new Assert\IsNull(message: 'У внутренней услуги нет цены для клиента')],
     )]
-    #[Assert\LessThanOrEqual(9_999_999_999_999, message: 'Сумма не должна превышать 99 999 999 999,99 руб.')]
+    #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 руб.')]
     public ?int $clientPrice = null;
 
-    #[Assert\NotNull(message: 'Оплата сотруднику обязательна')]
-    #[Assert\PositiveOrZero]
-    #[Assert\LessThanOrEqual(9_999_999_999_999, message: 'Сумма не должна превышать 99 999 999 999,99 руб.')]
+    #[Assert\NotBlank(message: 'Оплата сотруднику обязательна')]
+    #[Assert\PositiveOrZero(message: 'Оплата не может быть отрциательной')]
+    #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 руб.')]
     public ?int $employeePay = null;
 
-    #[Assert\NotNull(message: 'Продолжительность услуги обязательна')]
+    #[Assert\NotBlank(message: 'Продолжительность услуги обязательна')]
     #[Assert\Positive]
     #[Assert\LessThanOrEqual(600, message: 'Длительность не должна превышать {{ compared_value }} минут')]
     public ?int $durationMinutes = null;

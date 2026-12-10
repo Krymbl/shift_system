@@ -6,6 +6,7 @@ namespace App\Catalog\Form;
 
 use App\Catalog\Dto\ProductSaveDto;
 use App\Catalog\Enum\ProductUnit;
+use App\Common\Form\Listener\MoneyPrecisionListener;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\MoneyType;

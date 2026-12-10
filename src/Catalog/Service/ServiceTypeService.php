@@ -153,7 +153,7 @@ final readonly class ServiceTypeService
         }
 
         foreach ($remaining as $item) {
-            $this->checklistService->delete($item->getId());
+            $this->checklistService->delete($item);
         }
     }
 
@@ -213,15 +213,11 @@ final readonly class ServiceTypeService
      */
     public function getById(int $id, bool $withChecklistItems = true, ?LockMode $lockMode = null): ServiceType
     {
-        $serviceType = $withChecklistItems
-            ? $this->repository->findByIdWithChecklistItems($id, $lockMode)
-            : $this->repository->find($id, $lockMode);
-
-        if ($serviceType === null) {
-            throw new ServiceTypeNotFoundException();
-        }
-
-        return $serviceType;
+        return (
+            $withChecklistItems
+                ? $this->repository->findByIdWithChecklistItems($id, $lockMode)
+                : $this->repository->find($id, $lockMode)
+        ) ?? throw new ServiceTypeNotFoundException();
     }
 
     /** @return list<ServiceType> */

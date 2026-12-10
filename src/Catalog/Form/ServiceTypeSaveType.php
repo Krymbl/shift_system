@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Catalog\Form;
 
 use App\Catalog\Dto\ServiceTypeSaveDto;
+use App\Common\Form\Listener\MoneyPrecisionListener;
 use App\Organization\Entity\Position;
 use App\Organization\Repository\PositionRepository;
 use Doctrine\ORM\QueryBuilder;
