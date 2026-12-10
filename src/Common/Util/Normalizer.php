@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Common\Util;
 
-final class PhoneNormalizer
+final class Normalizer
 {
-    public static function normalize(?string $phone): ?string
+    public static function phoneNormalize(?string $phone): ?string
     {
         if ($phone === null) {
             return null;
@@ -25,5 +25,16 @@ final class PhoneNormalizer
         };
 
         return '+' . $digits;
+    }
+
+    public static function articleNormalize(?string $article): ?string
+    {
+        if ($article === null) {
+            return null;
+        }
+
+        $article = mb_strtoupper(preg_replace('/\s+/u', '', $article));
+
+        return $article === '' ? null : $article;
     }
 }
