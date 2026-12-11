@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Organization\Entity;
 
-use App\Common\Traits\TimestampableTrait;
-use App\Common\Util\PhoneNormalizer;
+use App\Common\Trait\TimestampableTrait;
+use App\Common\Util\Normalizer;
 use App\Organization\Repository\LocationRepository;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -76,7 +76,7 @@ class Location
 
     public function setPhone(?string $phone): void
     {
-        $this->phone = PhoneNormalizer::normalize($phone);
+        $this->phone = Normalizer::phoneNormalize($phone);
     }
 
     public function isClosed(): bool

@@ -75,7 +75,7 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
 
     public function findAllWithRelations(array $relations): array
     {
-        $query = $this->createQueryBuilder('ea');
+        $query = $this->createQueryBuilder('ea')->addOrderBy('ea.createdAt', 'DESC');
 
         if (in_array('employee', $relations, true)) {
             $query->innerJoin('ea.employee', 'e')

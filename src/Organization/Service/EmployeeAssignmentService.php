@@ -52,9 +52,9 @@ final readonly class EmployeeAssignmentService
         try {
             return $this->entityManager->wrapInTransaction(function () use ($dto): EmployeeAssignment {
                 $this->ensureCanAssign(
-                    $this->employeeService->getById($dto->employee->getId(), false),
-                    $this->positionService->getById($dto->position->getId()),
-                    $this->departmentService->getById($dto->department->getId())
+                    $this->employeeService->getById($dto->employee->getId(), false, LockMode::PESSIMISTIC_READ),
+                    $this->positionService->getById($dto->position->getId(), LockMode::PESSIMISTIC_READ),
+                    $this->departmentService->getById($dto->department->getId(), lockMode: LockMode::PESSIMISTIC_READ)
                 );
 
                 $assignment = new EmployeeAssignment(
@@ -84,7 +84,7 @@ final readonly class EmployeeAssignmentService
     {
         try {
             $this->entityManager->wrapInTransaction(function () use ($assignment, $dto): void {
-                $assignment = $this->getById($assignment->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
+                $assignment = $this->getById($assignment->getId(), false, lockMode: LockMode::PESSIMISTIC_WRITE);
                 $this->ensureNotEnded($assignment);
 
                 $assignment->setHourlyRate($dto->hourlyRate);
@@ -100,7 +100,7 @@ final readonly class EmployeeAssignmentService
      */
     public function delete(int $id): void
     {
-        $assignment = $this->getById($id);
+        $assignment = $this->getById($id, false);
 
         try {
             $this->repository->remove($assignment);

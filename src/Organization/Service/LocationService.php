@@ -60,7 +60,7 @@ final readonly class LocationService
     {
         try {
             $this->entityManager->wrapInTransaction(function () use ($location, $dto): void {
-                $location = $this->getById($location->getId());
+                $location = $this->getById($location->getId(), LockMode::PESSIMISTIC_WRITE);
                 $this->ensureOpen($location);
 
                 $location->setName($dto->name);

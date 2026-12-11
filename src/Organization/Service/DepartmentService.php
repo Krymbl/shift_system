@@ -68,6 +68,7 @@ final readonly class DepartmentService
             {
                 $department = $this->getById($department->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
                 $this->ensureOpen($department);
+                $this->locationService->ensureOpen($department->getLocation());
 
                 $department->setName($dto->name);
             });
@@ -83,7 +84,7 @@ final readonly class DepartmentService
     public function close(int $id): void
     {
         $this->entityManager->wrapInTransaction(function () use ($id): void {
-            $department = $this->getById($id, false);
+            $department = $this->getById($id, false, LockMode::PESSIMISTIC_WRITE);
 
             if ($department->isClosed()) {
                 throw new DepartmentAlreadyClosedException();
@@ -109,6 +110,7 @@ final readonly class DepartmentService
                     throw new DepartmentAlreadyOpenException();
                 }
 
+                $this->locationService->ensureOpen($department->getLocation());
                 $department->setClosedAt(null);
             });
         } catch (UniqueConstraintViolationException $e) {
@@ -174,14 +176,11 @@ final readonly class DepartmentService
 
     /**
      * @throws DepartmentClosedException
-     * @throws LocationClosedException
      */
     public function ensureOpen(Department $department): void
     {
         if ($department->isClosed()) {
             throw new DepartmentClosedException();
         }
-
-        $this->locationService->ensureOpen($department->getLocation());
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Organization\Dto;
 
-use App\Common\Util\PhoneNormalizer;
+use App\Common\Util\Normalizer;
 use App\Organization\Entity\Location;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -28,7 +28,7 @@ final class LocationSaveDto
     #[Assert\Regex(pattern: '/^\+\d{11,15}$/',
         message: 'Проверьте номер телефона, например +7 900 255-45-36 или 8 900 255-45-36')]
     public ?string $phone = null {
-        set => PhoneNormalizer::normalize($value);
+        set => Normalizer::phoneNormalize($value);
     }
 
     public static function fromLocation(Location $location): self

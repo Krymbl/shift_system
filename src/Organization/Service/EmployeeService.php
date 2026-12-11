@@ -30,7 +30,7 @@ final readonly class EmployeeService
     ];
 
     public function __construct(
-        private EmployeeRepository $employeeRepository,
+        private EmployeeRepository $repository,
         private UserService $userService,
         private EntityManagerInterface $entityManager,
     ) {
@@ -50,7 +50,7 @@ final readonly class EmployeeService
                 $user = $this->userService->create($userDto, Role::EMPLOYEE);
 
                 $employee = new Employee(user: $user, hiredAt: new \DateTimeImmutable());
-                $this->employeeRepository->save($employee, false);
+                $this->repository->save($employee, false);
 
                 return $employee;
             });
@@ -67,8 +67,12 @@ final readonly class EmployeeService
      */
     public function update(Employee $employee, EmployeeSaveDto $dto): void
     {
-        $this->ensureEmployed($employee);
-        $this->userService->update($employee->getUser(), $dto->user);
+        $this->entityManager->wrapInTransaction(function () use ($employee, $dto): void {
+            $employee = $this->getById($employee->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
+            $this->ensureEmployed($employee);
+            $this->userService->update($employee->getUser(), $dto->user);
+        });
+
     }
 
     /**
@@ -83,7 +87,7 @@ final readonly class EmployeeService
             {
                 $user = $this->userService->getById($userId, LockMode::PESSIMISTIC_WRITE);
 
-                if ($this->employeeRepository->findOneBy(['user' => $user]) !== null) {
+                if ($this->repository->findOneBy(['user' => $user]) !== null) {
                     throw new EmployeeAlreadyExistsException();
                 }
 
@@ -92,7 +96,7 @@ final readonly class EmployeeService
                 $employee = new Employee(user: $user, hiredAt: new \DateTimeImmutable());
                 $user->addRole(Role::EMPLOYEE);
 
-                $this->employeeRepository->save($employee, false);
+                $this->repository->save($employee, false);
 
                 return $employee;
             });
@@ -113,7 +117,7 @@ final readonly class EmployeeService
                 $employee = $this->getById($id, lockMode: LockMode::PESSIMISTIC_WRITE);
 
                 $employee->getUser()->removeRole(Role::EMPLOYEE);
-                $this->employeeRepository->remove($employee, false);
+                $this->repository->remove($employee, false);
             });
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new EmployeeHasRelatedDataException($e);
@@ -127,12 +131,15 @@ final readonly class EmployeeService
      */
     public function fire(int $id): void
     {
-        $employee = $this->getById($id, false);
+        $this->entityManager->wrapInTransaction(function () use ($id): void {
+            $employee = $this->getById($id, false);
 
-        if ($employee->isFired()) throw new EmployeeAlreadyFiredException();
+            if ($employee->isFired()) {
+                throw new EmployeeAlreadyFiredException();
+            }
 
-        $employee->setFiredAt(new \DateTimeImmutable());
-        $this->employeeRepository->save($employee);
+            $employee->setFiredAt(new \DateTimeImmutable());
+        });
     }
 
     /**
@@ -159,14 +166,19 @@ final readonly class EmployeeService
     public function getById(int $id, bool $withUser = true, ?LockMode $lockMode = null): Employee
     {
         $employee = $withUser
-            ? $this->employeeRepository->findByIdWithUser($id, $lockMode)
-            : $this->employeeRepository->find($id, $lockMode);
+            ? $this->repository->findByIdWithUser($id, $lockMode)
+            : $this->repository->find($id, $lockMode);
 
         if ($employee === null) {
             throw new EmployeeNotFoundException();
         }
 
         return $employee;
+    }
+
+    public function getByUserId(int $userId): Employee
+    {
+        return $this->repository->findBy(['user_id' => $userId]);
     }
 
     /**
@@ -176,8 +188,8 @@ final readonly class EmployeeService
     public function getAll(bool $withUser = true): array
     {
         return $withUser
-            ? $this->employeeRepository->findAllWithUser()
-            : $this->employeeRepository->findAll();
+            ? $this->repository->findAllWithUser()
+            : $this->repository->findAll();
     }
 
     /**
