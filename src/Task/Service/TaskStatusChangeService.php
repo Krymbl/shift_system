@@ -7,6 +7,7 @@ namespace App\Task\Service;
 use App\Task\Dto\TaskStatusChangeSaveDto;
 use App\Task\Entity\TaskStatusChange;
 use App\Task\Exception\TaskStatusChange\TaskStatusChangeNotFoundException;
+use App\Task\Exception\TaskStatusChange\TaskStatusChangeValidationException;
 use App\Task\Repository\TaskStatusChangeRepository;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -15,27 +16,35 @@ final readonly class TaskStatusChangeService
     public function __construct(
         private TaskStatusChangeRepository $repository,
         private ValidatorInterface $validator,
-    )
-    {
+    ) {
     }
 
-    public function create(TaskStatusChangeSaveDto $dto): TaskStatusChange
+    /** @throws TaskStatusChangeValidationException */
+    public function create(TaskStatusChangeSaveDto $dto, bool $flush = true): TaskStatusChange
     {
         $violations = $this->validator->validate($dto);
 
-        $errors = [];
-        foreach ($violations as $violation) {
-            $field = $violation->getPropertyPath();
-            $message = $violation->getMessage();
+        if (count($violations) > 0) {
+            $messages = [];
 
-            $errors[$field][] = $message;
+            foreach ($violations as $violation) {
+                $messages[] = $violation->getMessage();
+            }
+
+            throw new TaskStatusChangeValidationException(implode('. ', $messages));
         }
 
-        if (count($errors) > 0) {
-            throw new TaskStatusChangeValidationException($errors);
-        }
-        // TODO: Вызывать из подписчика Workflow в транзакции задачи; сохранить автора, смену и комментарий.
-        throw new \LogicException('TODO');
+        $change = new TaskStatusChange(
+            task: $dto->task,
+            toStatus: $dto->toStatus,
+            fromStatus: $dto->fromStatus,
+            changedBy: $dto->changedBy,
+            comment: $dto->comment,
+            shift: $dto->shift,
+        );
+        $this->repository->save($change, $flush);
+
+        return $change;
     }
 
     /** @throws TaskStatusChangeNotFoundException */

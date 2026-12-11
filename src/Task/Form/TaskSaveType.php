@@ -43,6 +43,7 @@ final class TaskSaveType extends AbstractType
                     ->orderBy('s.name', 'ASC')
                     ->addOrderBy('item.position', 'ASC')
                     ->addOrderBy('item.id', 'ASC'),
+                //todo слишком затратно, при возможности убрать
                 'choice_attr' => static function (ServiceType $service): array {
                     $items = [];
                     foreach ($service->getServiceChecklistItems() as $item) {

@@ -17,13 +17,19 @@ use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Service\LocationService;
 use App\Organization\Service\PositionService;
+use App\Payroll\Service\LedgerEntryService;
 use App\Shift\Entity\Shift;
+use App\Shift\Service\ShiftService;
 use App\Task\Dto\TaskSaveDto;
+use App\Task\Dto\TaskStatusChangeSaveDto;
 use App\Task\Entity\Task;
+use App\Task\Enum\TaskStatus;
 use App\Task\Exception\Task\TaskChecklistConflictException;
 use App\Task\Exception\Task\TaskHasRelatedDataException;
 use App\Task\Exception\Task\TaskNotFoundException;
+use App\Task\Exception\Task\TaskTransitionNotAllowedException;
 use App\Task\Exception\Task\TaskUpdateNotAllowedException;
+use App\Task\Exception\TaskStatusChange\TaskStatusChangeValidationException;
 use App\Task\Repository\TaskRepository;
 use App\WorkOrder\Entity\WorkOrder;
 use App\WorkOrder\Enum\WorkOrderStatus;
@@ -42,6 +48,9 @@ final readonly class TaskService
         private PositionService $positionService,
         private WorkOrderService $workOrderService,
         private TaskChecklistItemService $checklistItemService,
+        private ShiftService $shiftService,
+        private LedgerEntryService $ledgerEntryService,
+        private TaskStatusChangeService $statusChangeService,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -85,7 +94,8 @@ final readonly class TaskService
             foreach ($dto->checklistItems as $checklistItem) {
                 $this->checklistItemService->create($task, $checklistItem);
             }
-            // TODO: Записать создание задачи в историю при подключении Workflow.
+
+            $this->recordStatusChange($task, null, null, $createdBy);
 
             return $task;
         });
@@ -208,29 +218,148 @@ final readonly class TaskService
         }
     }
 
-    public function assign(Task $task, Shift $shift): void
+    public function assign(Task $task, Shift $shift, User $user, bool $confirmPositionMismatch = false): void
     {
-        // TODO: Назначение через Workflow с проверкой смены, точки и должности.
-        throw new \LogicException('Назначение задачи пока не реализовано');
+        $this->entityManager->wrapInTransaction(function () use ($task, $shift, $user, $confirmPositionMismatch): void {
+            $shift = $this->getOpenShift($shift);
+            $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
+            $this->ensureStatus($task, TaskStatus::NEW);
+
+            $assignment = $shift->getEmployeeAssignment();
+            if ($assignment->getDepartment()->getLocation()->getId() !== $task->getLocation()->getId()) {
+                throw new TaskTransitionNotAllowedException('Задача и смена относятся к разным точкам.');
+            }
+
+            $position = $task->getRequiredPosition();
+            if ($position !== null && $position->getId() !== $assignment->getPosition()->getId() && !$confirmPositionMismatch) {
+                throw new TaskTransitionNotAllowedException('Подтвердите назначение сотруднику с другой должностью.');
+            }
+
+            $task->assign($shift);
+            $this->recordStatusChange($task, TaskStatus::NEW, $shift, $user);
+        });
     }
 
-    public function accept(Task $task): void
+    public function start(Task $task, User $user): void
     {
-        // TODO: Приёмка через Workflow, запись истории и начисление оплаты.
-        throw new \LogicException('Приёмка задачи пока не реализована');
+        $this->entityManager->wrapInTransaction(function () use ($task, $user): void {
+            $shift = $task->getShift() ?? throw new TaskTransitionNotAllowedException('У задачи нет назначенной смены.');
+            $shift = $this->getOpenShift($shift);
+            $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
+            $this->ensureStatus($task, TaskStatus::ASSIGNED);
+            $this->ensureAssignedToShift($task, $shift);
+
+            $task->start();
+            $this->recordStatusChange($task, TaskStatus::ASSIGNED, $shift, $user);
+        });
     }
 
-    public function close(int $id): void
+    public function submit(Task $task, User $user): void
     {
-        // TODO: Определить, какой переход вызывает действие close.
-        // В Task есть два разных исхода: accept и cancel.
-        throw new \LogicException('Закрытие задачи пока не реализовано');
+        $this->entityManager->wrapInTransaction(function () use ($task, $user): void {
+            $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
+            $this->ensureStatus($task, TaskStatus::IN_PROGRESS);
+
+            $task->submit();
+            $this->recordStatusChange($task, TaskStatus::IN_PROGRESS, $task->getShift(), $user);
+        });
     }
 
-    public function reopen(int $id): void
+    public function accept(Task $task, ?User $user = null): void
     {
-        // TODO: Переход cancelled -> new через Workflow.
-        throw new \LogicException('Повторное открытие задачи пока не реализовано');
+        $this->entityManager->wrapInTransaction(function () use ($task, $user): void {
+            $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
+            $this->ensureStatus($task, TaskStatus::SUBMITTED);
+
+            $task->accept();
+            if ($task->getEmployeePaySnapshot() > 0) {
+                $this->ledgerEntryService->accrueForTask($task);
+            }
+
+            $this->recordStatusChange($task, TaskStatus::SUBMITTED, $task->getShift(), $user);
+        });
+    }
+
+    public function returnToWork(Task $task, User $user, string $comment): void
+    {
+        $this->entityManager->wrapInTransaction(function () use ($task, $user, $comment): void {
+            $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
+            $this->ensureStatus($task, TaskStatus::SUBMITTED);
+
+            $task->returnToWork();
+            $this->recordStatusChange($task, TaskStatus::SUBMITTED, $task->getShift(), $user, trim($comment));
+        });
+    }
+
+    /** Вызывать при закрытии смены в той же транзакции. */
+    public function release(Task $task, Shift $shift, ?User $user = null): void
+    {
+        $this->entityManager->wrapInTransaction(function () use ($task, $shift, $user): void {
+            $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
+            $this->ensureAssignedToShift($task, $shift);
+            $shift = $task->getShift();
+            if (!$shift->isClosed()) {
+                throw new TaskTransitionNotAllowedException('Освободить задачу можно при закрытии смены.');
+            }
+            $this->ensureStatus($task, TaskStatus::ASSIGNED, TaskStatus::IN_PROGRESS, TaskStatus::SUBMITTED);
+
+            $previous = $task->getStatus();
+            $task->release();
+            $this->recordStatusChange($task, $previous, $shift, $user);
+        });
+    }
+
+    public function cancel(int $id, User $user): void
+    {
+        $this->entityManager->wrapInTransaction(function () use ($id, $user): void {
+            $task = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
+            $this->ensureStatus($task, TaskStatus::NEW, TaskStatus::ASSIGNED, TaskStatus::IN_PROGRESS, TaskStatus::SUBMITTED);
+
+            $previous = $task->getStatus();
+            $task->cancel();
+            $this->recordStatusChange($task, $previous, $task->getShift(), $user);
+        });
+    }
+
+    public function reopen(int $id, ?User $user = null): void
+    {
+        $this->entityManager->wrapInTransaction(function () use ($id, $user): void {
+            $task = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
+            $this->ensureStatus($task, TaskStatus::CANCELLED);
+
+            $shift = $task->getShift();
+            $task->reopen();
+            $this->recordStatusChange($task, TaskStatus::CANCELLED, $shift, $user);
+        });
+    }
+
+    /** @throws TaskTransitionNotAllowedException */
+    private function getOpenShift(Shift $shift): Shift
+    {
+        $shift = $this->shiftService->getById($shift->getId(), LockMode::PESSIMISTIC_READ);
+        if ($shift === null || !$shift->isOpen()) {
+            throw new TaskTransitionNotAllowedException('Для этого действия нужна открытая смена.');
+        }
+
+        return $shift;
+    }
+
+    /** @throws TaskTransitionNotAllowedException */
+    private function ensureAssignedToShift(Task $task, Shift $shift): void
+    {
+        if ($task->getShift()?->getId() !== $shift->getId()) {
+            throw new TaskTransitionNotAllowedException('Задача больше не назначена на эту смену.');
+        }
+    }
+
+    /** @throws TaskTransitionNotAllowedException */
+    private function ensureStatus(Task $task, TaskStatus ...$allowed): void
+    {
+        if (!in_array($task->getStatus(), $allowed, true)) {
+            throw new TaskTransitionNotAllowedException(
+                'Действие недоступно для задачи в статусе «'.$task->getStatus()->getTitle().'».'
+            );
+        }
     }
 
     /**
@@ -301,5 +430,26 @@ final readonly class TaskService
         if (count($submitted) !== count($dto->checklistItems) || $items !== $submitted) {
             throw new TaskUpdateNotAllowedException('После назначения задачи нельзя менять состав, порядок или текст чек-листа.');
         }
+    }
+
+    /**
+     * @throws TaskStatusChangeValidationException
+     */
+    private function recordStatusChange(
+        Task $task,
+        ?TaskStatus $fromStatus,
+        ?Shift $shift,
+        ?User $changedBy,
+        ?string $comment = null,
+    ): void {
+        $taskStatusChange = new TaskStatusChangeSaveDto();
+        $taskStatusChange->task = $task;
+        $taskStatusChange->fromStatus = $fromStatus;
+        $taskStatusChange->toStatus = $task->getStatus();
+        $taskStatusChange->shift = $shift;
+        $taskStatusChange->changedBy = $changedBy;
+        $taskStatusChange->comment = $comment;
+
+        $this->statusChangeService->create($taskStatusChange, flush: false);
     }
 }
