@@ -13,7 +13,9 @@ use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Task\Dto\TaskSaveDto;
 use App\Task\Exception\Task\TaskChecklistConflictException;
+use App\Task\Exception\Task\TaskDeletionNotAllowedException;
 use App\Task\Exception\Task\TaskHasRelatedDataException;
+use App\Task\Exception\Task\TaskWorkOrderException;
 use App\Task\Exception\Task\TaskNotFoundException;
 use App\Task\Exception\Task\TaskUpdateNotAllowedException;
 use App\Task\Form\TaskSaveType;
@@ -73,15 +75,18 @@ final class TaskController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 $task = $this->service->create($dto, $user);
+                $this->addFlash('success', 'Задача создана');
+
                 return $this->redirectToRoute('admin_task_edit', ['id' => $task->getId()]);
             } catch (ServiceTypeArchivedException $e) {
                 $form->get('serviceType')->addError(new FormError($e->getMessage()));
+            } catch (TaskWorkOrderException $e) {
+                $form->get('workOrder')->addError(new FormError($e->getMessage()));
             } catch (LocationClosedException $e) {
                 $form->get('location')->addError(new FormError($e->getMessage()));
             } catch (PositionArchivedException $e) {
-                $form->get('position')->addError(new FormError($e->getMessage()));
+                $form->get('requiredPosition')->addError(new FormError($e->getMessage()));
             }
-            $this->addFlash('success', 'Задача создана');
         }
         return $this->render('task/admin/task/create.html.twig', ['form' => $form]);
     }
@@ -115,12 +120,12 @@ final class TaskController extends AbstractController
                 $form->addError(new FormError($e->getMessage()));
             } catch (TaskChecklistConflictException $e) {
                 $form->get('checklistItems')->addError(new FormError($e->getMessage()));
-            } catch (ServiceTypeArchivedException $e) {
-                $form->get('serviceType')->addError(new FormError($e->getMessage()));
+            } catch (TaskWorkOrderException $e) {
+                $form->get('workOrder')->addError(new FormError($e->getMessage()));
             } catch (LocationClosedException $e) {
                 $form->get('location')->addError(new FormError($e->getMessage()));
             } catch (PositionArchivedException $e) {
-                $form->get('position')->addError(new FormError($e->getMessage()));
+                $form->get('requiredPosition')->addError(new FormError($e->getMessage()));
             }
         }
 
@@ -139,7 +144,7 @@ final class TaskController extends AbstractController
             $this->addFlash('success', 'Задача удалена');
 
             return $this->redirectToRoute('admin_task_create');
-        } catch (TaskHasRelatedDataException $e) {
+        } catch (TaskDeletionNotAllowedException|TaskHasRelatedDataException $e) {
             $this->addFlash('error', $e->getMessage());
 
             return $this->redirectToRoute('admin_task_edit', ['id' => $id]);

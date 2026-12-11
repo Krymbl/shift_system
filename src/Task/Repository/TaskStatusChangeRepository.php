@@ -27,15 +27,6 @@ final class TaskStatusChangeRepository extends ServiceEntityRepository
         }
     }
 
-    public function remove(TaskStatusChange $taskStatusChange, bool $flush = true): void
-    {
-        $this->getEntityManager()->remove($taskStatusChange);
-
-        if ($flush) {
-            $this->getEntityManager()->flush();
-        }
-    }
-
     public function flush(): void
     {
         $this->getEntityManager()->flush();

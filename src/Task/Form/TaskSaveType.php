@@ -11,6 +11,8 @@ use App\Organization\Entity\Location;
 use App\Organization\Entity\Position;
 use App\Task\Dto\TaskSaveDto;
 use App\WorkOrder\Entity\WorkOrder;
+use App\WorkOrder\Enum\WorkOrderStatus;
+use Doctrine\ORM\EntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
@@ -72,15 +74,25 @@ final class TaskSaveType extends AbstractType
             ])
             ->add('location', EntityType::class, [
                 'label' => 'Точка', 'class' => Location::class, 'choice_label' => 'name',
+                'query_builder' => $options['is_create'] ? static fn (EntityRepository $repository): QueryBuilder =>
+                    $repository->createQueryBuilder('l')->where('l.closedAt IS NULL')->orderBy('l.name', 'ASC') : null,
+                'attr' => ['data-task-location' => ''],
                 'disabled' => !$options['is_create'],
             ])
             ->add('workOrder', EntityType::class, [
                 'label' => 'Заказ-наряд', 'class' => WorkOrder::class, 'choice_label' => 'id',
+                'query_builder' => $options['is_create'] ? static fn (EntityRepository $repository): QueryBuilder =>
+                    $repository->createQueryBuilder('w')->where('w.status = :status')
+                        ->setParameter('status', WorkOrderStatus::OPEN)->orderBy('w.id', 'DESC') : null,
+                'choice_attr' => static fn (WorkOrder $order): array => ['data-location-id' => $order->getLocation()->getId()],
+                'attr' => $options['is_create'] ? ['data-controller' => 'task-work-order'] : [],
                 'required' => false,
                 'disabled' => !$options['is_create'],
             ])
             ->add('requiredPosition', EntityType::class, [
                 'label' => 'Рекомендуемая должность', 'class' => Position::class, 'choice_label' => 'name',
+                'query_builder' => $options['editable_instructions'] ? static fn (EntityRepository $repository): QueryBuilder =>
+                    $repository->createQueryBuilder('p')->where('p.archivedAt IS NULL')->orderBy('p.name', 'ASC') : null,
                 'disabled' => !$options['editable_instructions'],
                 'required' => false,
             ])

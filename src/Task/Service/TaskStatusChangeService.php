@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Task\Service;
 
 use App\Task\Dto\TaskStatusChangeSaveDto;
+use App\Task\Entity\Task;
 use App\Task\Entity\TaskStatusChange;
+use App\Task\Enum\TaskStatus;
 use App\Task\Exception\TaskStatusChange\TaskStatusChangeNotFoundException;
 use App\Task\Exception\TaskStatusChange\TaskStatusChangeValidationException;
 use App\Task\Repository\TaskStatusChangeRepository;
@@ -45,6 +47,11 @@ final readonly class TaskStatusChangeService
         $this->repository->save($change, $flush);
 
         return $change;
+    }
+
+    public function wasAssigned(Task $task): bool
+    {
+        return $this->repository->count(['task' => $task, 'toStatus' => TaskStatus::ASSIGNED]) > 0;
     }
 
     /** @throws TaskStatusChangeNotFoundException */

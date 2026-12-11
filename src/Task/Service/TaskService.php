@@ -25,7 +25,9 @@ use App\Task\Dto\TaskStatusChangeSaveDto;
 use App\Task\Entity\Task;
 use App\Task\Enum\TaskStatus;
 use App\Task\Exception\Task\TaskChecklistConflictException;
+use App\Task\Exception\Task\TaskDeletionNotAllowedException;
 use App\Task\Exception\Task\TaskHasRelatedDataException;
+use App\Task\Exception\Task\TaskWorkOrderException;
 use App\Task\Exception\Task\TaskNotFoundException;
 use App\Task\Exception\Task\TaskTransitionNotAllowedException;
 use App\Task\Exception\Task\TaskUpdateNotAllowedException;
@@ -56,6 +58,7 @@ final readonly class TaskService
     }
 
     /**
+     * @throws TaskWorkOrderException
      * @throws WorkOrderNotFoundException
      * @throws LocationClosedException
      * @throws LocationNotFoundException
@@ -91,8 +94,9 @@ final readonly class TaskService
 
             $this->repository->save($task, flush: false);
 
+            $position = 1;
             foreach ($dto->checklistItems as $checklistItem) {
-                $this->checklistItemService->create($task, $checklistItem);
+                $this->checklistItemService->create($task, $checklistItem, $position++);
             }
 
             $this->recordStatusChange($task, null, null, $createdBy);
@@ -103,6 +107,7 @@ final readonly class TaskService
 
     /**
      * @throws TaskNotFoundException
+     * @throws TaskWorkOrderException
      * @throws WorkOrderNotFoundException
      * @throws LocationClosedException
      * @throws LocationNotFoundException
@@ -147,16 +152,17 @@ final readonly class TaskService
             $remaining[$item->getId()] = $item;
         }
 
+        $position = 1;
         foreach ($dto->checklistItems as $itemDto) {
             if ($itemDto->id === null) {
-                $this->checklistItemService->create($task, $itemDto);
+                $this->checklistItemService->create($task, $itemDto, $position++);
                 continue;
             }
 
             $item = $remaining[$itemDto->id] ?? throw new TaskChecklistConflictException();
             unset($remaining[$itemDto->id]);
 
-            $this->checklistItemService->update($item, $itemDto);
+            $this->checklistItemService->update($item, $itemDto, $position++);
         }
 
         foreach ($remaining as $item) {
@@ -165,6 +171,7 @@ final readonly class TaskService
     }
 
     /**
+     * @throws TaskWorkOrderException
      * @throws WorkOrderNotFoundException
      * @throws LocationClosedException
      * @throws LocationNotFoundException
@@ -189,14 +196,14 @@ final readonly class TaskService
             $workOrder = $this->workOrderService->getById(
                 $workOrder->getId(),
                 LockMode::PESSIMISTIC_READ,
-            ) ?? throw new WorkOrderNotFoundException();
+            );
 
             if ($workOrder->getStatus() !== WorkOrderStatus::OPEN) {
-                throw new \DomainException('Заказ-наряд не открыт');
+                throw new TaskWorkOrderException('Заказ-наряд не открыт');
             }
 
             if ($workOrder->getLocation()->getId() !== $location->getId()) {
-                throw new \DomainException('Задача и заказ-наряд должны относиться к одной точке');
+                throw new TaskWorkOrderException('Задача и заказ-наряд должны относиться к одной точке');
             }
         }
 
@@ -363,6 +370,7 @@ final readonly class TaskService
     }
 
     /**
+     * @throws TaskDeletionNotAllowedException
      * @throws TaskHasRelatedDataException
      * @throws TaskNotFoundException
      */
@@ -372,7 +380,9 @@ final readonly class TaskService
             $this->entityManager->wrapInTransaction(function () use ($id): void {
                 $task = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
-                // TODO: Проверить допустимость удаления по истории назначений.
+                if ($task->getStatus() !== TaskStatus::NEW || $this->statusChangeService->wasAssigned($task)) {
+                    throw new TaskDeletionNotAllowedException('Удалить можно только новую задачу, которая ещё не назначалась на смену.');
+                }
 
                 $this->repository->remove($task, flush: false);
             });
