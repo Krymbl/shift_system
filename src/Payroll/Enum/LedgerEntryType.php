@@ -14,6 +14,14 @@ enum LedgerEntryType: string
     case CORRECTION_PLUS = 'correction_plus';
     case CORRECTION_MINUS = 'correction_minus';
 
+    public function sign(): int
+    {
+        return match ($this) {
+            self::SHIFT, self::TASK, self::BONUS, self::CORRECTION_PLUS => 1,
+            self::PAYOUT, self::PENALTY, self::CORRECTION_MINUS => -1,
+        };
+    }
+
     public function getTitle(): string
     {
         return match ($this) {

@@ -6,6 +6,8 @@ namespace App\Payroll\Repository;
 
 use App\Payroll\Entity\LedgerEntry;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -18,18 +20,13 @@ final class LedgerEntryRepository extends ServiceEntityRepository
         parent::__construct($registry, LedgerEntry::class);
     }
 
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws UniqueConstraintViolationException
+     */
     public function save(LedgerEntry $ledgerEntry, bool $flush = true): void
     {
         $this->getEntityManager()->persist($ledgerEntry);
-
-        if ($flush) {
-            $this->getEntityManager()->flush();
-        }
-    }
-
-    public function remove(LedgerEntry $ledgerEntry, bool $flush = true): void
-    {
-        $this->getEntityManager()->remove($ledgerEntry);
 
         if ($flush) {
             $this->getEntityManager()->flush();

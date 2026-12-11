@@ -14,6 +14,8 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: LedgerEntryRepository::class)]
 #[ORM\Table(options: ['comment' => 'Журнал начислений сотрудникам. Неизменяемый: ошибки правятся корректировками'])]
+#[ORM\UniqueConstraint(name: 'ledger_entry_shift_uniq', columns: ['shift_id'])]
+#[ORM\UniqueConstraint(name: 'ledger_entry_task_uniq', columns: ['task_id'])]
 #[ORM\Index(name: 'ledger_entry_employee_history', columns: ['employee_id', 'created_at'])]
 class LedgerEntry
 {
@@ -92,7 +94,8 @@ class LedgerEntry
             amount: $amount,
             type: LedgerEntryType::SHIFT,
             employee: $shift->getEmployee(),
-            shift: $shift,
+            comment: "Оплата за смену номер {$shift->getId()}",
+            shift: $shift
         );
     }
 
@@ -105,6 +108,7 @@ class LedgerEntry
             amount: $amount,
             type: LedgerEntryType::TASK,
             employee: $employee,
+            comment: "Оплата за задачу номер {$task->getId()}",
             task: $task,
         );
     }
