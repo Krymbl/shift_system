@@ -1,0 +1,12 @@
+{% extends 'base.html.twig' %}
+{% block title %}Отдел № {{ department.id }}{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+<p>{{ department.name }}</p>
+<dl><dt>Точка</dt><dd>{{ department.location.name|default('—') }}</dd></dl>
+<a href="{{ path('admin_department_edit', {id: department.id}) }}">Редактировать</a>
+{% set action = department.closed ? 'reopen' : 'close' %}
+{% include 'common/post_action.html.twig' with {url: path('admin_department_change_status', {id: department.id, action: action}), token: 'department_' ~ action, label: department.closed ? 'Открыть' : 'Закрыть'} only %}
+{% include 'common/post_action.html.twig' with {url: path('admin_department_delete', {id: department.id}), token: 'department_delete', label: 'Удалить'} only %}
+
+{% endblock %}

@@ -1,3 +1,59 @@
+* {
+    box-sizing: border-box;
+
+}
+
 body {
-    background-color: skyblue;
+    margin: 0 auto;
+    max-width: 64rem;
+    padding: 1rem;
+    font: 1rem/1.5 system-ui, sans-serif;
+    color: #24292c;
+}
+
+nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    padding-bottom: .75rem;
+    border-bottom: 1px solid #ddd;
+}
+
+main {
+    margin-block: 1.5rem;
+}
+
+a {
+    color: #195895;
+}
+
+form > div, label {
+    margin-block: .6rem;
+}
+
+label {
+    display: block;
+}
+
+input, select, textarea, button {
+    max-width: 100%;
+    padding: .35rem .5rem;
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+dt {
+    font-weight: 600;
+}
+
+dd {
+    margin: 0 0 .6rem;
+}
+
+[role="alert"] {
+    color: #922626;
 }

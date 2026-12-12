@@ -1,0 +1,13 @@
+{% extends 'base.html.twig' %}
+{% block title %}Клиент № {{ client.id }}{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+<p>{{ client.lastName }}</p>
+<dl><dt>Имя</dt><dd>{{ client.firstName|default('—') }}</dd>
+<dt>Почта</dt><dd>{{ client.email|default('—') }}</dd>
+<dt>Телефон</dt><dd>{{ client.phone|default('—') }}</dd>
+<dt>Примечание</dt><dd>{{ client.note|default('—') }}</dd></dl>
+<a href="{{ path('admin_client_edit', {id: client.id}) }}">Редактировать</a>
+{% include 'common/post_action.html.twig' with {url: path('admin_client_delete', {id: client.id}), token: 'client_delete', label: 'Удалить'} only %}
+
+{% endblock %}

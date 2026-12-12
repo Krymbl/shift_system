@@ -1,0 +1,7 @@
+{% extends 'base.html.twig' %}
+{% block title %}Задачи{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+<p><a href="{{ path('admin_task_create') }}">Создать</a></p>
+<ul>{% for row in tasks %}<li><a href="{{ path('admin_task_index', {id: row.id}) }}">№ {{ row.id }} · {{ row.name }}</a></li>{% else %}<li>Записей пока нет</li>{% endfor %}</ul>
+{% endblock %}

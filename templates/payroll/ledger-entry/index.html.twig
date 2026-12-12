@@ -1,0 +1,9 @@
+{% extends 'base.html.twig' %}
+{% block title %}Запись № {{ ledger.id }}{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+<p>{{ ledger.type.title }}</p>
+<dl><dt>Сумма в копейках</dt><dd>{{ ledger.amount|default('—') }}</dd>
+<dt>Комментарий</dt><dd>{{ ledger.comment|default('—') }}</dd></dl>
+
+{% endblock %}

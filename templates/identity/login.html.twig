@@ -1,0 +1,13 @@
+{% extends 'base.html.twig' %}
+{% block title %}Вход{% endblock %}
+{% block body %}
+<h1>Вход в систему смен</h1>
+{% if error %}<p role="alert">Не удалось войти. Проверьте почту и пароль.</p>{% endif %}
+<form class="login-form" method="post" action="{{ path('login') }}">
+<label>Электронная почта <input class="username-input" type="email" name="_username" value="{{ last_username }}" required autocomplete="username"></label>
+<label>Пароль <input class="password-input" type="password" name="_password" required autocomplete="current-password"></label>
+<input class="csrf_token-input" type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+<button>Войти</button>
+</form>
+<p><a href="{{ path('first_login') }}">Первый вход по коду приглашения</a></p>
+{% endblock %}

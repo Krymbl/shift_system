@@ -1,0 +1,19 @@
+{% extends 'base.html.twig' %}
+{% block title %}Задача № {{ task.id }}{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+<p>{{ task.name }}</p>
+<dl><dt>Описание</dt><dd>{{ task.description|default('—') }}</dd>
+<dt>Статус</dt><dd>{{ task.status.value|default('—') }}</dd></dl>
+<a href="{{ path('admin_task_edit', {id: task.id}) }}">Редактировать</a>
+<p>Статус · {{ task.status.title }}</p>
+{% set actions = {'new':{'assign':'Назначить','cancel':'Отменить'},'assigned':{'cancel':'Отменить'},'in_progress':{'cancel':'Отменить'},'submitted':{'accept':'Принять','return':'Вернуть на доработку','cancel':'Отменить'},'cancelled':{'reopen':'Открыть снова'}} %}
+{% for action,label in actions[task.status.value]|default({}) %}
+<form class="task-action-form" method="post" action="{{ path('admin_task_action',{id:task.id,action:action}) }}">
+<input class="token-input" type="hidden" name="_token" value="{{ csrf_token('admin_task_action') }}">
+{% if action == 'assign' %}<label>Номер открытой смены <input class="shift-input" required name="shift" type="number" min="1"></label><label><input class="confirmed-input" type="checkbox" name="confirmed" value="1"> Разрешить другую должность</label>{% elseif action == 'return' %}<label>Причина <input class="comment-input" required name="comment"></label>{% endif %}
+<button>{{ label }}</button></form>{% endfor %}
+{% include 'common/post_action.html.twig' with {url: path('admin_task_delete', {id: task.id}), token: 'task_delete', label: 'Удалить'} only %}
+
+<h2>История статусов</h2><ol>{% for change in changes %}<li>{{ change.createdAt|date('d.m.Y H:i') }} · {{ change.toStatus.title }}{% if change.changedBy %} · {{ change.changedBy.fullName }}{% endif %}{% if change.comment %} · {{ change.comment }}{% endif %}</li>{% endfor %}</ol>
+{% endblock %}

@@ -1,0 +1,3 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ heading|default('Изменить профиль') }}{% endblock %}
+{% block body %}<h1>{{ block('title') }}</h1>{{ form_start(form) }}{{ form_widget(form) }}{% if form.save is not defined and form.submit is not defined %}<button>Сохранить</button>{% endif %}{{ form_end(form) }}{% endblock %}

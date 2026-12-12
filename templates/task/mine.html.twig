@@ -1,0 +1,12 @@
+{% extends 'base.html.twig' %}
+{% block title %}Мои задачи{% endblock %}
+{% block body %}<h1>Мои задачи</h1>
+{% for task in tasks %}
+<section><h2>{{ task.name }}</h2><p>{{ task.status.title }}</p><p>{{ task.description }}</p>
+<ul>{% for item in task.taskChecklistItems %}<li>{{ item.text }} · {{ item.checked ? 'Выполнено' : 'Ожидает' }}
+{% if task.status.value == 'in_progress' %}
+<form class="task-action-form" method="post" action="{{ path('my_task_action', {id: task.id, action: item.checked ? 'uncheck' : 'check'}) }}"><input class="token-input" type="hidden" name="_token" value="{{ csrf_token('my_task_action') }}"><input class="item-input" type="hidden" name="item" value="{{ item.id }}"><button>{{ item.checked ? 'Снять отметку' : 'Отметить' }}</button></form>
+{% endif %}</li>{% endfor %}</ul>
+{% if task.status.value in ['assigned','in_progress'] %}
+<form class="task-action-form" method="post" action="{{ path('my_task_action', {id:task.id, action: task.status.value == 'assigned' ? 'start' : 'submit'}) }}"><input class="token-input" type="hidden" name="_token" value="{{ csrf_token('my_task_action') }}"><button>{{ task.status.value == 'assigned' ? 'Начать' : 'Сдать' }}</button></form>
+{% endif %}</section>{% else %}<p>Назначенных задач пока нет.</p>{% endfor %}{% endblock %}

@@ -1,0 +1,10 @@
+{% extends 'base.html.twig' %}
+{% block title %}Первый вход{% endblock %}
+{% block body %}
+<h1>Первый вход</h1>
+<p>Введите почту и код, который вам передал администратор, затем задайте пароль.</p>
+{{ form_start(form) }}
+    {{ form_widget(form) }}
+    <button type="submit">Установить пароль</button>
+{{ form_end(form) }}
+{% endblock %}

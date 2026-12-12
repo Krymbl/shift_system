@@ -1,0 +1,12 @@
+{% extends 'base.html.twig' %}
+{% block title %}Должность № {{ position.id }}{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+<p>{{ position.name }}</p>
+<dl></dl>
+<a href="{{ path('admin_position_edit', {id: position.id}) }}">Редактировать</a>
+{% set action = position.archived ? 'unarchive' : 'archive' %}
+{% include 'common/post_action.html.twig' with {url: path('admin_position_change_status', {id: position.id, action: action}), token: 'position_' ~ action, label: position.archived ? 'Разархивировать' : 'Архивировать'} only %}
+{% include 'common/post_action.html.twig' with {url: path('admin_position_delete', {id: position.id}), token: 'position_delete', label: 'Удалить'} only %}
+
+{% endblock %}

@@ -1,0 +1,2 @@
+{% extends 'base.html.twig' %}
+{% block body %}<h1>Пользователи</h1><ul>{% for user in users %}<li><a href="{{ path('admin_user_index', {id: user.id}) }}">{{ user.lastName }} {{ user.firstName }} · {{ user.email }}</a></li>{% else %}<li>Пользователей пока нет</li>{% endfor %}</ul>{% endblock %}

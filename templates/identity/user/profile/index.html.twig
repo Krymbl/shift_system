@@ -1,0 +1,9 @@
+{% extends 'base.html.twig' %}
+{% block title %}Мой профиль{% endblock %}
+{% block body %}
+<h1>{{ user.firstName }} {{ user.lastName }}</h1>
+<dl><dt>Почта</dt><dd>{{ user.email }}</dd><dt>Телефон</dt><dd>{{ user.phone }}</dd></dl>
+<a href="{{ path('profile_edit') }}">Изменить данные</a>
+<a href="{{ path('profile_change_email') }}">Изменить почту</a>
+<a href="{{ path('profile_change_password') }}">Сменить пароль</a>
+{% endblock %}

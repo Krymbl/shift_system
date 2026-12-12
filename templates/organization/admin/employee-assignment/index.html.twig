@@ -1,0 +1,13 @@
+{% extends 'base.html.twig' %}
+{% block title %}Назначение № {{ assignment.id }}{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+<p>{{ assignment.position.name }}</p>
+<dl><dt>Отдел</dt><dd>{{ assignment.department.name|default('—') }}</dd>
+<dt>Часовая ставка в копейках</dt><dd>{{ assignment.hourlyRate|default('—') }}</dd></dl>
+<a href="{{ path('admin_employee_assignment_edit', {id: assignment.id}) }}">Редактировать</a>
+{% set action = assignment.ended ? 'reinstate' : 'end' %}
+{% include 'common/post_action.html.twig' with {url: path('admin_employee_assignment_change_status', {id: assignment.id, action: action}), token: 'employee-assignment_' ~ action, label: assignment.ended ? 'Восстановить' : 'Завершить'} only %}
+{% include 'common/post_action.html.twig' with {url: path('admin_employee_assignment_delete', {id: assignment.id}), token: 'employee-assignment_delete', label: 'Удалить'} only %}
+{% if not assignment.ended %}<a href="{{ path('admin_employee_assignment_transfer', {id: assignment.id}) }}">Перевести сотрудника</a>{% endif %}
+{% endblock %}

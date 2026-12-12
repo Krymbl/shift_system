@@ -1,0 +1,13 @@
+{% extends 'base.html.twig' %}
+{% block title %}Услуга № {{ serviceType.id }}{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+<p>{{ serviceType.name }}</p>
+<dl><dt>Описание</dt><dd>{{ serviceType.description|default('—') }}</dd>
+<dt>Оплата в копейках</dt><dd>{{ serviceType.employeePay|default('—') }}</dd></dl>
+<a href="{{ path('admin_service-type_edit', {id: serviceType.id}) }}">Редактировать</a>
+{% set action = serviceType.archived ? 'reinstate' : 'archive' %}
+{% include 'common/post_action.html.twig' with {url: path('admin_service-type_change_status', {id: serviceType.id, action: action}), token: 'service-type_' ~ action, label: serviceType.archived ? 'Восстановить' : 'Архивировать'} only %}
+{% include 'common/post_action.html.twig' with {url: path('admin_service-type_delete', {id: serviceType.id}), token: 'service_type_delete', label: 'Удалить'} only %}
+
+{% endblock %}

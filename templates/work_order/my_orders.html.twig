@@ -1,0 +1,3 @@
+{% extends 'base.html.twig' %}
+{% block title %}Мои заказы{% endblock %}
+{% block body %}<h1>Мои заказы</h1><ul>{% for order in orders %}<li><a href="{{ path('my_order_index', {id:order.id}) }}">№ {{ order.id }}</a> · {{ order.location.name }} · {{ order.status.title }}{% if order.finalPriceSnapshot is not null %} · {{ order.finalPriceSnapshot }} коп. · {{ order.paidAt ? 'Оплачен' : 'Ожидает оплаты' }}{% endif %}</li>{% else %}<li>Заказов пока нет</li>{% endfor %}</ul>{% endblock %}

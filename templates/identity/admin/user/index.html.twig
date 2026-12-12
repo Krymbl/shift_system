@@ -1,0 +1,31 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ user.lastName }} {{ user.firstName }}{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+<p>{{ user.email }}</p>
+<p>Статус: {{ user.deactivatedAt ? 'Деактивирована' : (user.firstLoginPending ? 'Ожидает первого входа' : 'Активна') }}</p>
+
+{% if not user.deactivatedAt and user.firstLoginPending and is_granted('ROLE_SUPER_ADMIN') %}
+    {% include 'common/post_action.html.twig' with {
+        url: path('admin_user_issue_first_login_code', {id: user.id}),
+        token: 'first_login_code_' ~ user.id, label: 'Выдать код первого входа'
+    } only %}
+{% endif %}
+{% if app.user.id != user.id %}
+    {% set action = user.deactivatedAt ? 'activate' : 'deactivate' %}
+    {% include 'common/post_action.html.twig' with {
+        url: path('admin_user_change_status', {id: user.id, action: action}),
+        token: 'user_' ~ action, label: user.deactivatedAt ? 'Активировать' : 'Деактивировать'
+    } only %}
+{% endif %}
+{% if not user.deactivatedAt and is_granted('ROLE_SUPER_ADMIN') %}
+    {% if 'ROLE_EMPLOYEE' not in user.roles %}<a href="{{ path('admin_employee_link', {userId: user.id}) }}">Привязать сотрудника</a>{% endif %}
+    {% if 'ROLE_CLIENT' not in user.roles %}<a href="{{ path('admin_client_link', {userId: user.id}) }}">Привязать клиента</a>{% endif %}
+{% endif %}
+{% if user.firstLoginPending and user.roles == ['ROLE_USER'] and is_granted('ROLE_SUPER_ADMIN') %}
+    {% include 'common/post_action.html.twig' with {
+        url: path('admin_user_delete', {id: user.id}), token: 'delete_unused_user_' ~ user.id,
+        label: 'Удалить неиспользованную учётную запись'
+    } only %}
+{% endif %}
+{% endblock %}

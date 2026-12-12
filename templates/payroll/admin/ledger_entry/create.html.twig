@@ -1,0 +1,6 @@
+{% extends 'base.html.twig' %}
+{% block title %}Создать начисление{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+{{ form_start(form) }}{{ form_widget(form) }}<button>Сохранить</button>{{ form_end(form) }}
+{% endblock %}

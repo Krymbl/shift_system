@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ admin ? 'Смены точки' : 'Мои смены' }}{% endblock %}
+{% block body %}<h1>{{ block('title') }}</h1>
+{% for assignment in assignments|default([]) %}
+<form class="shift-action-form" action="{{ path('shift_request', {id: assignment.id}) }}" method="post"><input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_request') }}">
+<button>Подать заявку · {{ assignment.department.name }} · {{ assignment.position.name }}</button></form>
+{% endfor %}
+<ul>{% for s in shifts %}<li>№ {{ s.id }} · {{ s.employee.user.fullName }} · {{ s.status.title }}
+{% if admin and s.status.value in ['open','requested'] %}
+{% for action, label in (s.open ? {'close':'Закрыть'} : {'approve':'Открыть','reject':'Отклонить'}) %}
+<form class="shift-action-form" method="post" action="{{ path('admin_shift_decide', {id:s.id, action:action}) }}">
+<input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_decide') }}">
+{% if action == 'close' %}<label><input class="confirmed-input" type="checkbox" name="confirmed" value="1"> Вернуть незавершённые задачи в новые</label>{% endif %}<button>{{ label }}</button></form>
+{% endfor %}
+{% elseif not admin and s.status.value == 'requested' %}<form class="shift-action-form" method="post" action="{{ path('shift_withdraw', {id:s.id}) }}"><input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_withdraw') }}"><button>Отозвать заявку</button></form>{% endif %}
+</li>{% else %}<li>Смен пока нет</li>{% endfor %}</ul>{% endblock %}

@@ -1,0 +1,11 @@
+{% extends 'base.html.twig' %}
+{% block title %}Заказ № {{ order.id }}{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1><p>{{ order.location.name }} · {{ order.status.title }}</p>
+<h2>Работы</h2><ul>{% for task in tasks %}<li>{{ task.name }} · {{ task.status.title }}</li>{% else %}<li>Работ пока нет</li>{% endfor %}</ul>
+<h2>Товары</h2><ul>{% for line in lines %}<li>{{ line.product.name }} · {{ line.quantity }} × {{ line.unitPrice }} коп.
+{% if manage and order.status.value == 'open' %}<a href="{{ path('admin_work_order_product_edit', {id:line.id}) }}">Редактировать</a>
+{% include 'common/post_action.html.twig' with {url:path('admin_work_order_product_delete',{id:line.id}),token:'work_order_product_delete',label:'Удалить строку'} only %}{% endif %}
+</li>{% else %}<li>Товаров пока нет</li>{% endfor %}</ul>
+{% if order.status.value != 'cancelled' %}<p>Итого {{ total }} коп.</p>{% endif %}
+{% endblock %}

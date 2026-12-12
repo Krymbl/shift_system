@@ -1,24 +1,25 @@
-<!DOCTYPE html>
-<html>
-    <head>
-        <meta charset="UTF-8">
-        <title>{% block title %}Welcome!{% endblock %}</title>
-        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>⚫️</text><text y=%221.3em%22 x=%220.2em%22 font-size=%2276%22 fill=%22%23fff%22>sf</text></svg>">
-        {% block stylesheets %}
-        {% endblock %}
-
-        {% block javascripts %}
-            {% block importmap %}{{ importmap('app') }}{% endblock %}
-        {% endblock %}
-
-        {% set frankenphp_hot_reload = app.request.server.get('FRANKENPHP_HOT_RELOAD') %}
-        {% if frankenphp_hot_reload %}
-        <meta name="frankenphp-hot-reload:url" content="{{ frankenphp_hot_reload }}">
-        <script src="https://cdn.jsdelivr.net/npm/idiomorph"></script>
-        <script src="https://cdn.jsdelivr.net/npm/frankenphp-hot-reload/+esm" type="module"></script>
-        {% endif %}
-    </head>
-    <body>
-        {% block body %}{% endblock %}
-    </body>
-</html>
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Система смен{% endblock %}</title>
+{% block stylesheets %}{% endblock %}
+{% block javascripts %}{% block importmap %}{{ importmap('app') }}{% endblock %}{% endblock %}
+</head><body>
+{% if app.user %}
+<nav aria-label="Личный кабинет"><a href="{{ path('profile_index') }}">Мой профиль</a>
+{% if is_granted('ROLE_SUPER_ADMIN') %}<a href="{{ path('admin_user_list') }}">Пользователи</a>{% endif %}
+{% if is_granted('ROLE_ADMIN') or is_granted('ROLE_SUPER_ADMIN') %}
+<a href="{{ path('admin_location_list') }}">Точки</a><a href="{{ path('admin_department_list') }}">Отделы</a>
+<a href="{{ path('admin_position_list') }}">Должности</a><a href="{{ path('admin_employee_list') }}">Сотрудники</a>
+<a href="{{ path('admin_employee_assignment_list') }}">Назначения</a><a href="{{ path('admin_client_list') }}">Клиенты</a>
+<a href="{{ path('admin_product_list') }}">Товары</a><a href="{{ path('admin_service-type_list') }}">Услуги</a>
+<a href="{{ path('admin_task_list') }}">Задачи</a><a href="{{ path('admin_shift_list') }}">Смены</a><a href="{{ path('admin_work_order_list') }}">Заказы</a><a href="{{ path('admin_work_object_list') }}">Объекты работ</a>
+{% for mode,label in {'bonus':'Премия','penalty':'Штраф','correction':'Корректировка'} %}<a href="{{ path('admin_ledger-entry_create_correction',{mode:mode}) }}">{{ label }}</a>{% endfor %}{% endif %}
+{% if is_granted('ROLE_CLIENT') %}<a href="{{ path('my_orders') }}">Мои заказы</a>{% endif %}
+{% if is_granted('ROLE_EMPLOYEE') %}<a href="{{ path('my_tasks') }}">Мои задачи</a><a href="{{ path('my_shifts') }}">Мои смены</a><a href="{{ path('ledger-entry_my_list') }}">Мои начисления</a>{% endif %}
+<form class="logout-form" method="post" action="{{ path('logout') }}"><input class="csrf-token-input" type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}"><button>Выйти</button></form></nav>
+{% endif %}
+<main>
+{% for category, messages in app.flashes %}{% for message in messages %}<p role="{{ category == 'error' ? 'alert' : 'status' }}">{{ message }}</p>{% endfor %}{% endfor %}
+{% block body %}{% endblock %}
+</main></body></html>

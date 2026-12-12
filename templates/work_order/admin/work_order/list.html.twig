@@ -1,0 +1,9 @@
+{% extends 'base.html.twig' %}
+{% block title %}Заказ-наряды{% endblock %}
+{% block body %}<h1>Заказ-наряды</h1><a href="{{ path('admin_work_order_create') }}">Создать заказ</a> · <a href="{{ path('admin_work_order_product_create') }}">Добавить товар</a>
+<ul>{% for o in orders %}<li><a href="{{ path('admin_work_order_index', {id:o.id}) }}">№ {{ o.id }}</a> · {{ o.location.name }} · {{ o.status.title }}
+{% if o.status.value == 'open' %}<a href="{{ path('admin_work_order_edit',{id:o.id}) }}">Редактировать</a>
+{% for action,label in {'close':'Закрыть','cancel':'Отменить'} %}<form class="work-order-action-form" method="post" action="{{ path('admin_work_order_change_status',{id:o.id, action:action}) }}"><input class="token-input" type="hidden" name="_token" value="{{ csrf_token('work_order_change_status') }}"><button>{{ label }}</button></form>{% endfor %}
+{% elseif o.status.value == 'closed' %} · {{ o.finalPriceSnapshot }} коп.
+{% if o.paidAt %} · Оплачен{% else %}<form class="work-order-action-form" method="post" action="{{ path('admin_work_order_pay',{id:o.id}) }}"><input class="token-input" type="hidden" name="_token" value="{{ csrf_token('work_order_pay') }}"><label>Способ оплаты <select class="method-input" name="method"><option value="cash">Наличные</option><option value="card">Карта</option><option value="transfer">Перевод</option></select></label><button>Принять оплату</button></form>{% endif %}{% endif %}
+</li>{% else %}<li>Заказов пока нет</li>{% endfor %}</ul>{% endblock %}

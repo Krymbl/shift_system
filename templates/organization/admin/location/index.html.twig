@@ -1,0 +1,15 @@
+{% extends 'base.html.twig' %}
+{% block title %}Точка № {{ location.id }}{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+<p>{{ location.name }}</p>
+<dl><dt>Адрес</dt><dd>{{ location.address|default('—') }}</dd></dl>
+<a href="{{ path('admin_location_edit', {id: location.id}) }}">Редактировать</a>
+{% set action = location.closed ? 'reopen' : 'close' %}
+<form class="location-status-form" method="post" action="{{ path('admin_location_change_status',{id:location.id,action:action}) }}">
+<input class="token-input" type="hidden" name="_token" value="{{ csrf_token('location_' ~ action) }}">
+{% if not location.closed %}<label>Дата закрытия <input class="closed-at-input" type="date" name="closedAt" required value="{{ 'now'|date('Y-m-d') }}" max="{{ 'now'|date('Y-m-d') }}"></label>{% endif %}
+<button>{{ location.closed ? 'Открыть' : 'Закрыть' }}</button></form>
+{% include 'common/post_action.html.twig' with {url: path('admin_location_delete', {id: location.id}), token: 'location_delete', label: 'Удалить'} only %}
+
+{% endblock %}

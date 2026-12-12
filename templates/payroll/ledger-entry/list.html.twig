@@ -1,0 +1,7 @@
+{% extends 'base.html.twig' %}
+{% block title %}Мои начисления{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+<p><a href="{{ path('ledger-entry_create_payout') }}">Оформить выплату</a></p>
+<ul>{% for row in ledgers %}<li><a href="{{ path('ledger-entry_index', {id: row.id}) }}">№ {{ row.id }} · {{ row.type.title }}</a></li>{% else %}<li>Записей пока нет</li>{% endfor %}</ul>
+{% endblock %}
