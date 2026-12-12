@@ -89,7 +89,8 @@ final class ProfileController extends AbstractController
             }
         }
 
-        return $this->render('identity/user/ХЗ', [
+        return $this->render('identity/user/profile/edit.html.twig', [
+            'heading' => 'Сменить пароль',
             'form' => $form,
         ]);
     }
@@ -117,7 +118,8 @@ final class ProfileController extends AbstractController
             }
         }
 
-        return $this->render('identity/user/ХЗ', [
+        return $this->render('identity/user/profile/edit.html.twig', [
+            'heading' => 'Изменить почту',
             'form' => $form,
         ]);
     }

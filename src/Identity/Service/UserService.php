@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\Service;
 
 use App\Identity\Dto\UserDto;
+use App\Identity\Dto\UserFirstLoginDto;
 use App\Identity\Dto\UserSaveDto;
 use App\Identity\Dto\UserUpdateEmailDto;
 use App\Identity\Dto\UserUpdatePasswordDto;
@@ -19,7 +20,8 @@ use App\Identity\Exception\UserAlreadyDeactivatedException;
 use App\Identity\Exception\UserHasRelatedDataException;
 use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Repository\UserRepository;
-use App\Organization\Repository\EmployeeRepository;
+use App\Organization\Service\EmployeeService;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
@@ -36,21 +38,22 @@ final readonly class UserService
 
     public function __construct(
         private UserRepository $userRepository,
-        private EmployeeRepository $employeeRepository,
+        #[Autowire(lazy: true)] private EmployeeService $employeeService,
         private UserPasswordHasherInterface $passwordHasher,
         private EntityManagerInterface $entityManager,
     )
     {
     }
 
-    //TODO передавать роль при создании в userDto прокинуть роль? Пока мне не нравится, как я это сделал
-
+    /**
+     * @throws UniqueConstraintViolationException
+     */
     public function create(UserSaveDto $dto, Role $role): User
     {
         $user = new User(
             email: $dto->email,
             phone: $dto->phone,
-            password: '',
+            password: '!pending',
             role: $role,
             firstName: $dto->firstName,
             lastName: $dto->lastName,
@@ -58,9 +61,6 @@ final readonly class UserService
             birthday: $dto->birthday,
             gender: $dto->gender,
         );
-        //todo пароль надо на почту отправлять или где-то его сохранять
-        $user->setPassword($this->passwordHasher->hashPassword($user, $this->generatePassword()));
-
         $this->userRepository->save($user, false);
 
         return $user;
@@ -68,7 +68,6 @@ final readonly class UserService
 
     /**
      * @throws UserPhoneAlreadyTakenException
-     * @throws UniqueConstraintViolationException
      * @throws UserDeactivatedException
      */
     public function update(User $user, UserSaveDto $dto): void
@@ -94,7 +93,6 @@ final readonly class UserService
 
     /**
      * @throws UserEmailAlreadyTakenException
-     * @throws UniqueConstraintViolationException
      * @throws UserDeactivatedException
      */
     public function updateEmail(User $user, UserUpdateEmailDto $emailDto): void
@@ -112,7 +110,6 @@ final readonly class UserService
     }
 
     /**
-     * @throws UniqueConstraintViolationException
      * @throws UserDeactivatedException
      */
     public function updatePassword(User $user, UserUpdatePasswordDto $passwordDto): void
@@ -137,7 +134,7 @@ final readonly class UserService
                 throw new UserAlreadyDeactivatedException();
             }
 
-            if ($this->employeeRepository->hasActiveEmployment($user)) {
+            if ($this->employeeService->hasActiveEmployment($user)) {
                 throw new UserHasActiveEmploymentException();
             }
 
@@ -181,28 +178,7 @@ final readonly class UserService
      */
     public function getById(int $id, ?LockMode $lockMode = null): User
     {
-       $user = $this->userRepository->find($id, $lockMode);
-
-       if ($user === null) {
-           throw new UserNotFoundException();
-       }
-
-       return $user;
-    }
-
-    /**
-     * @throws UserNotFoundException
-     */
-    public function getByEmail(string $email): User
-    {
-        $email = mb_strtolower(trim($email));
-
-        $user = $this->userRepository->findOneBy(['email' => $email]);
-        if ($user === null) {
-            throw new UserNotFoundException();
-        }
-
-        return $user;
+        return $this->userRepository->find($id, $lockMode) ?? throw new UserNotFoundException();
     }
 
     /**
@@ -220,17 +196,45 @@ final readonly class UserService
         return $result;
     }
 
-    private function generatePassword(int $length = 12): string
+    /**
+     * @throws UserNotInvitationException
+     * @throws UserNotFoundException
+     */
+    public function issueFirstLoginCode(int $id): string
     {
-        $alphabet = 'abcdefghijkmnpqrstuvwxyzACDEFGHJKLMNPQRSTUVWXYZ123456789';
-        $maxIndex = strlen($alphabet) - 1;
-        $password = '';
+        return $this->entityManager->wrapInTransaction(function () use ($id): ?string {
+            $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
+            if ($user->isDeactivated() || !str_starts_with($user->getPassword(), '!pending')) {
+                throw new UserNotInvitationException();
+            }
 
-        for ($i = 0; $i < $length; $i++) {
-            $password .= $alphabet[random_int(0, $maxIndex)];
-        }
+            $code = bin2hex(random_bytes(24));
+            $user->setPassword('!pending:'.(time() + 86400).':'.hash('sha256', $code));
 
-        return $password;
+            return $code;
+        });
+    }
+
+    /**
+     * @throws UserNotFoundException
+     * @throws UserActivateInvitationException
+     */
+    public function activateInvitation(UserFirstLoginDto $dto): void
+    {
+        $this->entityManager->wrapInTransaction(function () use ($dto): void {
+            $user = $this->userRepository->loadUserByIdentifier($dto->email) ?? throw new UserNotFoundException();
+
+            $this->entityManager->refresh($user, LockMode::PESSIMISTIC_WRITE);
+
+            $parts = explode(':', $user->getPassword());
+
+            if ($user->isDeactivated() || count($parts) !== 3 || $parts[0] !== '!pending'
+                || (int) $parts[1] <= time() || !hash_equals($parts[2], hash('sha256', $dto->code))) {
+                throw new UserActivateInvitationException();
+            }
+
+            $user->setPassword($this->passwordHasher->hashPassword($user, $dto->password));
+        });
     }
 
     /**
@@ -258,5 +262,33 @@ final readonly class UserService
         if ($user->isDeactivated()) {
             throw new UserDeactivatedException();
         }
+    }
+
+    /**
+     * @throws UserNotFoundException
+     */
+    public function setRole(int $id, Role $role, bool $enabled): void
+    {
+        $this->entityManager->wrapInTransaction(function () use ($id, $role, $enabled): void {
+            $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
+            if ($enabled) {
+                $this->ensureActive($user);
+                $user->addRole($role);
+            } else {
+                $user->removeRole($role);
+            }
+        });
+    }
+
+    /**
+     * @throws UserNotInvitationException
+     */
+    public function createSuperAdmin(UserSaveDto $dto): string
+    {
+        return $this->entityManager->wrapInTransaction(function () use ($dto): string {
+            $user = $this->create($dto, Role::SUPER_ADMIN);
+            $this->entityManager->flush();
+            return $this->issueFirstLoginCode($user->getId());
+        });
     }
 }

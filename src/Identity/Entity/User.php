@@ -10,17 +10,16 @@ use App\Identity\Enum\Gender;
 use App\Identity\Enum\Role;
 use App\Identity\Repository\UserRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Security\Core\User\EquatableInterface;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
-//TODO консольная команда для создания супер-админа
-//TODO сделать номер телефона - идентификатором?
 #[ORM\Entity(repositoryClass: UserRepository::class)]
 #[ORM\Table(name: 'users', options: ['comment' => 'Пользователи'])]
 #[ORM\UniqueConstraint(name: 'users_email_unique', columns: ['email'])]
 #[ORM\UniqueConstraint(name: 'users_phone_unique', columns: ['phone'])]
 #[ORM\HasLifecycleCallbacks]
-class User implements UserInterface, PasswordAuthenticatedUserInterface
+class User implements UserInterface, PasswordAuthenticatedUserInterface, EquatableInterface
 {
     use TimestampableTrait;
 
@@ -239,5 +238,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getUserIdentifier(): string
     {
         return $this->email;
+    }
+
+    public function isEqualTo(UserInterface $user): bool
+    {
+        return $user instanceof self && !$user->isDeactivated()
+            && $this->getUserIdentifier() === $user->getUserIdentifier()
+            && $this->getRoles() === $user->getRoles()
+            && hash_equals($this->getPassword(), $user->getPassword());
     }
 }

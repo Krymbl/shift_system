@@ -41,7 +41,7 @@ final class UserRepository extends ServiceEntityRepository
     /**
      * Вызывается только суперадмином в крайних случаях
      * @noinspection PhpDocRedundantThrowsInspection
-     * @throws ForeignKeyConstraintViolationException При нарушении внешнего ключа
+     * @throws ForeignKeyConstraintViolationException
      */
     public function remove(User $user, bool $flush = true): void
     {
@@ -53,7 +53,7 @@ final class UserRepository extends ServiceEntityRepository
     }
 
     /**
-     * Для секура, отсюда загружается пользак при логине
+     * Так же для секура, отсюда загружается пользак при логине
      */
     public function loadUserByIdentifier(string $identifier): ?User
     {

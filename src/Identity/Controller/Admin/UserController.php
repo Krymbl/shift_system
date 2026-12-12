@@ -25,6 +25,25 @@ final class UserController extends AbstractController
     ) {
     }
 
+    #[Route('/{id}/invitation', name: 'invitation', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function invitation(int $id, Request $request): Response
+    {
+        if (!$this->isCsrfTokenValid('invitation_'.$id, $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        try {
+            $code = $this->userService->issueFirstLoginCode($id);
+            $this->addFlash(
+                'success',
+                'Передайте пользователю код первого входа лично. Код действует сутки: '.$code
+            );
+        } catch (UserNotInvitationException $e) {
+            $this->addFlash('error', $e->getMessage());
+        }
+
+        return $this->redirectToRoute('admin_user_index', ['id' => $id]);
+    }
+
     /**
      * @throws UserNotFoundException
      */
@@ -50,7 +69,7 @@ final class UserController extends AbstractController
      * @throws UserNotFoundException
      */
     #[Route(
-        path: '/{action}/{id}',
+        path: '/{id}/{action}',
         name: 'change_status',
         requirements: ['action' => 'activate|deactivate', 'id' => '\d+'],
         methods: ['POST'],
@@ -74,7 +93,7 @@ final class UserController extends AbstractController
 
             $this->addFlash('success', $message);
         } catch (UserAlreadyActiveException|UserAlreadyDeactivatedException|UserHasActiveEmploymentException $e) {
-            $this->addFlash('error', 'Ошибка: '.$e->getMessage());
+            $this->addFlash('error', $e->getMessage());
         }
 
         return $this->redirectToRoute('admin_user_index', ['id' => $id]);
