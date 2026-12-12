@@ -23,6 +23,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
 {
     use TimestampableTrait;
 
+    public const string FIRST_LOGIN_PENDING = '!pending';
+
     #[ORM\Id, ORM\GeneratedValue, ORM\Column(type: 'integer')]
     private ?int $id = null;
 
@@ -95,6 +97,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
         }
 
         return $result;
+    }
+
+    public function isFirstLoginPending(): bool
+    {
+        return str_starts_with($this->password, self::FIRST_LOGIN_PENDING);
     }
 
     public function getId(): ?int

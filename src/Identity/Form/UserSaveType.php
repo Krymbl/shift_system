@@ -34,14 +34,14 @@ final class UserSaveType extends AbstractType
             ->add('firstName', TextType::class, [
                 'label' => 'Имя',
                 'attr' => [
-                    'class' => 'firstName-input',
+                    'class' => 'first-name-input',
                     'placeholder' => 'Введите имя',
                 ],
             ])
             ->add('lastName', TextType::class, [
                 'label' => 'Фамилия',
                 'attr' => [
-                    'class' => 'lastName-input',
+                    'class' => 'last-name-input',
                     'placeholder' => 'Введите фамилию',
                 ],
             ])

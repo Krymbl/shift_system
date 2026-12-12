@@ -8,8 +8,11 @@ use App\Identity\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\Query;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Security\User\UserLoaderInterface;
+use Symfony\Component\Security\Core\Exception\BadCredentialsException;
 use Symfony\Component\Security\Core\Exception\UnsupportedUserException;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\PasswordUpgraderInterface;
@@ -60,6 +63,17 @@ final class UserRepository extends ServiceEntityRepository
         return $this->findOneBy(['email' => mb_strtolower(trim($identifier))]);
     }
 
+    public function findByEmail(string $email): ?User
+    {
+        return $this->createQueryBuilder('u')
+            ->where('u.email = :email')
+            ->setParameter('email', mb_strtolower(trim($email)))
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
+    }
+
     /**
      * Для секура, если алогритм хеширования обновился, то он обновит хеш пароля самостоятельно
      */
@@ -70,8 +84,14 @@ final class UserRepository extends ServiceEntityRepository
                 sprintf('Тип пользователя %s не поддерживается.', get_debug_type($user)),
             );
         }
-        $user->setPassword($newHashedPassword);
-        $this->flush();
+        $originalHash = $user->getPassword();
+        $this->getEntityManager()->wrapInTransaction(function () use ($user, $originalHash, $newHashedPassword): void {
+            $lockedUser = $this->find($user->getId(), LockMode::PESSIMISTIC_WRITE);
+            if ($lockedUser === null || $lockedUser->isDeactivated() || !hash_equals($originalHash, $lockedUser->getPassword())) {
+                throw new BadCredentialsException();
+            }
+            $lockedUser->setPassword($newHashedPassword);
+        });
     }
 
     public function flush(): void

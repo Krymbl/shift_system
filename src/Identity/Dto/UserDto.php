@@ -13,6 +13,7 @@ final class UserDto
     public string $email;
     public string $phone;
     public array $roles;
+    public bool $firstLoginPending;
     public string $lastName;
     public string $firstName;
     public ?string $patronymic = null;
@@ -27,6 +28,7 @@ final class UserDto
         $self->id = $user->getId();
         $self->email = $user->getEmail();
         $self->phone = $user->getPhone();
+        $self->firstLoginPending = $user->isFirstLoginPending();
         $self->roles = $user->getRoles();
         $self->lastName = $user->getLastName();
         $self->firstName = $user->getFirstName();

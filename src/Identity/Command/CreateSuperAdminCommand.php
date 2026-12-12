@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\Command;
 
 use App\Identity\Dto\UserSaveDto;
+use App\Identity\Exception\FirstLoginCodeUnavailableException;
 use App\Identity\Service\UserService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -41,7 +42,7 @@ final class CreateSuperAdminCommand extends Command
 
         try {
             $code = $this->users->createSuperAdmin($dto);
-        } catch (UserNotInvitationException $e) {
+        } catch (FirstLoginCodeUnavailableException $e) {
             $io->error($e->getMessage());
             return Command::INVALID;
         }

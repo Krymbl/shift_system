@@ -11,6 +11,10 @@ use App\Identity\Dto\UserUpdateEmailDto;
 use App\Identity\Dto\UserUpdatePasswordDto;
 use App\Identity\Entity\User;
 use App\Identity\Enum\Role;
+use App\Identity\Exception\FirstLoginCodeUnavailableException;
+use App\Identity\Exception\InvalidFirstLoginCodeException;
+use App\Identity\Exception\SelfDeactivationNotAllowedException;
+use App\Identity\Exception\UserDeletionNotAllowedException;
 use App\Identity\Exception\UserDeactivatedException;
 use App\Identity\Exception\UserEmailAlreadyTakenException;
 use App\Identity\Exception\UserHasActiveEmploymentException;
@@ -53,7 +57,7 @@ final readonly class UserService
         $user = new User(
             email: $dto->email,
             phone: $dto->phone,
-            password: '!pending',
+            password: User::FIRST_LOGIN_PENDING,
             role: $role,
             firstName: $dto->firstName,
             lastName: $dto->lastName,
@@ -94,16 +98,16 @@ final readonly class UserService
     /**
      * @throws UserEmailAlreadyTakenException
      * @throws UserDeactivatedException
+     * @throws UserNotFoundException
      */
     public function updateEmail(User $user, UserUpdateEmailDto $emailDto): void
     {
-        $this->ensureActive($user);
-
-        $email = $emailDto->email;
-
-        $user->setEmail($email);
         try {
-            $this->userRepository->save($user);
+            $this->entityManager->wrapInTransaction(function () use ($user, $emailDto): void {
+                $lockedUser = $this->getById($user->getId(), LockMode::PESSIMISTIC_WRITE);
+                $this->ensureActive($lockedUser);
+                $lockedUser->setEmail($emailDto->email);
+            });
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
@@ -111,22 +115,29 @@ final readonly class UserService
 
     /**
      * @throws UserDeactivatedException
+     * @throws UserNotFoundException
      */
     public function updatePassword(User $user, UserUpdatePasswordDto $passwordDto): void
     {
-        $this->ensureActive($user);
-
-        $user->setPassword($this->passwordHasher->hashPassword($user, $passwordDto->newPassword));
-        $this->userRepository->save($user);
+        $this->entityManager->wrapInTransaction(function () use ($user, $passwordDto): void {
+            $lockedUser = $this->getById($user->getId(), LockMode::PESSIMISTIC_WRITE);
+            $this->ensureActive($lockedUser);
+            $lockedUser->setPassword($this->passwordHasher->hashPassword($lockedUser, $passwordDto->newPassword));
+        });
     }
 
     /**
+     * @throws SelfDeactivationNotAllowedException
      * @throws UserAlreadyDeactivatedException
      * @throws UserHasActiveEmploymentException
      * @throws UserNotFoundException
      */
-    public function deactivate(int $id): void
+    public function deactivate(int $id, User $actor): void
     {
+        if ($actor->getId() === $id) {
+            throw new SelfDeactivationNotAllowedException();
+        }
+
         $this->entityManager->wrapInTransaction(function () use ($id): void {
             $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
@@ -161,13 +172,20 @@ final readonly class UserService
     }
 
     /**
-     * Вызывается только суперадмином в крайних случаях
+     * @throws UserNotFoundException
+     * @throws UserDeletionNotAllowedException
      * @throws UserHasRelatedDataException
      */
-    public function delete(User $user): void
+    public function delete(int $id): void
     {
         try {
-            $this->userRepository->remove($user);
+            $this->entityManager->wrapInTransaction(function () use ($id): void {
+                $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
+                if (!$user->isFirstLoginPending()) {
+                    throw new UserDeletionNotAllowedException();
+                }
+                $this->userRepository->remove($user, false);
+            });
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new UserHasRelatedDataException($e);
         }
@@ -197,40 +215,38 @@ final readonly class UserService
     }
 
     /**
-     * @throws UserNotInvitationException
+     * @throws FirstLoginCodeUnavailableException
      * @throws UserNotFoundException
      */
     public function issueFirstLoginCode(int $id): string
     {
-        return $this->entityManager->wrapInTransaction(function () use ($id): ?string {
+        return $this->entityManager->wrapInTransaction(function () use ($id): string {
             $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
-            if ($user->isDeactivated() || !str_starts_with($user->getPassword(), '!pending')) {
-                throw new UserNotInvitationException();
+            if ($user->isDeactivated() || !$user->isFirstLoginPending()) {
+                throw new FirstLoginCodeUnavailableException();
             }
 
             $code = bin2hex(random_bytes(24));
-            $user->setPassword('!pending:'.(time() + 86400).':'.hash('sha256', $code));
+            $user->setPassword(User::FIRST_LOGIN_PENDING.':'.(time() + 86400).':'.hash('sha256', $code));
 
             return $code;
         });
     }
 
     /**
-     * @throws UserNotFoundException
-     * @throws UserActivateInvitationException
+     * @throws InvalidFirstLoginCodeException
      */
-    public function activateInvitation(UserFirstLoginDto $dto): void
+    public function setInitialPassword(UserFirstLoginDto $dto): void
     {
         $this->entityManager->wrapInTransaction(function () use ($dto): void {
-            $user = $this->userRepository->loadUserByIdentifier($dto->email) ?? throw new UserNotFoundException();
-
-            $this->entityManager->refresh($user, LockMode::PESSIMISTIC_WRITE);
+            $user = $this->userRepository->findByEmail($dto->email)
+                ?? throw new InvalidFirstLoginCodeException();
 
             $parts = explode(':', $user->getPassword());
 
-            if ($user->isDeactivated() || count($parts) !== 3 || $parts[0] !== '!pending'
+            if ($user->isDeactivated() || count($parts) !== 3 || $parts[0] !== User::FIRST_LOGIN_PENDING
                 || (int) $parts[1] <= time() || !hash_equals($parts[2], hash('sha256', $dto->code))) {
-                throw new UserActivateInvitationException();
+                throw new InvalidFirstLoginCodeException();
             }
 
             $user->setPassword($this->passwordHasher->hashPassword($user, $dto->password));
@@ -240,8 +256,9 @@ final readonly class UserService
     /**
      * @throws UniqueConstraintViolationException
      */
-    public function mapUniqueViolation(UniqueConstraintViolationException $e): UserEmailAlreadyTakenException|UserPhoneAlreadyTakenException
-    {
+    public function mapUniqueViolation(
+        UniqueConstraintViolationException $e
+    ): UserEmailAlreadyTakenException|UserPhoneAlreadyTakenException {
         /**
          * @var class-string<UserEmailAlreadyTakenException|UserPhoneAlreadyTakenException> $exceptionClass
          */
@@ -281,7 +298,7 @@ final readonly class UserService
     }
 
     /**
-     * @throws UserNotInvitationException
+     * @throws FirstLoginCodeUnavailableException
      */
     public function createSuperAdmin(UserSaveDto $dto): string
     {

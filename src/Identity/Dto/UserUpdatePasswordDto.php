@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace App\Identity\Dto;
 
-use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Security\Core\Validator\Constraints\UserPassword;
+use Symfony\Component\Validator\Constraints as Assert;
 
 final class UserUpdatePasswordDto {
     #[Assert\NotBlank(message: 'Введите текущий пароль')]

@@ -98,7 +98,7 @@ final class ProfileController extends AbstractController
     /**
      * @throws UniqueConstraintViolationException
      */
-    #[Route(path: '/email', name: 'change_mail', methods: ['GET', 'POST'])]
+    #[Route(path: '/email', name: 'change_email', methods: ['GET', 'POST'])]
     public function changeEmail(#[CurrentUser] User $user, Request $request): Response
     {
         $dto = UserUpdateEmailDto::fromUser($user);
