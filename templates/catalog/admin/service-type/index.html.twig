@@ -3,9 +3,25 @@
 {% block body %}
 <h1>{{ block('title') }}</h1>
 <p>{{ serviceType.name }}</p>
-<dl><dt>Описание</dt><dd>{{ serviceType.description|default('—') }}</dd>
-<dt>Оплата в копейках</dt><dd>{{ serviceType.employeePay|default('—') }}</dd></dl>
-<a href="{{ path('admin_service-type_edit', {id: serviceType.id}) }}">Редактировать</a>
+<dl>
+    <dt>Описание</dt><dd>{{ serviceType.description|default('—') }}</dd>
+    <dt>Вид услуги</dt><dd>{{ serviceType.internal ? 'Внутренняя' : 'Платная' }}</dd>
+    {% if not serviceType.internal %}
+        <dt>Цена для клиента</dt><dd>{{ (serviceType.clientPrice / 100)|number_format(2, ',', ' ') }} ₽</dd>
+    {% endif %}
+    <dt>Оплата сотруднику</dt><dd>{{ (serviceType.employeePay / 100)|number_format(2, ',', ' ') }} ₽</dd>
+    <dt>Длительность</dt><dd>{{ serviceType.durationMinutes }} мин</dd>
+    <dt>Рекомендуемая должность</dt><dd>{{ serviceType.requiredPosition?.name ?? '—' }}</dd>
+</dl>
+<h2>Чек-лист</h2>
+{% if serviceType.serviceChecklistItems is empty %}
+    <p>Пунктов пока нет.</p>
+{% else %}
+    <ol>{% for item in serviceType.serviceChecklistItems %}<li>{{ item.text }}</li>{% endfor %}</ol>
+{% endif %}
+{% if not serviceType.archived %}
+    <a href="{{ path('admin_service-type_edit', {id: serviceType.id}) }}">Редактировать</a>
+{% endif %}
 {% set action = serviceType.archived ? 'reinstate' : 'archive' %}
 {% include 'common/post_action.html.twig' with {url: path('admin_service-type_change_status', {id: serviceType.id, action: action}), token: 'service-type_' ~ action, label: serviceType.archived ? 'Восстановить' : 'Архивировать'} only %}
 {% include 'common/post_action.html.twig' with {url: path('admin_service-type_delete', {id: serviceType.id}), token: 'service_type_delete', label: 'Удалить'} only %}

@@ -13,6 +13,6 @@ final class ServiceChecklistConflictException extends AbstractBusinessException
 
     public function __construct(?\Throwable $previous = null)
     {
-        parent::__construct('Передан недопустимый или повторяющийся ID пункта чек-листа.', $previous);
+        parent::__construct('Состав чек-листа изменился или передан неверный пункт. Откройте форму заново.', $previous);
     }
 }

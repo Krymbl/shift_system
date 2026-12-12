@@ -4,9 +4,11 @@
 <h1>{{ block('title') }}</h1>
 <p>{{ product.name }}</p>
 <dl><dt>Артикул</dt><dd>{{ product.article|default('—') }}</dd>
-<dt>Цена в копейках</dt><dd>{{ product.price|default('—') }}</dd>
+<dt>Цена за единицу</dt><dd>{{ (product.price / 100)|number_format(2, ',', ' ') }} ₽ / {{ product.unit.title }}</dd>
 <dt>Описание</dt><dd>{{ product.description|default('—') }}</dd></dl>
-<a href="{{ path('admin_product_edit', {id: product.id}) }}">Редактировать</a>
+{% if not product.archived %}
+    <a href="{{ path('admin_product_edit', {id: product.id}) }}">Редактировать</a>
+{% endif %}
 {% set action = product.archived ? 'reinstate' : 'archive' %}
 {% include 'common/post_action.html.twig' with {url: path('admin_product_change_status', {id: product.id, action: action}), token: 'product_' ~ action, label: product.archived ? 'Восстановить' : 'Архивировать'} only %}
 {% include 'common/post_action.html.twig' with {url: path('admin_product_delete', {id: product.id}), token: 'product_delete', label: 'Удалить'} only %}

@@ -13,6 +13,7 @@ use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
+use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\MoneyType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
@@ -53,6 +54,8 @@ final class ServiceTypeSaveType extends AbstractType
                 'required' => false,
                 'attr' => [
                     'class' => 'internal-checkbox',
+                    'data-service-price-target' => 'internal',
+                    'data-action' => 'change->service-price#toggle',
                 ],
             ])
             ->add('clientPrice', MoneyType::class, [
@@ -66,6 +69,7 @@ final class ServiceTypeSaveType extends AbstractType
                 'required' => false,
                 'attr' => [
                     'class' => 'price-input',
+                    'data-service-price-target' => 'price',
                     'placeholder' => 'Введите цену в рублях',
                     'min' => 0.01,
                     'step' => 0.01,
@@ -96,6 +100,7 @@ final class ServiceTypeSaveType extends AbstractType
                 ],
             ])
             ->add('requiredPosition', EntityType::class, [
+                'attr' => ['class' => 'required-position-input'],
                 'label' => 'Рекомендуемая должность',
                 'class' => Position::class,
                 'query_builder' => static function (PositionRepository $repository) use ($currentPosition): QueryBuilder {
@@ -115,6 +120,14 @@ final class ServiceTypeSaveType extends AbstractType
                 'placeholder' => '- Не выбрана -',
                 'required' => false,
             ])
+            ->add('removedChecklistItemIds', CollectionType::class, [
+                'entry_type' => HiddenType::class,
+                'allow_add' => true,
+                'allow_delete' => true,
+                'label' => false,
+                'row_attr' => ['hidden' => true],
+                'attr' => ['data-removed-checklist-items' => ''],
+            ])
             ->add('checklistItems', CollectionType::class, [
                 'entry_type' => ServiceChecklistItemSaveType::class,
                 'allow_add' => true,
@@ -122,7 +135,7 @@ final class ServiceTypeSaveType extends AbstractType
                 'entry_options' => [
                     'row_attr' => ['data-checklist-row' => ''],
                 ],
-                'attr' => ['data-controller' => 'checklist'],
+                'attr' => ['class' => 'checklist-items-input', 'data-controller' => 'checklist'],
             ]);
 
         foreach (['clientPrice', 'employeePay'] as $field) {
@@ -142,20 +155,9 @@ final class ServiceTypeSaveType extends AbstractType
                     $inputs['clientPrice'] = null;
                 }
 
-                if (is_array($inputs['checklistItems'] ?? null)) {
-                    $position = 1;
-                    foreach ($inputs['checklistItems'] as $key => $item) {
-                        if (is_array($item)) {
-                            $inputs['checklistItems'][$key]['position'] = (string)$position;
-                            ++$position;
-                        }
-                    }
-                }
-
                 $event->setData($inputs);
             }
         );
-        //todo обработчик на дианмичсекое появление инупта в зависимости от чекбокса?
     }
 
     public function configureOptions(OptionsResolver $resolver): void
@@ -163,7 +165,8 @@ final class ServiceTypeSaveType extends AbstractType
         $resolver->setDefaults([
             'data_class' => ServiceTypeSaveDto::class,
             'attr' => [
-                'class' => 'service-type-save-form'
+                'class' => 'service-type-save-form',
+                'data-controller' => 'service-price',
             ],
         ]);
     }

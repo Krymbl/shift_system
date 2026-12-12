@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Catalog\Service;
 
 use App\Catalog\Dto\ServiceTypeSaveDto;
-use App\Catalog\Entity\ServiceChecklistItem;
 use App\Catalog\Entity\ServiceType;
 use App\Catalog\Exception\ServiceType\ServiceChecklistConflictException;
 use App\Catalog\Exception\ServiceType\ServiceTypeAlreadyArchivedException;
@@ -14,7 +13,6 @@ use App\Catalog\Exception\ServiceType\ServiceTypeHasRelatedDataException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNameAlreadyTakenException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
-use App\Catalog\Repository\ServiceChecklistItemRepository;
 use App\Catalog\Repository\ServiceTypeRepository;
 use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Service\PositionService;
@@ -76,9 +74,9 @@ final readonly class ServiceTypeService
 
                 $this->repository->save($serviceType, false);
 
-                //todo перенумеровывать список или довериться фронту?
-                foreach ($dto->checklistItems as $checklistItem) {
-                    $this->checklistService->create($serviceType, $checklistItem);
+                $positionNumber = 1;
+                foreach ($dto->getChecklistItemsInPositionOrder() as $checklistItem) {
+                    $this->checklistService->create($serviceType, $checklistItem, $positionNumber++);
                 }
 
                 return $serviceType;
@@ -100,7 +98,7 @@ final readonly class ServiceTypeService
     {
         try {
             $this->entityManager->wrapInTransaction(function () use ($serviceType, $dto): void {
-                $serviceType = $this->getById($serviceType->getId(), false, lockMode: LockMode::PESSIMISTIC_WRITE);
+                $serviceType = $this->getById($serviceType->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
                 $this->ensureNotArchived($serviceType);
 
                 $this->updateChecklist($serviceType, $dto);
@@ -139,21 +137,27 @@ final readonly class ServiceTypeService
             $remaining[$item->getId()] = $item;
         }
 
-        foreach ($dto->checklistItems as $itemDto) {
+        $positionNumber = 1;
+        foreach ($dto->getChecklistItemsInPositionOrder() as $itemDto) {
             if ($itemDto->id === null) {
-                $this->checklistService->create($serviceType, $itemDto);
+                $this->checklistService->create($serviceType, $itemDto, $positionNumber++);
                 continue;
             }
-
 
             $item = $remaining[$itemDto->id] ?? throw new ServiceChecklistConflictException();
             unset($remaining[$itemDto->id]);
 
-            $this->checklistService->update($item, $itemDto);
+            $this->checklistService->update($item, $itemDto, $positionNumber++);
         }
 
-        foreach ($remaining as $item) {
+        foreach ($dto->removedChecklistItemIds as $id) {
+            $item = $remaining[$id] ?? throw new ServiceChecklistConflictException();
+            unset($remaining[$id]);
             $this->checklistService->delete($item);
+        }
+
+        if ($remaining !== []) {
+            throw new ServiceChecklistConflictException();
         }
     }
 
@@ -213,11 +217,14 @@ final readonly class ServiceTypeService
      */
     public function getById(int $id, bool $withChecklistItems = true, ?LockMode $lockMode = null): ServiceType
     {
-        return (
-            $withChecklistItems
-                ? $this->repository->findByIdWithChecklistItems($id, $lockMode)
-                : $this->repository->find($id, $lockMode)
-        ) ?? throw new ServiceTypeNotFoundException();
+        if (!$withChecklistItems || $lockMode !== null) {
+            $serviceType = $this->repository->find($id, $lockMode) ?? throw new ServiceTypeNotFoundException();
+            if (!$withChecklistItems) {
+                return $serviceType;
+            }
+        }
+
+        return $this->repository->findByIdWithChecklistItems($id) ?? throw new ServiceTypeNotFoundException();
     }
 
     /** @return list<ServiceType> */

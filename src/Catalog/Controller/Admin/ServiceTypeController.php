@@ -47,7 +47,7 @@ final class ServiceTypeController extends AbstractController
     #[Route(path: '/', name: 'list', methods: ['GET'])]
     public function list(): Response
     {
-        $serviceTypes = $this->service->getAll();
+        $serviceTypes = $this->service->getAll(withChecklistItems: false);
 
         return $this->render('catalog/admin/service-type/list.html.twig', [
             'serviceTypes' => $serviceTypes,

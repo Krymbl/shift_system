@@ -8,7 +8,6 @@ use App\Catalog\Entity\ServiceType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\Query;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -49,23 +48,18 @@ final class ServiceTypeRepository extends ServiceEntityRepository
         }
     }
 
-    public function findByIdWithChecklistItems(int $id, ?LockMode $lockMode = null): ?ServiceType
+    public function findByIdWithChecklistItems(int $id): ?ServiceType
     {
-        $query = $this->createQueryBuilder('s')
+        return $this->createQueryBuilder('s')
             ->leftJoin('s.serviceChecklistItems', 'sci')
             ->addSelect('sci')
             ->where('s.id = :id')
             ->addOrderBy('sci.position')
             ->addOrderBy('sci.id')
             ->setParameter('id', $id)
-            ->getQuery();
-
-        if ($lockMode !== null) {
-            $query->setLockMode($lockMode)
-                ->setHint(Query::HINT_REFRESH, true);
-        }
-
-        return $query->getOneOrNullResult();
+            ->getQuery()
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
     }
 
     /**

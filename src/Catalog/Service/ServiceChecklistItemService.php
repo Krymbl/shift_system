@@ -16,10 +16,10 @@ final readonly class ServiceChecklistItemService
     ) {
     }
 
-    public function create(ServiceType $serviceType, ServiceChecklistItemSaveDto $dto): ServiceChecklistItem
+    public function create(ServiceType $serviceType, ServiceChecklistItemSaveDto $dto, int $position): ServiceChecklistItem
     {
         $item = new ServiceChecklistItem(
-            $dto->position,
+            $position,
             $dto->text,
             $serviceType,
         );
@@ -28,9 +28,9 @@ final readonly class ServiceChecklistItemService
         return $item;
     }
 
-    public function update(ServiceChecklistItem $item, ServiceChecklistItemSaveDto $dto): void
+    public function update(ServiceChecklistItem $item, ServiceChecklistItemSaveDto $dto, int $position): void
     {
-        $item->setPosition($dto->position);
+        $item->setPosition($position);
         $item->setText($dto->text);
     }
 

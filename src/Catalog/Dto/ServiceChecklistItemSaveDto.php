@@ -12,7 +12,7 @@ final class ServiceChecklistItemSaveDto
     #[Assert\Positive(message: 'ID пункта должен быть больше нуля')]
     public ?int $id = null;
 
-    #[Assert\NotNull(message: 'Позиция обязательна')]
+    #[Assert\NotNull(message: 'Укажите позицию пункта')]
     #[Assert\Positive(message: 'Позиция должна быть больше нуля')]
     public ?int $position = null;
 

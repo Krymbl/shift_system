@@ -39,7 +39,7 @@ final class ServiceTypeSaveDto
     public ?int $clientPrice = null;
 
     #[Assert\NotBlank(message: 'Оплата сотруднику обязательна')]
-    #[Assert\PositiveOrZero(message: 'Оплата не может быть отрциательной')]
+    #[Assert\PositiveOrZero(message: 'Оплата не может быть отрицательной')]
     #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 руб.')]
     public ?int $employeePay = null;
 
@@ -53,6 +53,21 @@ final class ServiceTypeSaveDto
     /** @var ServiceChecklistItemSaveDto[] */
     #[Assert\Valid]
     public array $checklistItems = [];
+
+    /** @var list<string> */
+    #[Assert\All([new Assert\Regex(pattern: '/^[1-9][0-9]*$/D'), new Assert\NotBlank()])]
+    public array $removedChecklistItemIds = [];
+
+    /** @return list<ServiceChecklistItemSaveDto> */
+    public function getChecklistItemsInPositionOrder(): array
+    {
+        $items = $this->checklistItems;
+        usort($items, static fn (ServiceChecklistItemSaveDto $left, ServiceChecklistItemSaveDto $right): int =>
+            $left->position <=> $right->position
+        );
+
+        return $items;
+    }
 
     public static function fromServiceType(ServiceType $serviceType): self
     {

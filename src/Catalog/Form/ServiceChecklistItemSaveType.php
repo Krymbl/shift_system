@@ -17,9 +17,10 @@ final class ServiceChecklistItemSaveType extends AbstractType
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
-            ->add('id', HiddenType::class, ['invalid_message' => 'Некорректный ID пункта', 'trim' => false])
+            ->add('id', HiddenType::class, ['attr' => ['class' => 'id-input'], 'invalid_message' => 'Некорректный ID пункта', 'trim' => false])
             ->add('position', IntegerType::class, [
                 'label' => 'Позиция',
+                'invalid_message' => 'Введите целый номер позиции',
                 'attr' => [
                     'readonly' => true,
                     'class' => 'position-input'
