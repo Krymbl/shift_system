@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Customer\Repository;
 
 use App\Customer\Entity\Client;
+use App\WorkOrder\Entity\WorkObject;
+use App\WorkOrder\Entity\WorkOrder;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\Query;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -36,7 +39,6 @@ final class ClientRepository extends ServiceEntityRepository
     }
 
     /**
-     * Вызывается только суперадмином в крайних случаях
      * @noinspection PhpDocRedundantThrowsInspection
      * @throws ForeignKeyConstraintViolationException При нарушении внешнего ключа
      */
@@ -70,19 +72,56 @@ final class ClientRepository extends ServiceEntityRepository
     }
 
     /**
-     * С жадной подгрузкой юзера
      * @return list<Client>
      */
     public function findAllWithUser(): array
+    {
+        return $this->createListQueryBuilder()->getQuery()->getResult();
+    }
+
+    public function createListQueryBuilder(): QueryBuilder
     {
         return $this->createQueryBuilder('c')
             ->innerJoin('c.user', 'u')
             ->addSelect('u')
             ->orderBy('u.lastName', 'ASC')
             ->addOrderBy('u.firstName', 'ASC')
-            ->addOrderBy('c.id', 'ASC')
+            ->addOrderBy('c.id', 'ASC');
+    }
+
+    /** @param list<int>|null $locationIds */
+    public function createWorkObjectOwnerQueryBuilder(?array $locationIds): QueryBuilder
+    {
+        $query = $this->createListQueryBuilder();
+        if ($locationIds === []) {
+            return $query->andWhere('1 = 0');
+        }
+        if ($locationIds !== null) {
+            $query->andWhere(
+                'EXISTS (
+                    SELECT wo.id
+                    FROM ' . WorkOrder::class . ' wo
+                    WHERE wo.client = c AND IDENTITY(wo.location) IN (:locations)
+                )'
+            )
+                ->setParameter('locations', $locationIds);
+        }
+
+        return $query;
+    }
+
+    public function hasRelatedData(Client $client): bool
+    {
+        return $this->createQueryBuilder('c')
+            ->select('c.id')
+            ->where('c.id = :id')
+            ->andWhere(
+                'EXISTS (SELECT wo.id FROM ' . WorkOrder::class . ' wo WHERE wo.client = c)
+                OR EXISTS (SELECT wob.id FROM ' . WorkObject::class . ' wob WHERE wob.client = c)'
+            )
+            ->setParameter('id', $client->getId())
             ->getQuery()
-            ->getResult();
+            ->getOneOrNullResult() !== null;
     }
 
     public function flush(): void

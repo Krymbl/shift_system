@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Customer\Service;
 
+use App\Customer\Dto\ClientDto;
 use App\Customer\Dto\ClientLinkDto;
 use App\Customer\Dto\ClientSaveDto;
 use App\Customer\Entity\Client;
 use App\Customer\Exception\ClientAlreadyExistsException;
+use App\Customer\Exception\ClientDeletionNotAllowedException;
 use App\Customer\Exception\ClientHasRelatedDataException;
 use App\Customer\Exception\ClientNotFoundException;
 use App\Customer\Repository\ClientRepository;
@@ -15,13 +17,15 @@ use App\Identity\Entity\User;
 use App\Identity\Enum\Role;
 use App\Identity\Exception\UserDeactivatedException;
 use App\Identity\Exception\UserEmailAlreadyTakenException;
+use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Exception\UserPhoneAlreadyTakenException;
-use App\Identity\Exception\UserHasRelatedDataException;
+use App\Identity\Security\ProfileRemovalPolicy;
 use App\Identity\Service\UserService;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final readonly class ClientService
 {
@@ -30,8 +34,10 @@ final readonly class ClientService
     ];
 
     public function __construct(
-        private ClientRepository $clientRepository,
+        private ClientRepository $repository,
         private UserService $userService,
+        #[Autowire(lazy: true)]
+        private ProfileRemovalPolicy $removalPolicy,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -49,7 +55,7 @@ final readonly class ClientService
                 $user = $this->userService->create($userDto, Role::CLIENT);
 
                 $client = new Client(user: $user, note: $dto->note);
-                $this->clientRepository->save($client, false);
+                $this->repository->save($client, false);
 
                 return $client;
             });
@@ -62,11 +68,12 @@ final readonly class ClientService
      * @throws UserPhoneAlreadyTakenException
      * @throws UniqueConstraintViolationException
      * @throws UserDeactivatedException
+     * @throws ClientNotFoundException
+     * @throws UserNotFoundException
      */
     public function update(Client $client, ClientSaveDto $dto): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($client, $dto): void
-        {
+        $this->entityManager->wrapInTransaction(function () use ($client, $dto): void {
             $client = $this->getById($client->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
 
             $user = $client->getUser();
@@ -78,6 +85,7 @@ final readonly class ClientService
     }
 
     /**
+     * @throws UserNotFoundException
      * @throws ClientAlreadyExistsException
      * @throws UniqueConstraintViolationException
      * @throws UserDeactivatedException
@@ -85,11 +93,10 @@ final readonly class ClientService
     public function link(ClientLinkDto $dto, int $userId): Client
     {
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($dto, $userId): Client
-            {
+            return $this->entityManager->wrapInTransaction(function () use ($dto, $userId): Client {
                 $user = $this->userService->getById($userId, LockMode::PESSIMISTIC_WRITE);
 
-                if ($this->clientRepository->findOneBy(['user' => $user]) !== null) {
+                if ($this->repository->findOneBy(['user' => $user]) !== null) {
                     throw new ClientAlreadyExistsException();
                 }
 
@@ -98,7 +105,7 @@ final readonly class ClientService
                 $client = new Client(user: $user, note: $dto->note);
                 $user->addRole(Role::CLIENT);
 
-                $this->clientRepository->save($client, false);
+                $this->repository->save($client, false);
 
                 return $client;
             });
@@ -107,19 +114,28 @@ final readonly class ClientService
         }
     }
 
+    public function hasRelatedData(Client $client): bool
+    {
+        return $this->repository->hasRelatedData($client);
+    }
+
     /**
+     * @throws ClientNotFoundException
+     * @throws ClientDeletionNotAllowedException
      * @throws ClientHasRelatedDataException
-     * todo будто если есть у юзера еще и аккаунта сотрудника, то надо спрашивать, удалять только клиента или полностью учетку с акком сотрудника
      */
-    public function delete(int $id): void
+    public function delete(int $id, User $actor): void
     {
         try {
-            $this->entityManager->wrapInTransaction(function () use ($id): void
-            {
+            $this->entityManager->wrapInTransaction(function () use ($id, $actor): void {
                 $client = $this->getById($id, lockMode: LockMode::PESSIMISTIC_WRITE);
+                $account = $client->getUser();
+                if (!$this->removalPolicy->canRemove($actor, $account, Role::CLIENT)) {
+                    throw new ClientDeletionNotAllowedException();
+                }
 
-                $client->getUser()->removeRole(Role::CLIENT);
-                $this->clientRepository->remove($client, false);
+                $this->repository->remove($client, false);
+                $this->userService->removeProfileRole($account, Role::CLIENT);
             });
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new ClientHasRelatedDataException($e);
@@ -132,20 +148,22 @@ final readonly class ClientService
     public function getById(int $id, bool $withUser = true, ?LockMode $lockMode = null): Client
     {
         return ($withUser
-            ? $this->clientRepository->findByIdWithUser($id, $lockMode)
-            : $this->clientRepository->find($id, $lockMode)
+            ? $this->repository->findByIdWithUser($id, $lockMode)
+            : $this->repository->find($id, $lockMode)
         ) ?? throw new ClientNotFoundException();
     }
 
     /**
-     * todo возвращать DTO
-     * @return list<Client>
+     * @return list<ClientDto>
      */
-    public function getAll(bool $withUser = true): array
+    public function getAll(): array
     {
-        return $withUser
-            ? $this->clientRepository->findAllWithUser()
-            : $this->clientRepository->findAll();
+        $dtos = [];
+        foreach ($this->repository->findAllWithUser() as $client) {
+            $dtos[] = ClientDto::fromClient($client);
+        }
+
+        return $dtos;
     }
 
     /**
