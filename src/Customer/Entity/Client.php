@@ -21,8 +21,11 @@ class Client
     private ?int $id = null;
 
     #[ORM\OneToOne(targetEntity: User::class)]
-    #[ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT',
-        options: ['comment' => 'ВК Пользователь. Учётная запись клиента'])]
+    #[ORM\JoinColumn(
+        nullable: false,
+        onDelete: 'RESTRICT',
+        options: ['comment' => 'ВК Пользователь. Учётная запись клиента']
+    )]
     private User $user;
 
     #[ORM\Column(type: 'text', nullable: true, options: ['comment' => 'Записка о клиенте'])]

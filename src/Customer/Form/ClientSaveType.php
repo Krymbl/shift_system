@@ -12,16 +12,18 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
-
 final class ClientSaveType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder->add('user', UserSaveType::class, [
-                'mode' => $options['mode'],
-                'label' => false,
-            ])
+            'mode' => $options['mode'],
+            'label' => false,
+        ])
             ->add('note', TextareaType::class, [
+                'attr' => [
+                    'class' => 'note-input'
+                ],
                 'label' => 'Заметка о клиенте',
                 'required' => false,
             ]);
@@ -33,9 +35,9 @@ final class ClientSaveType extends AbstractType
             'data_class' => ClientSaveDto::class,
             'mode' => 'edit',
             'validation_groups' => static fn (Options $options): array =>
-            $options['mode'] === 'create'
-                ? ['Default', 'create']
-                : ['Default'],
+                $options['mode'] === 'create'
+                    ? ['Default', 'create']
+                    : ['Default'],
             'attr' => [
                 'class' => 'client-save-form',
             ],

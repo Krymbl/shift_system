@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Customer\Dto;
 
 use App\Customer\Entity\Client;
-use App\Identity\Entity\User;
 use App\Identity\Enum\Gender;
 
 final class ClientDto

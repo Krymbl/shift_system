@@ -17,6 +17,9 @@ final class ClientLinkType extends AbstractType
     {
         $builder
             ->add('note', TextareaType::class, [
+                'attr' => [
+                    'class' => 'note-input'
+                ],
                 'label' => 'Заметка о клиенте',
                 'required' => false,
             ])

@@ -8,12 +8,15 @@ use App\Customer\Dto\ClientDto;
 use App\Customer\Dto\ClientLinkDto;
 use App\Customer\Dto\ClientSaveDto;
 use App\Customer\Exception\ClientAlreadyExistsException;
+use App\Customer\Exception\ClientDeletionNotAllowedException;
 use App\Customer\Exception\ClientHasRelatedDataException;
 use App\Customer\Exception\ClientNotFoundException;
 use App\Customer\Form\ClientLinkType;
 use App\Customer\Form\ClientSaveType;
+use App\Customer\Voter\ClientVoter;
 use App\Customer\Service\ClientService;
 use App\Identity\Dto\UserDto;
+use App\Identity\Entity\User;
 use App\Identity\Exception\UserDeactivatedException;
 use App\Identity\Exception\UserEmailAlreadyTakenException;
 use App\Identity\Exception\UserNotFoundException;
@@ -25,6 +28,7 @@ use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 #[Route(path: '/admin/client', name: 'admin_client_')]
@@ -46,16 +50,16 @@ final class ClientController extends AbstractController
 
         return $this->render('customer/admin/client/index.html.twig', [
             'client' => ClientDto::fromClient($client),
+            'canDelete' => $this->isGranted(ClientVoter::DELETE, $client)
+                && !$this->clientService->hasRelatedData($client),
         ]);
     }
 
     #[Route(path: '/', name: 'list', methods: ['GET'])]
     public function list(): Response
     {
-        $clients = $this->clientService->getAll();
-
         return $this->render('customer/admin/client/list.html.twig', [
-            'clients' => $clients,
+            'clients' => $this->clientService->getAll(),
         ]);
     }
 
@@ -77,11 +81,10 @@ final class ClientController extends AbstractController
             } catch (UserPhoneAlreadyTakenException $e) {
                 $form->get('user')->get('phone')->addError(new FormError($e->getMessage()));
             } catch (UserEmailAlreadyTakenException $e) {
-                $this->addFlash(
-                    'notice',
-                    'Аккаунт с такой почтой уже существует, привязать клиента к этому аккаунту?'
-                );
-                //todo редирект или что-то для того, чтобы акк привязать и подумать над привязкой
+                $form->get('user')->get('email')->addError(new FormError(
+                    'Учётная запись с такой почтой уже есть. Обратитесь к суперадминистратору для привязки клиента'
+                ));
+                //todo может лучше json отправлять и подтверждалку через модалку
             }
         }
 
@@ -94,7 +97,7 @@ final class ClientController extends AbstractController
      * @throws ClientNotFoundException
      * @throws UniqueConstraintViolationException
      */
-    #[Route(path: '/edit/{id}', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
         $client = $this->clientService->getById($id);
@@ -140,7 +143,7 @@ final class ClientController extends AbstractController
                 $this->addFlash('success', 'Клиент создан');
 
                 return $this->redirectToRoute('admin_client_index', ['id' => $client->getId()]);
-            } catch (ClientAlreadyExistsException|UserDeactivatedException $e) {
+            } catch (ClientAlreadyExistsException | UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
             }
         }
@@ -154,16 +157,18 @@ final class ClientController extends AbstractController
     /**
      * @throws ClientNotFoundException
      */
-    #[Route(path: '/delete/{id}', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
-    #[IsCsrfTokenValid(id: 'client_delete')] //todo отлавливать исключение в глоабльном хендлере
-    public function delete(int $id): Response
+    #[Route(path: '/{id}/delete', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[IsCsrfTokenValid(id: 'client_delete')]
+    public function delete(int $id, #[CurrentUser] User $user): Response
     {
+        $this->denyAccessUnlessGranted(ClientVoter::DELETE, $this->clientService->getById($id));
+
         try {
-            $this->clientService->delete($id);
+            $this->clientService->delete($id, $user);
             $this->addFlash('success', "Успешно удален клиент с id $id");
 
             return $this->redirectToRoute('admin_client_list');
-        } catch (ClientHasRelatedDataException $e) {
+        } catch (ClientDeletionNotAllowedException | ClientHasRelatedDataException $e) {
             $this->addFlash('error', $e->getMessage());
         }
 

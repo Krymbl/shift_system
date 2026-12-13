@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Customer\Dto;
@@ -24,6 +25,7 @@ final class ClientSaveDto
         $self = new self();
         $self->user = UserSaveDto::fromUser($client->getUser());
         $self->note = $client->getNote();
+
         return $self;
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Customer\Exception;
@@ -15,5 +16,4 @@ final class ClientHasRelatedDataException extends AbstractBusinessException
     ) {
         parent::__construct('У клиента есть связанные данные', $previous);
     }
-
 }
