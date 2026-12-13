@@ -12,6 +12,7 @@ use App\Identity\Exception\UserAlreadyActiveException;
 use App\Identity\Exception\UserAlreadyDeactivatedException;
 use App\Identity\Exception\UserHasActiveEmploymentException;
 use App\Identity\Exception\UserNotFoundException;
+use App\Identity\Voter\UserVoter;
 use App\Identity\Service\UserService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -38,6 +39,8 @@ final class UserController extends AbstractController
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');
         }
+        $this->denyAccessUnlessGranted(UserVoter::ISSUE_FIRST_LOGIN_CODE, $this->userService->getById($id));
+
         try {
             $code = $this->userService->issueFirstLoginCode($id);
             $this->addFlash(
@@ -61,6 +64,11 @@ final class UserController extends AbstractController
 
         return $this->render('identity/admin/user/index.html.twig', [
             'user' => UserDto::fromUser($user),
+            'canIssueCode' => $this->isGranted(UserVoter::ISSUE_FIRST_LOGIN_CODE, $user),
+            'canChangeStatus' => $this->isGranted(
+                $user->isDeactivated() ? UserVoter::ACTIVATE : UserVoter::DEACTIVATE,
+                $user,
+            ),
         ]);
     }
 
@@ -88,6 +96,11 @@ final class UserController extends AbstractController
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');
         }
+
+        $this->denyAccessUnlessGranted(
+            $action === 'activate' ? UserVoter::ACTIVATE : UserVoter::DEACTIVATE,
+            $this->userService->getById($id),
+        );
 
         try {
             if ($action === 'activate') {

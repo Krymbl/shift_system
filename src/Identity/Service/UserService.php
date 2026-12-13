@@ -168,6 +168,19 @@ final readonly class UserService
         });
     }
 
+    /** Вызывается при удалении профиля внутри транзакции с блокировкой пользователя. */
+    public function removeProfileRole(User $account, Role $role): void
+    {
+        $account->removeRole($role);
+        if ($role === Role::EMPLOYEE) {
+            $account->removeRole(Role::ADMIN);
+        }
+
+        if ($account->isFirstLoginPending() && $account->getRoles() === [Role::USER->value]) {
+            $this->userRepository->remove($account, false);
+        }
+    }
+
     /**
      * @throws UserNotFoundException
      * @throws UserDeletionNotAllowedException
