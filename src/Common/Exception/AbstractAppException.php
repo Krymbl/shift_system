@@ -10,6 +10,6 @@ abstract class AbstractAppException extends \RuntimeException
         string $message,
         ?\Throwable $previous = null,
     ) {
-        parent::__construct($message, 0,  $previous);
+        parent::__construct($message, 0, $previous);
     }
 }

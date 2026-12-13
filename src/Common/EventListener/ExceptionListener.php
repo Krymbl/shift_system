@@ -87,7 +87,6 @@ final readonly class ExceptionListener
         $html = $accept->get('text/html')?->getQuality() ?? 0.0;
 
         return $json > $html;
-
     }
 
     private function htmlResponse(int $statusCode, string $message): Response

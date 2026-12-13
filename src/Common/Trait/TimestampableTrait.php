@@ -12,7 +12,6 @@ use Doctrine\ORM\Mapping as ORM;
  */
 trait TimestampableTrait
 {
-
     #[ORM\Column(type: 'datetimetz_immutable', options: ['comment' => 'Дата создания'])]
     private \DateTimeImmutable $createdAt;
 
