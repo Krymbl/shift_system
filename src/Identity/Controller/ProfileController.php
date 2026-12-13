@@ -11,12 +11,12 @@ use App\Identity\Dto\UserUpdatePasswordDto;
 use App\Identity\Entity\User;
 use App\Identity\Exception\UserDeactivatedException;
 use App\Identity\Exception\UserEmailAlreadyTakenException;
+use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Exception\UserPhoneAlreadyTakenException;
 use App\Identity\Form\UserSaveType;
 use App\Identity\Form\UserUpdateEmailType;
 use App\Identity\Form\UserUpdatePasswordType;
 use App\Identity\Service\UserService;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
@@ -67,6 +67,9 @@ final class ProfileController extends AbstractController
         ]);
     }
 
+    /**
+     * @throws UserNotFoundException
+     */
     #[Route(path: '/password', name: 'change_password', methods: ['GET', 'POST'])]
     public function changePassword(#[CurrentUser] User $user, Request $request): Response
     {
@@ -93,7 +96,7 @@ final class ProfileController extends AbstractController
     }
 
     /**
-     * @throws UniqueConstraintViolationException
+     * @throws UserNotFoundException
      */
     #[Route(path: '/email', name: 'change_email', methods: ['GET', 'POST'])]
     public function changeEmail(#[CurrentUser] User $user, Request $request): Response

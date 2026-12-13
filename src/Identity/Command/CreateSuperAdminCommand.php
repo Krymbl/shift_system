@@ -6,6 +6,8 @@ namespace App\Identity\Command;
 
 use App\Identity\Dto\UserSaveDto;
 use App\Identity\Exception\FirstLoginCodeUnavailableException;
+use App\Identity\Exception\UserEmailAlreadyTakenException;
+use App\Identity\Exception\UserPhoneAlreadyTakenException;
 use App\Identity\Service\UserService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -35,7 +37,7 @@ final class CreateSuperAdminCommand extends Command
         $errors = $this->validator->validate($dto, groups: ['Default', 'create']);
         if (count($errors) > 0) {
             foreach ($errors as $error) {
-                $io->error($error->getMessage());
+                $io->error((string) $error->getMessage());
             }
 
             return Command::INVALID;
@@ -43,7 +45,7 @@ final class CreateSuperAdminCommand extends Command
 
         try {
             $code = $this->users->createSuperAdmin($dto);
-        } catch (FirstLoginCodeUnavailableException $e) {
+        } catch (FirstLoginCodeUnavailableException | UserEmailAlreadyTakenException | UserPhoneAlreadyTakenException $e) {
             $io->error($e->getMessage());
 
             return Command::INVALID;

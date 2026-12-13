@@ -260,7 +260,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
 
     public function isEqualTo(UserInterface $user): bool
     {
-        return $user instanceof self && !$user->isDeactivated()
+        return $user instanceof self
+            && $this->getId() === $user->getId()
+            && !$user->isDeactivated()
             && $this->getUserIdentifier() === $user->getUserIdentifier()
             && $this->getRoles() === $user->getRoles()
             && hash_equals($this->getPassword(), $user->getPassword());

@@ -311,14 +311,21 @@ final readonly class UserService
 
     /**
      * @throws FirstLoginCodeUnavailableException
+     * @throws UserEmailAlreadyTakenException
+     * @throws UserPhoneAlreadyTakenException
+     * @throws UniqueConstraintViolationException
      */
     public function createSuperAdmin(UserSaveDto $dto): string
     {
-        return $this->entityManager->wrapInTransaction(function () use ($dto): string {
-            $user = $this->create($dto, Role::SUPER_ADMIN);
-            $this->entityManager->flush();
+        try {
+            return $this->entityManager->wrapInTransaction(function () use ($dto): string {
+                $user = $this->create($dto, Role::SUPER_ADMIN);
+                $this->entityManager->flush();
 
-            return $this->issueFirstLoginCode($user->getId());
-        });
+                return $this->issueFirstLoginCode($user->getId());
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            throw $this->mapUniqueViolation($e);
+        }
     }
 }
