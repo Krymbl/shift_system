@@ -21,8 +21,12 @@ class Product
     #[ORM\Id, ORM\GeneratedValue, ORM\Column(type: 'integer')]
     private ?int $id = null;
 
-    #[ORM\Column(type: 'string', length: 50, nullable: true,
-        options: ['comment' => 'Артикул (уникальный идентификатор)'])]
+    #[ORM\Column(
+        type: 'string',
+        length: 50,
+        nullable: true,
+        options: ['comment' => 'Артикул (уникальный идентификатор)']
+    )]
     private ?string $article = null;
 
     #[ORM\Column(type: 'string', length: 255, options: ['comment' => 'Название'])]
@@ -36,8 +40,12 @@ class Product
     private int $price;
 
     //product_unit_check
-    #[ORM\Column(type: 'string', length: 10, enumType: ProductUnit::class,
-        options: ['comment' => 'Единица измерения: pcs, l, m, kg'])]
+    #[ORM\Column(
+        type: 'string',
+        length: 10,
+        enumType: ProductUnit::class,
+        options: ['comment' => 'Единица измерения: pcs, l, m, kg']
+    )]
     private ProductUnit $unit;
 
     //product_archived_at_check

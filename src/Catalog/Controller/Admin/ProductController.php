@@ -83,7 +83,7 @@ final class ProductController extends AbstractController
      * @throws ProductNotFoundException
      * @throws UniqueConstraintViolationException
      */
-    #[Route(path: '/edit/{id}', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
         $product = $this->service->getById($id);
@@ -123,7 +123,7 @@ final class ProductController extends AbstractController
     /**
      * @throws ProductNotFoundException
      */
-    #[Route(path: '/delete/{id}', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route(path: '/{id}/delete', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsCsrfTokenValid(id: 'product_delete')]
     public function delete(int $id): Response
     {
@@ -143,14 +143,14 @@ final class ProductController extends AbstractController
      * @throws ProductNotFoundException
      */
     #[Route(
-        path: '/{action}/{id}',
+        path: '/{id}/{action}',
         name: 'change_status',
         requirements: ['action' => 'archive|reinstate', 'id' => '\d+'],
         methods: ['POST'],
     )]
     public function changeStatus(int $id, string $action, Request $request): Response
     {
-        $tokenId = 'product_'.$action;
+        $tokenId = 'product_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');
@@ -166,7 +166,7 @@ final class ProductController extends AbstractController
             }
 
             $this->addFlash('success', $message);
-        } catch (ProductNotArchivedException|ProductAlreadyArchivedException $e) {
+        } catch (ProductNotArchivedException | ProductAlreadyArchivedException $e) {
             $this->addFlash('error', $e->getMessage());
         }
 

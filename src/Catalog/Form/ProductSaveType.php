@@ -51,6 +51,7 @@ final class ProductSaveType extends AbstractType
                     'class' => 'price-input',
                     'placeholder' => 'Введите цену в рублях',
                     'min' => 0,
+                    'max' => 100000,
                     'step' => 0.01,
                 ],
             ])

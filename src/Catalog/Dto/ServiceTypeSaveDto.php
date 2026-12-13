@@ -10,7 +10,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 final class ServiceTypeSaveDto
 {
-    #[Assert\NotBlank(message: 'Имя обязательно')]
+    #[Assert\NotBlank(message: 'Название обязательно')]
     #[Assert\Length(
         min: 3,
         max: 255,
@@ -44,7 +44,7 @@ final class ServiceTypeSaveDto
     public ?int $employeePay = null;
 
     #[Assert\NotBlank(message: 'Продолжительность услуги обязательна')]
-    #[Assert\Positive]
+    #[Assert\Positive(message: 'Длительность должна быть больше нуля')]
     #[Assert\LessThanOrEqual(600, message: 'Длительность не должна превышать {{ compared_value }} минут')]
     public ?int $durationMinutes = null;
 
@@ -52,18 +52,29 @@ final class ServiceTypeSaveDto
 
     /** @var ServiceChecklistItemSaveDto[] */
     #[Assert\Valid]
+    #[Assert\Unique(
+        message: 'Позиции пунктов чек-листа не должны повторяться',
+        normalizer: [self::class, 'checklistPosition'],
+    )]
     public array $checklistItems = [];
 
     /** @var list<string> */
     #[Assert\All([new Assert\Regex(pattern: '/^[1-9][0-9]*$/D'), new Assert\NotBlank()])]
     public array $removedChecklistItemIds = [];
 
+    public static function checklistPosition(ServiceChecklistItemSaveDto $item): ?int
+    {
+        return $item->position;
+    }
+
     /** @return list<ServiceChecklistItemSaveDto> */
     public function getChecklistItemsInPositionOrder(): array
     {
         $items = $this->checklistItems;
-        usort($items, static fn (ServiceChecklistItemSaveDto $left, ServiceChecklistItemSaveDto $right): int =>
-            $left->position <=> $right->position
+        usort(
+            $items,
+            static fn (ServiceChecklistItemSaveDto $left, ServiceChecklistItemSaveDto $right): int =>
+                $left->position <=> $right->position
         );
 
         return $items;

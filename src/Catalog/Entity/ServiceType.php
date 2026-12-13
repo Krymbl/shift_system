@@ -56,7 +56,6 @@ class ServiceType
     #[ORM\OrderBy(['position' => 'ASC', 'id' => 'ASC'])]
     private Collection $serviceChecklistItems;
 
-
     public static function internal(
         string $name,
         int $durationMinutes,
