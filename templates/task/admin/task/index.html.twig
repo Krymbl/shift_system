@@ -1,19 +1,109 @@
 {% extends 'base.html.twig' %}
-{% block title %}Задача № {{ task.id }}{% endblock %}
-{% block body %}
-<h1>{{ block('title') }}</h1>
-<p>{{ task.name }}</p>
-<dl><dt>Описание</dt><dd>{{ task.description|default('—') }}</dd>
-<dt>Статус</dt><dd>{{ task.status.value|default('—') }}</dd></dl>
-<a href="{{ path('admin_task_edit', {id: task.id}) }}">Редактировать</a>
-<p>Статус · {{ task.status.title }}</p>
-{% set actions = {'new':{'assign':'Назначить','cancel':'Отменить'},'assigned':{'cancel':'Отменить'},'in_progress':{'cancel':'Отменить'},'submitted':{'accept':'Принять','return':'Вернуть на доработку','cancel':'Отменить'},'cancelled':{'reopen':'Открыть снова'}} %}
-{% for action,label in actions[task.status.value]|default({}) %}
-<form class="task-action-form" method="post" action="{{ path('admin_task_action',{id:task.id,action:action}) }}">
-<input class="token-input" type="hidden" name="_token" value="{{ csrf_token('admin_task_action') }}">
-{% if action == 'assign' %}<label>Номер открытой смены <input class="shift-input" required name="shift" type="number" min="1"></label><label><input class="confirmed-input" type="checkbox" name="confirmed" value="1"> Разрешить другую должность</label>{% elseif action == 'return' %}<label>Причина <input class="comment-input" required name="comment"></label>{% endif %}
-<button>{{ label }}</button></form>{% endfor %}
-{% include 'common/post_action.html.twig' with {url: path('admin_task_delete', {id: task.id}), token: 'task_delete', label: 'Удалить'} only %}
 
-<h2>История статусов</h2><ol>{% for change in changes %}<li>{{ change.createdAt|date('d.m.Y H:i') }} · {{ change.toStatus.title }}{% if change.changedBy %} · {{ change.changedBy.fullName }}{% endif %}{% if change.comment %} · {{ change.comment }}{% endif %}</li>{% endfor %}</ol>
+{% block title %}Задача № {{ task.id }}{% endblock %}
+
+{% block body %}
+    <h1>{{ block('title') }} · {{ task.name }}</h1>
+    <p>{{ task.description }}</p>
+    <dl>
+        <dt>Статус</dt>
+        <dd>{{ task.status.title }}</dd>
+        <dt>Точка</dt>
+        <dd>{{ task.location.name }}</dd>
+        <dt>Заказ-наряд</dt>
+        <dd>{{ task.workOrder ? '№ ' ~ task.workOrder.id : 'Внутренняя задача' }}</dd>
+        <dt>Услуга</dt>
+        <dd>{{ task.serviceType?.name ?? 'Разовая задача' }}</dd>
+        <dt>Рекомендуемая должность</dt>
+        <dd>{{ task.requiredPosition?.name ?? '—' }}</dd>
+        <dt>Исполнитель и смена</dt>
+        <dd>{{ task.shift ? task.shift.employee.user.fullName ~ ' · № ' ~ task.shift.id : '—' }}</dd>
+        <dt>Дедлайн</dt>
+        <dd>{{ task.deadlineAt ? task.deadlineAt|date('d.m.Y H:i') : '—' }}</dd>
+        <dt>Оплата сотруднику</dt>
+        <dd>{{ (task.employeePaySnapshot / 100)|number_format(2, ',', ' ') }} ₽</dd>
+        <dt>Цена для клиента</dt>
+        <dd>
+            {{ task.clientPriceSnapshot is null ? '—' : (task.clientPriceSnapshot / 100)|number_format(2, ',', ' ') ~ ' ₽' }}
+        </dd>
+    </dl>
+    {% if task.taskChecklistItems is not empty %}
+        <h2>Чек-лист</h2>
+        <ol>
+            {% for item in task.taskChecklistItems %}
+                <li>{{ item.text }} · {{ item.checked ? 'Выполнено' : 'Ожидает' }}</li>
+            {% endfor %}
+        </ol>
+    {% endif %}
+    {% if task.status.allowsEditing() %}
+        <a href="{{ path('admin_task_edit', {id: task.id}) }}">Редактировать</a>
+    {% endif %}
+    {% set actions = {
+        'new': {'assign': 'Назначить', 'cancel': 'Отменить'},
+        'assigned': {'cancel': 'Отменить'},
+        'in_progress': {'cancel': 'Отменить'},
+        'submitted': {'accept': 'Принять', 'return': 'Вернуть на доработку', 'cancel': 'Отменить'},
+        'cancelled': {'reopen': 'Открыть снова'}
+    } %}
+    {% for action, label in actions[task.status.value]|default({}) %}
+        {% if action == 'assign' and shifts is empty %}
+            <p>На точке нет открытых смен.</p>
+        {% else %}
+            <form
+                class="task-action-form"
+                method="post"
+                action="{{ path('admin_task_action', {id: task.id, action: action}) }}"
+            >
+                <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('admin_task_' ~ action) }}">
+                <input class="change-id-input" type="hidden" name="lastChangeId" value="{{ (changes|last).id ?? 0 }}">
+                {% if action == 'assign' %}
+                    <label>
+                        Открытая смена
+                        <select class="shift-input" name="shift" required>
+                            <option value="">Выберите смену</option>
+                            {% for shift in shifts %}
+                                <option value="{{ shift.id }}">
+                                    № {{ shift.id }} · {{ shift.employee.user.fullName }} · {{ shift.employeeAssignment.position.name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label>
+                        <input class="confirmed-input" type="checkbox" name="confirmed" value="1">
+                        Разрешить другую должность
+                    </label>
+                {% elseif action == 'return' %}
+                    <label>
+                        Причина возврата
+                        <input class="comment-input" required name="comment">
+                    </label>
+                {% endif %}
+                <button>{{ label }}</button>
+            </form>
+        {% endif %}
+    {% endfor %}
+    {% if canDelete %}
+        {% include 'common/post_action.html.twig' with {
+            url: path('admin_task_delete', {id: task.id}),
+            token: 'task_delete',
+            label: 'Удалить'
+        } only %}
+    {% endif %}
+    <h2>История статусов</h2>
+    <ol>
+        {% for change in changes %}
+            <li>
+                {{ change.createdAt|date('d.m.Y H:i') }} · {{ change.toStatus.title }}
+                {% if change.changedBy %}
+                    · {{ change.changedBy.fullName }}
+                {% endif %}
+                {% if change.shift %}
+                    · смена № {{ change.shift.id }}
+                {% endif %}
+                {% if change.comment is not null %}
+                    · {{ change.comment }}
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ol>
 {% endblock %}

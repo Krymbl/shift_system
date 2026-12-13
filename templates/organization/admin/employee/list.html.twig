@@ -1,7 +1,40 @@
 {% extends 'base.html.twig' %}
+
 {% block title %}Сотрудники{% endblock %}
+
 {% block body %}
-<h1>{{ block('title') }}</h1>
-<p><a href="{{ path('admin_employee_create') }}">Создать</a></p>
-<ul>{% for row in employees %}<li><a href="{{ path('admin_employee_index', {id: row.id}) }}">№ {{ row.id }} · {{ row.user.fullName }}</a></li>{% else %}<li>Записей пока нет</li>{% endfor %}</ul>
+    <h1>{{ block('title') }}</h1>
+    {% if is_granted('ROLE_SUPER_ADMIN') %}
+        <p>
+            <a href="{{ path('admin_employee_create') }}">Создать</a>
+        </p>
+    {% endif %}
+    <ul>
+        {% for row in employees %}
+            <li>
+                <a href="{{ path('admin_employee_index', {id: row.id}) }}">№ {{ row.id }} · {{ row.user.fullName }}</a>
+                {% if row.firedAt %}
+                    · Уволен
+                {% endif %}
+            </li>
+        {% else %}
+            <li>Записей пока нет</li>
+        {% endfor %}
+    </ul>
+    {% if pendingEmployees %}
+        <h2>Без назначений и первого входа</h2>
+        <p>Если других ролей нет, вместе с сотрудником удалится и учётная запись.</p>
+        <ul>
+            {% for row in pendingEmployees %}
+                <li>
+                    № {{ row.id }} · {{ row.user.fullName }}
+                    {% include 'common/post_action.html.twig' with {
+                        url: path('admin_employee_delete', {id: row.id}),
+                        token: 'employee_delete',
+                        label: 'Удалить'
+                    } only %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
 {% endblock %}

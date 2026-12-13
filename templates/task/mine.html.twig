@@ -1,12 +1,74 @@
 {% extends 'base.html.twig' %}
+
 {% block title %}Мои задачи{% endblock %}
-{% block body %}<h1>Мои задачи</h1>
-{% for task in tasks %}
-<section><h2>{{ task.name }}</h2><p>{{ task.status.title }}</p><p>{{ task.description }}</p>
-<ul>{% for item in task.taskChecklistItems %}<li>{{ item.text }} · {{ item.checked ? 'Выполнено' : 'Ожидает' }}
-{% if task.status.value == 'in_progress' %}
-<form class="task-action-form" method="post" action="{{ path('my_task_action', {id: task.id, action: item.checked ? 'uncheck' : 'check'}) }}"><input class="token-input" type="hidden" name="_token" value="{{ csrf_token('my_task_action') }}"><input class="item-input" type="hidden" name="item" value="{{ item.id }}"><button>{{ item.checked ? 'Снять отметку' : 'Отметить' }}</button></form>
-{% endif %}</li>{% endfor %}</ul>
-{% if task.status.value in ['assigned','in_progress'] %}
-<form class="task-action-form" method="post" action="{{ path('my_task_action', {id:task.id, action: task.status.value == 'assigned' ? 'start' : 'submit'}) }}"><input class="token-input" type="hidden" name="_token" value="{{ csrf_token('my_task_action') }}"><button>{{ task.status.value == 'assigned' ? 'Начать' : 'Сдать' }}</button></form>
-{% endif %}</section>{% else %}<p>Назначенных задач пока нет.</p>{% endfor %}{% endblock %}
+
+{% block body %}
+    <h1>{{ block('title') }}</h1>
+    {% for task in tasks %}
+        {% set change = latest[task.id] ?? null %}
+        <section>
+            <h2>№ {{ task.id }} · {{ task.name }}</h2>
+            <p>{{ task.status.title }} · {{ (task.employeePaySnapshot / 100)|number_format(2, ',', ' ') }} ₽</p>
+            {% if task.deadlineAt %}
+                <p>Дедлайн {{ task.deadlineAt|date('d.m.Y H:i') }}</p>
+            {% endif %}
+            <p>{{ task.description }}</p>
+            {% if task.status.value == 'in_progress' and change?.fromStatus?.value == 'submitted' %}
+                <p>
+                    <strong>Причина возврата</strong>
+                    {{ change.comment }}
+                </p>
+            {% endif %}
+            <ol>
+                {% for item in task.taskChecklistItems %}
+                    <li>
+                        {{ item.text }} · {{ item.checked ? 'Выполнено' : 'Ожидает' }}
+                        {% if task.status.value == 'in_progress' %}
+                            <form
+                                class="task-action-form"
+                                method="post"
+                                action="{{ path('my_task_mark', {id: task.id, action: item.checked ? 'uncheck' : 'check'}) }}"
+                            >
+                                <input
+                                    class="token-input"
+                                    type="hidden"
+                                    name="_token"
+                                    value="{{ csrf_token('my_task_' ~ (item.checked ? 'uncheck' : 'check')) }}"
+                                >
+                                <input
+                                    class="change-id-input"
+                                    type="hidden"
+                                    name="lastChangeId"
+                                    value="{{ change?.id ?? 0 }}"
+                                >
+                                <input class="item-input" type="hidden" name="item" value="{{ item.id }}">
+                                <button>{{ item.checked ? 'Снять отметку' : 'Отметить' }}</button>
+                            </form>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ol>
+            {% if task.status.value == 'in_progress' and task.taskChecklistItems|filter(item => not item.checked)|length > 0 %}
+                <p>Перед сдачей отметьте все пункты чек-листа.</p>
+                <button type="button" disabled>Сдать</button>
+            {% elseif task.status.value in ['assigned', 'in_progress'] %}
+                <form
+                    class="task-action-form"
+                    method="post"
+                    action="{{ path('my_task_action', {id: task.id, action: task.status.value == 'assigned' ? 'start' : 'submit'}) }}"
+                >
+                    <input
+                        class="token-input"
+                        type="hidden"
+                        name="_token"
+                        value="{{ csrf_token('my_task_' ~ (task.status.value == 'assigned' ? 'start' : 'submit')) }}"
+                    >
+                    <input class="change-id-input" type="hidden" name="lastChangeId" value="{{ change?.id ?? 0 }}">
+                    <button>{{ task.status.value == 'assigned' ? 'Начать' : 'Сдать' }}</button>
+                </form>
+            {% endif %}
+        </section>
+    {% else %}
+        <p>Назначенных задач пока нет.</p>
+    {% endfor %}
+{% endblock %}

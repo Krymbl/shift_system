@@ -1,16 +1,99 @@
 {% extends 'base.html.twig' %}
-{% block title %}{{ admin ? 'Смены точки' : 'Мои смены' }}{% endblock %}
-{% block body %}<h1>{{ block('title') }}</h1>
-{% for assignment in assignments|default([]) %}
-<form class="shift-action-form" action="{{ path('shift_request', {id: assignment.id}) }}" method="post"><input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_request') }}">
-<button>Подать заявку · {{ assignment.department.name }} · {{ assignment.position.name }}</button></form>
-{% endfor %}
-<ul>{% for s in shifts %}<li>№ {{ s.id }} · {{ s.employee.user.fullName }} · {{ s.status.title }}
-{% if admin and s.status.value in ['open','requested'] %}
-{% for action, label in (s.open ? {'close':'Закрыть'} : {'approve':'Открыть','reject':'Отклонить'}) %}
-<form class="shift-action-form" method="post" action="{{ path('admin_shift_decide', {id:s.id, action:action}) }}">
-<input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_decide') }}">
-{% if action == 'close' %}<label><input class="confirmed-input" type="checkbox" name="confirmed" value="1"> Вернуть незавершённые задачи в новые</label>{% endif %}<button>{{ label }}</button></form>
-{% endfor %}
-{% elseif not admin and s.status.value == 'requested' %}<form class="shift-action-form" method="post" action="{{ path('shift_withdraw', {id:s.id}) }}"><input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_withdraw') }}"><button>Отозвать заявку</button></form>{% endif %}
-</li>{% else %}<li>Смен пока нет</li>{% endfor %}</ul>{% endblock %}
+
+{% block title %}{{ admin ? 'Смены сотрудников' : 'Мои смены' }}{% endblock %}
+
+{% block body %}
+    <h1>{{ block('title') }}</h1>
+    {% for assignment in assignments|default([]) %}
+        <form class="shift-action-form" action="{{ path('shift_request', {id: assignment.id}) }}" method="post">
+            <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_request') }}">
+            <button>
+                Подать заявку · {{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}
+            </button>
+        </form>
+    {% endfor %}
+    <ul>
+        {% for shift in shifts %}
+            {% set assignment = shift.employeeAssignment %}
+            <li>
+                <strong>№ {{ shift.id }} · {{ shift.status.title }}</strong>
+                {% if admin %}
+                    · {{ shift.employee.user.fullName }}
+                {% endif %}
+                <div>
+                    {{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}
+                </div>
+                <div>Заявка подана {{ shift.createdAt|date('d.m.Y H:i') }}</div>
+                {% if shift.openedAt %}
+                    {% set rate = '00' ~ shift.hourlyRate %}
+                    <div>
+                        Начало {{ shift.openedAt|date('d.m.Y H:i') }}
+                        {% if shift.closedAt %}
+                            · Конец {{ shift.closedAt|date('d.m.Y H:i') }}
+                        {% endif %}
+                        · {{ rate|slice(0, -2)|trim('0', 'left') ?: '0' }},{{ rate|slice(-2) }} руб./ч
+                    </div>
+                {% endif %}
+                {% if admin and shift.open %}
+                    {% set warning = warnings[shift.id]|default(null) %}
+                    <form
+                        class="shift-action-form"
+                        method="post"
+                        action="{{ path('admin_shift_decide', {id: shift.id, action: 'close'}) }}"
+                    >
+                        <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_close') }}">
+                        {% if warning %}
+                            <p>
+                                Эти задачи вернутся в статус «Новая» без оплаты за задачу. Почасовая оплата сохранится.
+                            </p>
+                            <ul>
+                                {% for task in warning.tasks %}
+                                    <li>№ {{ task.id }} · {{ task.name }} · {{ task.status.title }}</li>
+                                {% endfor %}
+                            </ul>
+                            <label>
+                                <input
+                                    class="confirmed-input"
+                                    type="checkbox"
+                                    name="confirmed"
+                                    value="{{ warning.confirmation }}"
+                                    required
+                                >
+                                Подтверждаю возврат задач
+                            </label>
+                        {% endif %}
+                        <button>{{ warning ? 'Закрыть принудительно' : 'Закрыть смену' }}</button>
+                    </form>
+                {% elseif admin and shift.status.value == 'requested' %}
+                    {% for action, label in {'approve': 'Открыть смену', 'reject': 'Отклонить заявку'} %}
+                        <form
+                            class="shift-action-form"
+                            method="post"
+                            action="{{ path('admin_shift_decide', {id: shift.id, action: action}) }}"
+                        >
+                            <input
+                                class="token-input"
+                                type="hidden"
+                                name="_token"
+                                value="{{ csrf_token('shift_' ~ action) }}"
+                            >
+                            <button>{{ label }}</button>
+                        </form>
+                    {% endfor %}
+                {% elseif not admin and shift.status.value == 'requested' %}
+                    <form class="shift-action-form" method="post" action="{{ path('shift_withdraw', {id: shift.id}) }}">
+                        <input
+                            class="token-input"
+                            type="hidden"
+                            name="_token"
+                            value="{{ csrf_token('shift_withdraw') }}"
+                        >
+                        <button>Отозвать заявку</button>
+                    </form>
+                {% endif %}
+            </li>
+        {% else %}
+            <li>Смен пока нет</li>
+        {% endfor %}
+    </ul>
+{% endblock %}

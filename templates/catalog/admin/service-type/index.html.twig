@@ -1,29 +1,77 @@
 {% extends 'base.html.twig' %}
-{% block title %}Услуга № {{ serviceType.id }}{% endblock %}
-{% block body %}
-<h1>{{ block('title') }}</h1>
-<p>{{ serviceType.name }}</p>
-<dl>
-    <dt>Описание</dt><dd>{{ serviceType.description|default('—') }}</dd>
-    <dt>Вид услуги</dt><dd>{{ serviceType.internal ? 'Внутренняя' : 'Платная' }}</dd>
-    {% if not serviceType.internal %}
-        <dt>Цена для клиента</dt><dd>{{ (serviceType.clientPrice / 100)|number_format(2, ',', ' ') }} ₽</dd>
-    {% endif %}
-    <dt>Оплата сотруднику</dt><dd>{{ (serviceType.employeePay / 100)|number_format(2, ',', ' ') }} ₽</dd>
-    <dt>Длительность</dt><dd>{{ serviceType.durationMinutes }} мин</dd>
-    <dt>Рекомендуемая должность</dt><dd>{{ serviceType.requiredPosition?.name ?? '—' }}</dd>
-</dl>
-<h2>Чек-лист</h2>
-{% if serviceType.serviceChecklistItems is empty %}
-    <p>Пунктов пока нет.</p>
-{% else %}
-    <ol>{% for item in serviceType.serviceChecklistItems %}<li>{{ item.text }}</li>{% endfor %}</ol>
-{% endif %}
-{% if not serviceType.archived %}
-    <a href="{{ path('admin_service-type_edit', {id: serviceType.id}) }}">Редактировать</a>
-{% endif %}
-{% set action = serviceType.archived ? 'reinstate' : 'archive' %}
-{% include 'common/post_action.html.twig' with {url: path('admin_service-type_change_status', {id: serviceType.id, action: action}), token: 'service-type_' ~ action, label: serviceType.archived ? 'Восстановить' : 'Архивировать'} only %}
-{% include 'common/post_action.html.twig' with {url: path('admin_service-type_delete', {id: serviceType.id}), token: 'service_type_delete', label: 'Удалить'} only %}
 
+{% block title %}Услуга № {{ serviceType.id }}{% endblock %}
+
+{% block body %}
+    <h1>{{ block('title') }}</h1>
+    <p>{{ serviceType.name }}</p>
+    {% if serviceType.archived %}
+        <p>В архиве с {{ serviceType.archivedAt|date('d.m.Y') }}</p>
+    {% endif %}
+    <dl>
+        <dt>Описание</dt>
+        <dd>{{ serviceType.description|default('—') }}</dd>
+        <dt>Вид услуги</dt>
+        <dd>{{ serviceType.internal ? 'Внутренняя' : 'Платная' }}</dd>
+        {% if not serviceType.internal %}
+            <dt>Цена для клиента</dt>
+            <dd>{{ (serviceType.clientPrice / 100)|number_format(2, ',', ' ') }} ₽</dd>
+        {% endif %}
+        <dt>Оплата сотруднику</dt>
+        <dd>{{ (serviceType.employeePay / 100)|number_format(2, ',', ' ') }} ₽</dd>
+        <dt>Длительность</dt>
+        <dd>{{ serviceType.durationMinutes }} мин</dd>
+        <dt>Рекомендуемая должность</dt>
+        <dd>
+            {{ serviceType.requiredPosition?.name ?? '—' }}
+            {% if serviceType.requiredPosition?.archived %}
+                (в архиве)
+            {% endif %}
+        </dd>
+    </dl>
+    <h2>Чек-лист</h2>
+    {% if serviceType.serviceChecklistItems is empty %}
+        <p>Пунктов пока нет.</p>
+    {% else %}
+        <ol>
+            {% for item in serviceType.serviceChecklistItems %}
+                <li>{{ item.text }}</li>
+            {% endfor %}
+        </ol>
+    {% endif %}
+    {% if not serviceType.archived %}
+        <a href="{{ path('admin_service-type_edit', {id: serviceType.id}) }}">Редактировать</a>
+    {% endif %}
+    {% set action = serviceType.archived ? 'reinstate' : 'archive' %}
+    {% if serviceType.archived and serviceType.requiredPosition?.archived %}
+        <form
+            class="action-form"
+            method="post"
+            action="{{ path('admin_service-type_change_status', {id: serviceType.id, action: action}) }}"
+        >
+            <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('service-type_' ~ action) }}">
+            <label>
+                <input
+                    class="remove-archived-position-input"
+                    type="checkbox"
+                    name="removeArchivedPositionId"
+                    value="{{ serviceType.requiredPosition.id }}"
+                    required
+                >
+                Снять архивную должность «{{ serviceType.requiredPosition.name }}»
+            </label>
+            <button type="submit">Восстановить услугу</button>
+        </form>
+    {% else %}
+        {% include 'common/post_action.html.twig' with {
+            url: path('admin_service-type_change_status', {id: serviceType.id, action: action}),
+            token: 'service-type_' ~ action,
+            label: serviceType.archived ? 'Восстановить' : 'Архивировать'
+        } only %}
+    {% endif %}
+    {% include 'common/post_action.html.twig' with {
+        url: path('admin_service-type_delete', {id: serviceType.id}),
+        token: 'service_type_delete',
+        label: 'Удалить'
+    } only %}
 {% endblock %}

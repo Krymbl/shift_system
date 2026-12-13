@@ -1,7 +1,21 @@
 {% extends 'base.html.twig' %}
+
 {% block title %}Клиенты{% endblock %}
+
 {% block body %}
-<h1>{{ block('title') }}</h1>
-<p><a href="{{ path('admin_client_create') }}">Создать</a></p>
-<ul>{% for row in clients %}<li><a href="{{ path('admin_client_index', {id: row.id}) }}">№ {{ row.id }} · {{ row.user.fullName }}</a></li>{% else %}<li>Записей пока нет</li>{% endfor %}</ul>
+    <h1>{{ block('title') }}</h1>
+    <p>
+        <a href="{{ path('admin_client_create') }}">Создать</a>
+    </p>
+    <ul>
+        {% for client in clients %}
+            <li>
+                <a href="{{ path('admin_client_index', {id: client.id}) }}">
+                    № {{ client.id }} · {{ client.firstName }} {{ client.lastName }}{% if client.patronymic %} {{ client.patronymic }}{% endif %}
+                </a>
+            </li>
+        {% else %}
+            <li>Записей пока нет</li>
+        {% endfor %}
+    </ul>
 {% endblock %}

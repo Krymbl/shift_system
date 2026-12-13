@@ -1,17 +1,44 @@
 {% extends 'base.html.twig' %}
-{% block title %}Сотрудник № {{ employee.id }}{% endblock %}
-{% block body %}
-<h1>{{ block('title') }}</h1>
-<p>{{ employee.lastName }}</p>
-<dl><dt>Имя</dt><dd>{{ employee.firstName|default('—') }}</dd>
-<dt>Почта</dt><dd>{{ employee.email|default('—') }}</dd>
-<dt>Телефон</dt><dd>{{ employee.phone|default('—') }}</dd></dl>
-<a href="{{ path('admin_employee_edit', {id: employee.id}) }}">Редактировать</a>
-{% set action = employee.firedAt ? 'reinstate' : 'fire' %}
-{% include 'common/post_action.html.twig' with {url: path('admin_employee_change_status', {id: employee.id, action: action}), token: 'employee_' ~ action, label: employee.firedAt ? 'Восстановить' : 'Уволить'} only %}
-{% include 'common/post_action.html.twig' with {url: path('admin_employee_delete', {id: employee.id}), token: 'employee_delete', label: 'Удалить'} only %}
 
-{% if is_granted('ROLE_SUPER_ADMIN') and not employee.firedAt %}
-{% include 'common/post_action.html.twig' with {url:path('admin_employee_administrator',{id:employee.id,action:employee.administrator ? 'revoke' : 'grant'}),token:'employee_administrator',label:employee.administrator ? 'Снять права администратора' : 'Назначить администратором'} only %}
-{% endif %}
+{% block title %}Сотрудник № {{ employee.id }}{% endblock %}
+
+{% block body %}
+    <h1>{{ block('title') }}</h1>
+    <p>{{ employee.lastName }}</p>
+    <dl>
+        <dt>Имя</dt>
+        <dd>{{ employee.firstName|default('—') }}</dd>
+        <dt>Почта</dt>
+        <dd>{{ employee.email|default('—') }}</dd>
+        <dt>Телефон</dt>
+        <dd>{{ employee.phone|default('—') }}</dd>
+        <dt>Дата приёма</dt>
+        <dd>{{ employee.hiredAt|date('d.m.Y') }}</dd>
+    </dl>
+    {% if employee.firedAt %}
+        <p>Уволен {{ employee.firedAt|date('d.m.Y') }}</p>
+    {% else %}
+        <a href="{{ path('admin_employee_edit', {id: employee.id}) }}">Редактировать</a>
+    {% endif %}
+    {% set action = employee.firedAt ? 'reinstate' : 'fire' %}
+    {% include 'common/post_action.html.twig' with {
+        url: path('admin_employee_change_status', {id: employee.id, action: action}),
+        token: 'employee_' ~ action,
+        label: employee.firedAt ? 'Восстановить' : 'Уволить'
+    } only %}
+    {% if canDelete %}
+        <p>Если других ролей нет и первый вход ещё не выполнен, учётная запись тоже удалится.</p>
+        {% include 'common/post_action.html.twig' with {
+            url: path('admin_employee_delete', {id: employee.id}),
+            token: 'employee_delete',
+            label: 'Удалить'
+        } only %}
+    {% endif %}
+    {% if is_granted('ROLE_SUPER_ADMIN') and not employee.firedAt %}
+        {% include 'common/post_action.html.twig' with {
+            url: path('admin_employee_administrator', {id: employee.id, action: employee.administrator ? 'revoke' : 'grant'}),
+            token: 'employee_administrator_' ~ (employee.administrator ? 'revoke' : 'grant'),
+            label: employee.administrator ? 'Снять права администратора' : 'Назначить администратором'
+        } only %}
+    {% endif %}
 {% endblock %}
