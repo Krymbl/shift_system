@@ -14,27 +14,26 @@ use App\Identity\Enum\Role;
 use App\Identity\Exception\FirstLoginCodeUnavailableException;
 use App\Identity\Exception\InvalidFirstLoginCodeException;
 use App\Identity\Exception\SelfDeactivationNotAllowedException;
-use App\Identity\Exception\UserDeletionNotAllowedException;
-use App\Identity\Exception\UserDeactivatedException;
-use App\Identity\Exception\UserEmailAlreadyTakenException;
-use App\Identity\Exception\UserHasActiveEmploymentException;
-use App\Identity\Exception\UserPhoneAlreadyTakenException;
 use App\Identity\Exception\UserAlreadyActiveException;
 use App\Identity\Exception\UserAlreadyDeactivatedException;
+use App\Identity\Exception\UserDeactivatedException;
+use App\Identity\Exception\UserDeletionNotAllowedException;
+use App\Identity\Exception\UserEmailAlreadyTakenException;
+use App\Identity\Exception\UserHasActiveEmploymentException;
 use App\Identity\Exception\UserHasRelatedDataException;
 use App\Identity\Exception\UserNotFoundException;
+use App\Identity\Exception\UserPhoneAlreadyTakenException;
 use App\Identity\Repository\UserRepository;
 use App\Organization\Service\EmployeeService;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final readonly class UserService
 {
-
     private const array UNIQUE_EXCEPTIONS = [
         'users_email_unique' => UserEmailAlreadyTakenException::class,
         'users_phone_unique' => UserPhoneAlreadyTakenException::class,
@@ -42,11 +41,11 @@ final readonly class UserService
 
     public function __construct(
         private UserRepository $userRepository,
-        #[Autowire(lazy: true)] private EmployeeService $employeeService,
+        #[Autowire(lazy: true)]
+        private EmployeeService $employeeService,
         private UserPasswordHasherInterface $passwordHasher,
         private EntityManagerInterface $entityManager,
-    )
-    {
+    ) {
     }
 
     /**
@@ -77,9 +76,8 @@ final readonly class UserService
     public function update(User $user, UserSaveDto $dto): void
     {
         try {
-            $this->entityManager->wrapInTransaction(function () use ($user, $dto): void
-            {
-                $user = $this->getById($user->getId(),LockMode::PESSIMISTIC_WRITE);
+            $this->entityManager->wrapInTransaction(function () use ($user, $dto): void {
+                $user = $this->getById($user->getId(), LockMode::PESSIMISTIC_WRITE);
 
                 $this->ensureActive($user);
 
@@ -159,8 +157,7 @@ final readonly class UserService
      */
     public function activate(int $id): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id): void
-        {
+        $this->entityManager->wrapInTransaction(function () use ($id): void {
             $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
             if (!$user->isDeactivated()) {
@@ -227,7 +224,7 @@ final readonly class UserService
             }
 
             $code = bin2hex(random_bytes(24));
-            $user->setPassword(User::FIRST_LOGIN_PENDING.':'.(time() + 86400).':'.hash('sha256', $code));
+            $user->setPassword(User::FIRST_LOGIN_PENDING . ':' . (time() + 86400) . ':' . hash('sha256', $code));
 
             return $code;
         });
@@ -244,8 +241,10 @@ final readonly class UserService
 
             $parts = explode(':', $user->getPassword());
 
-            if ($user->isDeactivated() || count($parts) !== 3 || $parts[0] !== User::FIRST_LOGIN_PENDING
-                || (int) $parts[1] <= time() || !hash_equals($parts[2], hash('sha256', $dto->code))) {
+            if (
+                $user->isDeactivated() || count($parts) !== 3 || $parts[0] !== User::FIRST_LOGIN_PENDING
+                || (int) $parts[1] <= time() || !hash_equals($parts[2], hash('sha256', $dto->code))
+            ) {
                 throw new InvalidFirstLoginCodeException();
             }
 
@@ -305,6 +304,7 @@ final readonly class UserService
         return $this->entityManager->wrapInTransaction(function () use ($dto): string {
             $user = $this->create($dto, Role::SUPER_ADMIN);
             $this->entityManager->flush();
+
             return $this->issueFirstLoginCode($user->getId());
         });
     }

@@ -11,7 +11,7 @@ final class LedgerEntryCreationNotAllowedException extends AbstractBusinessExcep
 {
     protected const int STATUS_CODE = Response::HTTP_FORBIDDEN;
 
-    public function __construct(string $message = 'Невозможно создать такую запись', \Throwable $previous = null)
+    public function __construct(string $message = 'Невозможно создать такую запись', ?\Throwable $previous = null)
     {
         parent::__construct($message, $previous);
     }

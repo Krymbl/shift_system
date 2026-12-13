@@ -37,6 +37,7 @@ final class CreateSuperAdminCommand extends Command
             foreach ($errors as $error) {
                 $io->error($error->getMessage());
             }
+
             return Command::INVALID;
         }
 
@@ -44,10 +45,12 @@ final class CreateSuperAdminCommand extends Command
             $code = $this->users->createSuperAdmin($dto);
         } catch (FirstLoginCodeUnavailableException $e) {
             $io->error($e->getMessage());
+
             return Command::INVALID;
         }
 
-        $io->writeln('Код для /first-login действует сутки: '.$code);
+        $io->writeln('Код для /first-login действует сутки: ' . $code);
+
         return Command::SUCCESS;
     }
 }

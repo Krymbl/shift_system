@@ -13,8 +13,7 @@ final class UserPhoneAlreadyTakenException extends AbstractBusinessException
 
     public function __construct(
         ?\Throwable $previous = null
-    )
-    {
+    ) {
         parent::__construct('Пользователь с таким номером уже существует', $previous);
     }
 }

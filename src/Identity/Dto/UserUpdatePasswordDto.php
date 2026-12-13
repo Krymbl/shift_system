@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Identity\Dto;
@@ -6,7 +7,8 @@ namespace App\Identity\Dto;
 use Symfony\Component\Security\Core\Validator\Constraints\UserPassword;
 use Symfony\Component\Validator\Constraints as Assert;
 
-final class UserUpdatePasswordDto {
+final class UserUpdatePasswordDto
+{
     #[Assert\NotBlank(message: 'Введите текущий пароль')]
     #[UserPassword(message: 'Текущий пароль неверный')]
     public ?string $currentPassword = null;

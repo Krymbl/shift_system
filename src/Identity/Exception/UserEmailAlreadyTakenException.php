@@ -13,8 +13,7 @@ final class UserEmailAlreadyTakenException extends AbstractBusinessException
 
     public function __construct(
         ?\Throwable $previous = null
-    )
-    {
+    ) {
         parent::__construct('Пользователь с такой почтой уже существует', $previous);
     }
 }

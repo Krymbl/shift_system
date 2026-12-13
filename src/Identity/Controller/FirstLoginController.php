@@ -15,7 +15,6 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class FirstLoginController extends AbstractController
 {
-
     public function __construct(
         private readonly UserService $userService,
     ) {
@@ -29,7 +28,6 @@ final class FirstLoginController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-
             try {
                 $this->userService->setInitialPassword($dto);
                 $this->addFlash('success', 'Пароль установлен. Теперь можно войти');

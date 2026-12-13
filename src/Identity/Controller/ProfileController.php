@@ -27,7 +27,6 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 #[Route(path: '/profile', name: 'profile_')]
 final class ProfileController extends AbstractController
 {
-
     public function __construct(
         private readonly UserService $userService,
     ) {
@@ -43,9 +42,6 @@ final class ProfileController extends AbstractController
         ]);
     }
 
-    /**
-     * @throws UniqueConstraintViolationException
-     */
     #[Route(path: '/edit', name: 'edit', methods: ['GET', 'POST'])]
     public function edit(#[CurrentUser] User $user, Request $request): Response
     {
@@ -83,6 +79,7 @@ final class ProfileController extends AbstractController
                 $this->userService->updatePassword($user, $dto);
 
                 $this->addFlash('success', 'Пароль успешно обновлен');
+
                 return $this->redirectToRoute('profile_index');
             } catch (UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
@@ -110,6 +107,7 @@ final class ProfileController extends AbstractController
                 $this->userService->updateEmail($user, $dto);
 
                 $this->addFlash('success', 'Почта успешно обновлена');
+
                 return $this->redirectToRoute('profile_index');
             } catch (UserEmailAlreadyTakenException $e) {
                 $form->get('email')->addError(new FormError($e->getMessage()));

@@ -21,7 +21,6 @@ final class UserDto
     public ?Gender $gender = null;
     public ?\DateTimeImmutable $deactivatedAt = null;
 
-
     public static function fromUser(User $user): self
     {
         $self = new self();

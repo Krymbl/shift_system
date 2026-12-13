@@ -15,5 +15,4 @@ final class UserDeactivatedException extends AbstractBusinessException
     {
         parent::__construct('Пользователь деактивирован', $previous);
     }
-
 }

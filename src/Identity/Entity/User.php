@@ -29,12 +29,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     private ?int $id = null;
 
     //users_email_lower_check
-    #[ORM\Column(type: 'string', length: 255,
-        options: ['comment' => 'Почта - логин. Уникальная, хранится в нижнем регистре'])]
+    #[ORM\Column(
+        type: 'string',
+        length: 255,
+        options: ['comment' => 'Почта - логин. Уникальная, хранится в нижнем регистре']
+    )]
     private string $email;
 
-    #[ORM\Column(type: 'string', length: 30,
-        options: ['comment' => 'Телефон в едином формате, уникальный'])]
+    #[ORM\Column(
+        type: 'string',
+        length: 30,
+        options: ['comment' => 'Телефон в едином формате, уникальный']
+    )]
     private string $phone;
 
     #[ORM\Column(type: 'string', length: 255, options: ['comment' => 'Хэш пароля'])]
@@ -59,8 +65,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     private ?\DateTimeImmutable $birthday = null;
 
     //users_gender_check
-    #[ORM\Column(type: 'string', length: 1, nullable: true, enumType: Gender::class,
-        options: ['comment' => 'Пол: m или f'])]
+    #[ORM\Column(
+        type: 'string',
+        length: 1,
+        nullable: true,
+        enumType: Gender::class,
+        options: ['comment' => 'Пол: m или f']
+    )]
     private ?Gender $gender = null;
 
     #[ORM\Column(type: 'datetimetz_immutable', nullable: true, options: ['comment' => 'Дата и время деактивации'])]

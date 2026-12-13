@@ -5,26 +5,23 @@ declare(strict_types=1);
 namespace App\Identity\Controller\Admin;
 
 use App\Identity\Dto\UserDto;
+use App\Identity\Entity\User;
+use App\Identity\Exception\FirstLoginCodeUnavailableException;
+use App\Identity\Exception\SelfDeactivationNotAllowedException;
 use App\Identity\Exception\UserAlreadyActiveException;
 use App\Identity\Exception\UserAlreadyDeactivatedException;
 use App\Identity\Exception\UserHasActiveEmploymentException;
 use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Service\UserService;
-use App\Identity\Entity\User;
-use App\Identity\Exception\FirstLoginCodeUnavailableException;
-use App\Identity\Exception\SelfDeactivationNotAllowedException;
-use App\Identity\Exception\UserDeletionNotAllowedException;
-use App\Identity\Exception\UserHasRelatedDataException;
-use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 #[Route(path: '/admin/user', name: 'admin_user_')]
 final class UserController extends AbstractController
 {
-
     public function __construct(
         private readonly UserService $userService
     ) {
@@ -36,14 +33,16 @@ final class UserController extends AbstractController
     #[Route('/{id}/first-login-code', name: 'issue_first_login_code', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function issueFirstLoginCode(int $id, Request $request): Response
     {
-        if (!$this->isCsrfTokenValid('first_login_code_'.$id, $request->request->getString('_token'))) {
-            throw $this->createAccessDeniedException();
+        $tokenId = 'first_login_code_' . $id;
+
+        if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException('Недействительный CSRF-токен');
         }
         try {
             $code = $this->userService->issueFirstLoginCode($id);
             $this->addFlash(
                 'success',
-                'Передайте пользователю код первого входа лично. Код действует сутки: '.$code
+                'Передайте пользователю код первого входа лично. Код действует сутки: ' . $code
             );
         } catch (FirstLoginCodeUnavailableException $e) {
             $this->addFlash('error', $e->getMessage());
@@ -84,7 +83,7 @@ final class UserController extends AbstractController
     )]
     public function changeStatus(int $id, string $action, Request $request, #[CurrentUser] User $actor): Response
     {
-        $tokenId = 'user_'. $action;
+        $tokenId = 'user_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');
@@ -101,8 +100,8 @@ final class UserController extends AbstractController
 
             $this->addFlash('success', $message);
         } catch (
-            SelfDeactivationNotAllowedException|UserAlreadyActiveException
-            |UserAlreadyDeactivatedException|UserHasActiveEmploymentException $e
+            SelfDeactivationNotAllowedException | UserAlreadyActiveException
+            | UserAlreadyDeactivatedException | UserHasActiveEmploymentException $e
         ) {
             $this->addFlash('error', $e->getMessage());
         }

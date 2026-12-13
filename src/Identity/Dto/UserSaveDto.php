@@ -41,10 +41,14 @@ final class UserSaveDto
     }
 
     #[Assert\NotBlank(message: 'Телефон обязателен')]
-    #[Assert\Regex(pattern: '/^\+\d{11,15}$/',
-        message: 'Проверьте номер телефона, например +7 900 255-45-36 или 8 900 255-45-36')]
+    #[Assert\Regex(
+        pattern: '/^\+\d{11,15}$/',
+        message: 'Проверьте номер телефона, например +7 900 255-45-36 или 8 900 255-45-36'
+    )]
     public ?string $phone = null {
-        set => Normalizer::phoneNormalize($value);
+        set => $value === null || preg_match('/^\+?[\d\s()-]+$/D', $value)
+            ? Normalizer::phoneNormalize($value)
+            : $value;
     }
 
     #[Assert\NotBlank(message: 'Фамилия обязательна')]
@@ -87,6 +91,7 @@ final class UserSaveDto
         $self->patronymic = $user->getPatronymic();
         $self->birthday = $user->getBirthday();
         $self->gender = $user->getGender();
+
         return $self;
     }
 }

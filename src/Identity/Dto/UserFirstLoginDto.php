@@ -8,7 +8,6 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 final class UserFirstLoginDto
 {
-
     #[Assert\NotBlank(message: 'Почта обязательна')]
     #[Assert\Email(message: 'Введите почту в правильном формате: example@gmail.com')]
     #[Assert\Length(

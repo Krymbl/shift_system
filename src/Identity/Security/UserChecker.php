@@ -12,11 +12,9 @@ use Symfony\Component\Security\Core\User\UserInterface;
 
 final class UserChecker implements UserCheckerInterface
 {
-
     public function checkPreAuth(UserInterface $user): void
     {
     }
-
 
     public function checkPostAuth(UserInterface $user, ?TokenInterface $token = null): void
     {

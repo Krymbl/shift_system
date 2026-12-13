@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Identity\Dto;
@@ -15,11 +16,8 @@ use Symfony\Component\Validator\Constraints as Assert;
     errorPath: 'email',
     identifierFieldNames: ['id'],
 )]
-final class UserUpdateEmailDto {
-
-    /**
-     * Айди пользака
-     */
+final class UserUpdateEmailDto
+{
     public ?int $id = null;
 
     #[Assert\NotBlank(message: 'Почта обязательна')]
@@ -41,6 +39,7 @@ final class UserUpdateEmailDto {
         $self = new self();
         $self->id = $user->getId();
         $self->email = $user->getEmail();
+
         return $self;
     }
 }
