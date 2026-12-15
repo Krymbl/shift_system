@@ -16,10 +16,9 @@ use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\MoneyType;
-use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
+use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\FormBuilderInterface;
-use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -36,7 +35,7 @@ final class ServiceTypeSaveType extends AbstractType
                     'class' => 'name-input',
                     'placeholder' => 'Введите название',
                     'minlength' => 3,
-                    'maxlength' => 255
+                    'maxlength' => 255,
                 ],
             ])
             ->add('description', TextareaType::class, [
@@ -47,7 +46,6 @@ final class ServiceTypeSaveType extends AbstractType
                     'placeholder' => 'Введите описание',
                     'maxlength' => 2000,
                 ],
-
             ])
             ->add('internal', CheckboxType::class, [
                 'label' => 'Внутренняя услуга',
@@ -64,14 +62,15 @@ final class ServiceTypeSaveType extends AbstractType
                 'input' => 'integer',
                 'scale' => 2,
                 'html5' => true,
-                'label' => 'Цена для клиента, рубли',
+                'label' => 'Цена для клиента, руб.',
                 'invalid_message' => 'Введите сумму с точностью до копеек',
                 'required' => false,
                 'attr' => [
-                    'class' => 'price-input',
+                    'class' => 'client-price-input',
                     'data-service-price-target' => 'price',
                     'placeholder' => 'Введите цену в рублях',
                     'min' => 0.01,
+                    'max' => 100000,
                     'step' => 0.01,
                 ],
             ])
@@ -81,21 +80,24 @@ final class ServiceTypeSaveType extends AbstractType
                 'input' => 'integer',
                 'scale' => 2,
                 'html5' => true,
-                'label' => 'Оплата сотруднику, рубли',
+                'label' => 'Оплата сотруднику, руб.',
                 'invalid_message' => 'Введите сумму с точностью до копеек',
                 'attr' => [
-                    'class' => 'pay-input',
+                    'class' => 'employee-pay-input',
                     'placeholder' => 'Введите оплату в рублях',
                     'min' => 0,
+                    'max' => 100000,
                     'step' => 0.01,
                 ],
             ])
             ->add('durationMinutes', IntegerType::class, [
                 'label' => 'Длительность, мин',
+                'invalid_message' => 'Введите целое число минут',
                 'attr' => [
                     'class' => 'duration-input',
                     'placeholder' => 'Введите длительность в минутах',
                     'min' => 1,
+                    'max' => 600,
                     'step' => 1,
                 ],
             ])
@@ -115,55 +117,54 @@ final class ServiceTypeSaveType extends AbstractType
                     return $query;
                 },
                 'choice_label' => static fn (Position $position): string => $position->isArchived()
-                    ? $position->getName().' (в архиве — снимите или замените)'
+                    ? $position->getName() . ' (в архиве — снимите или замените)'
                     : $position->getName(),
                 'placeholder' => '- Не выбрана -',
                 'required' => false,
             ])
             ->add('removedChecklistItemIds', CollectionType::class, [
                 'entry_type' => HiddenType::class,
+                'entry_options' => [
+                    'trim' => false,
+                    'attr' => [
+                        'class' => 'removed-checklist-item-id-input'
+                    ]
+                ],
                 'allow_add' => true,
                 'allow_delete' => true,
                 'label' => false,
                 'row_attr' => ['hidden' => true],
-                'attr' => ['data-removed-checklist-items' => ''],
+                'attr' => [
+                    'data-removed-checklist-items' => ''
+                ],
             ])
             ->add('checklistItems', CollectionType::class, [
+                'label' => 'Чек-лист',
                 'entry_type' => ServiceChecklistItemSaveType::class,
                 'allow_add' => true,
                 'allow_delete' => true,
                 'entry_options' => [
-                    'row_attr' => ['data-checklist-row' => ''],
+                    'label' => false,
+                    'row_attr' => [
+                        'data-checklist-row' => ''
+                    ],
                 ],
-                'attr' => ['class' => 'checklist-items-input', 'data-controller' => 'checklist'],
+                'attr' => [
+                    'class' => 'checklist-items-input',
+                    'data-controller' => 'checklist'
+                ],
             ]);
 
         foreach (['clientPrice', 'employeePay'] as $field) {
             $builder->get($field)->addEventListener(FormEvents::PRE_SUBMIT, new MoneyPrecisionListener());
         }
-
-        $builder->addEventListener(
-            FormEvents::PRE_SUBMIT,
-            function (FormEvent $event): void {
-                $inputs = $event->getData();
-
-                if (!is_array($inputs)) {
-                    return;
-                }
-
-                if (isset($inputs['internal'])) {
-                    $inputs['clientPrice'] = null;
-                }
-
-                $event->setData($inputs);
-            }
-        );
     }
 
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
             'data_class' => ServiceTypeSaveDto::class,
+            'invalid_message' => 'Некорректные данные услуги. Обновите страницу и повторите ввод.',
             'attr' => [
                 'class' => 'service-type-save-form',
                 'data-controller' => 'service-price',

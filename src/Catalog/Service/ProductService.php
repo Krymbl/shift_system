@@ -139,13 +139,7 @@ final readonly class ProductService
      */
     public function getById(int $id, ?LockMode $lockMode = null): Product
     {
-        $product = $this->repository->find($id, $lockMode);
-
-        if ($product === null) {
-            throw new ProductNotFoundException();
-        }
-
-        return $product;
+        return $this->repository->find($id, $lockMode) ?? throw new ProductNotFoundException();
     }
 
     /** @return list<Product> */

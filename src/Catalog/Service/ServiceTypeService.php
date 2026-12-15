@@ -43,16 +43,11 @@ final readonly class ServiceTypeService
     public function create(ServiceTypeSaveDto $dto): ServiceType
     {
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($dto): ServiceType
-            {
-                if ($dto->requiredPosition !== null) {
-                    $position = $this->positionService->getById(
-                        $dto->requiredPosition->getId(),
-                        LockMode::PESSIMISTIC_WRITE
-                    );
+            return $this->entityManager->wrapInTransaction(function () use ($dto): ServiceType {
+                $position = $dto->requiredPosition;
+                if ($position !== null) {
+                    $position = $this->positionService->getById($position->getId(), LockMode::PESSIMISTIC_READ);
                     $this->positionService->ensureActive($position);
-                } else {
-                    $position = null;
                 }
 
                 $serviceType = $dto->internal
@@ -101,18 +96,18 @@ final readonly class ServiceTypeService
                 $serviceType = $this->getById($serviceType->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
                 $this->ensureNotArchived($serviceType);
 
+                $position = $dto->requiredPosition;
+                if ($position !== null) {
+                    $position = $this->positionService->getById($position->getId(), LockMode::PESSIMISTIC_READ);
+                    $this->positionService->ensureActive($position);
+                }
+
                 $this->updateChecklist($serviceType, $dto);
 
                 $serviceType->setName($dto->name);
                 $serviceType->setDescription($dto->description);
                 $serviceType->setDurationMinutes($dto->durationMinutes);
                 $serviceType->setEmployeePay($dto->employeePay);
-
-                $position = $dto->requiredPosition;
-                if ($position !== null) {
-                    $position = $this->positionService->getById($position->getId(), LockMode::PESSIMISTIC_WRITE);
-                    $this->positionService->ensureActive($position);
-                }
 
                 $serviceType->setRequiredPosition($position);
 
@@ -197,15 +192,25 @@ final readonly class ServiceTypeService
     /**
      * @throws ServiceTypeNotArchivedException
      * @throws ServiceTypeNotFoundException
-     * todo как-то првоерять, что должность неархивированная. А если архивированная, давать доступ скинуть джолжность.
+     * @throws PositionArchivedException
      */
-    public function reinstate(int $id): void
+    public function reinstate(int $id, ?int $removeArchivedPositionId = null): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id): void {
+        $this->entityManager->wrapInTransaction(function () use ($id, $removeArchivedPositionId): void {
             $serviceType = $this->getById($id, false, lockMode: LockMode::PESSIMISTIC_WRITE);
 
             if (!$serviceType->isArchived()) {
                 throw new ServiceTypeNotArchivedException();
+            }
+
+            $position = $serviceType->getRequiredPosition();
+            if ($position !== null) {
+                $position = $this->positionService->getById($position->getId(), LockMode::PESSIMISTIC_READ);
+                if ($position->isArchived() && $position->getId() === $removeArchivedPositionId) {
+                    $serviceType->setRequiredPosition(null);
+                } else {
+                    $this->positionService->ensureActive($position);
+                }
             }
 
             $serviceType->setArchivedAt(null);
@@ -224,7 +229,7 @@ final readonly class ServiceTypeService
             }
         }
 
-        return $this->repository->findByIdWithChecklistItems($id) ?? throw new ServiceTypeNotFoundException();
+        return $this->repository->findByIdWithRelations($id) ?? throw new ServiceTypeNotFoundException();
     }
 
     /** @return list<ServiceType> */

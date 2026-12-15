@@ -48,12 +48,13 @@ final class ServiceTypeRepository extends ServiceEntityRepository
         }
     }
 
-    public function findByIdWithChecklistItems(int $id): ?ServiceType
+    public function findByIdWithRelations(int $id): ?ServiceType
     {
-        return $this->createQueryBuilder('s')
-            ->leftJoin('s.serviceChecklistItems', 'sci')
-            ->addSelect('sci')
-            ->where('s.id = :id')
+        return $this->createQueryBuilder('st')
+            ->leftJoin('st.serviceChecklistItems', 'sci')
+            ->leftJoin('st.requiredPosition', 'p')
+            ->addSelect('sci', 'p')
+            ->where('st.id = :id')
             ->addOrderBy('sci.position')
             ->addOrderBy('sci.id')
             ->setParameter('id', $id)
@@ -68,13 +69,13 @@ final class ServiceTypeRepository extends ServiceEntityRepository
      */
     public function findAllWithChecklistItems(): array
     {
-        return $this->createQueryBuilder('s')
-            ->leftJoin('s.serviceChecklistItems', 'sci')
+        return $this->createQueryBuilder('st')
+            ->leftJoin('st.serviceChecklistItems', 'sci')
             ->addSelect('sci')
-            ->orderBy('s.name')
+            ->orderBy('st.name')
+            ->addOrderBy('st.id')
             ->addOrderBy('sci.position')
             ->addOrderBy('sci.id')
-            ->addOrderBy('s.id')
             ->getQuery()
             ->getResult();
     }
