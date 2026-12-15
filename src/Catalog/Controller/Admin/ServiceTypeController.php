@@ -86,7 +86,7 @@ final class ServiceTypeController extends AbstractController
      * @throws ServiceTypeNotFoundException
      * @throws UniqueConstraintViolationException
      */
-    #[Route(path: '/edit/{id}', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
         $serviceType = $this->service->getById($id);
@@ -128,7 +128,7 @@ final class ServiceTypeController extends AbstractController
     /**
      * @throws ServiceTypeNotFoundException
      */
-    #[Route(path: '/delete/{id}', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route(path: '/{id}/delete', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsCsrfTokenValid(id: 'service_type_delete')]
     public function delete(int $id): Response
     {
@@ -148,14 +148,14 @@ final class ServiceTypeController extends AbstractController
      * @throws ServiceTypeNotFoundException
      */
     #[Route(
-        path: '/{action}/{id}',
+        path: '/{id}/{action}',
         name: 'change_status',
         requirements: ['action' => 'archive|reinstate', 'id' => '\d+'],
         methods: ['POST'],
     )]
     public function changeStatus(int $id, string $action, Request $request): Response
     {
-        $tokenId = 'service-type_'.$action;
+        $tokenId = 'service-type_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');
@@ -163,7 +163,10 @@ final class ServiceTypeController extends AbstractController
 
         try {
             if ($action === 'reinstate') {
-                $this->service->reinstate($id);
+                $this->service->reinstate(
+                    $id,
+                    $request->request->getInt('removeArchivedPositionId') ?: null
+                );
                 $message = 'Услуга восстановлена из архива';
             } else {
                 $this->service->archive($id);
@@ -171,7 +174,9 @@ final class ServiceTypeController extends AbstractController
             }
 
             $this->addFlash('success', $message);
-        } catch (ServiceTypeNotArchivedException|ServiceTypeAlreadyArchivedException $e) {
+        } catch (PositionArchivedException $e) {
+            $this->addFlash('error', 'Должность в архиве. Подтвердите восстановление услуги без неё');
+        } catch (ServiceTypeNotArchivedException | ServiceTypeAlreadyArchivedException $e) {
             $this->addFlash('error', $e->getMessage());
         }
 
