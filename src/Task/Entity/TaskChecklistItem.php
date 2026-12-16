@@ -28,13 +28,18 @@ class TaskChecklistItem
     private string $text;
 
     #[ORM\ManyToOne(targetEntity: Task::class, inversedBy: 'taskChecklistItems')]
-    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE',
-        options: ['comment' => 'ВК Задача. Пункты живут только вместе с задачей'])]
+    #[ORM\JoinColumn(
+        nullable: false,
+        onDelete: 'CASCADE',
+        options: ['comment' => 'ВК Задача. Пункты живут только вместе с задачей']
+    )]
     private Task $task;
 
     #[ORM\ManyToOne(targetEntity: User::class)]
-    #[ORM\JoinColumn(onDelete: 'RESTRICT',
-        options: ['comment' => 'ВК Пользователь, отметивший пункт'])]
+    #[ORM\JoinColumn(
+        onDelete: 'RESTRICT',
+        options: ['comment' => 'ВК Пользователь, отметивший пункт']
+    )]
     private ?User $checkedBy = null;
 
     //task_checklist_item_checked_pair_check

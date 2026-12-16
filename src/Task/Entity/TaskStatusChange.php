@@ -19,16 +19,28 @@ class TaskStatusChange
     private ?int $id = null;
 
     //task_status_change_status_check, task_status_change_return_comment_check
-    #[ORM\Column(type: 'string', length: 20, nullable: true, enumType: TaskStatus::class,
-        options: ['comment' => 'Статус до перехода'])]
+    #[ORM\Column(
+        type: 'string',
+        length: 20,
+        nullable: true,
+        enumType: TaskStatus::class,
+        options: ['comment' => 'Статус до перехода']
+    )]
     private ?TaskStatus $fromStatus = null;
 
-    #[ORM\Column(type: 'string', length: 20, enumType: TaskStatus::class,
-        options: ['comment' => 'Статус после перехода'])]
+    #[ORM\Column(
+        type: 'string',
+        length: 20,
+        enumType: TaskStatus::class,
+        options: ['comment' => 'Статус после перехода']
+    )]
     private TaskStatus $toStatus;
 
-    #[ORM\Column(type: 'text', nullable: true,
-        options: ['comment' => 'Комментарий к переходу. Обязателен при возврате на доработку'])]
+    #[ORM\Column(
+        type: 'text',
+        nullable: true,
+        options: ['comment' => 'Комментарий к переходу. Обязателен при возврате на доработку']
+    )]
     private ?string $comment = null;
 
     #[ORM\ManyToOne(targetEntity: Task::class)]
@@ -36,13 +48,17 @@ class TaskStatusChange
     private Task $task;
 
     #[ORM\ManyToOne(targetEntity: Shift::class)]
-    #[ORM\JoinColumn(onDelete: 'RESTRICT',
-        options: ['comment' => 'ВК Смена на момент перехода. Снимок: показывает, кто держал задачу'])]
+    #[ORM\JoinColumn(
+        onDelete: 'RESTRICT',
+        options: ['comment' => 'ВК Смена на момент перехода. Снимок: показывает, кто держал задачу']
+    )]
     private ?Shift $shift = null;
 
     #[ORM\ManyToOne(targetEntity: User::class)]
-    #[ORM\JoinColumn(onDelete: 'RESTRICT',
-        options: ['comment' => 'ВК Пользователь, сделавший переход. Пусто — переход выполнила система'])]
+    #[ORM\JoinColumn(
+        onDelete: 'RESTRICT',
+        options: ['comment' => 'ВК Пользователь, сделавший переход. Пусто — переход выполнила система']
+    )]
     private ?User $changedBy = null;
 
     #[ORM\Column(type: 'datetimetz_immutable', options: ['comment' => 'Дата создания'])]

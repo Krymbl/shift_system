@@ -11,7 +11,6 @@ use App\Task\Entity\Task;
 use App\WorkOrder\Entity\WorkOrder;
 use Symfony\Component\Validator\Constraints as Assert;
 
-
 final class TaskSaveDto
 {
     #[Assert\NotBlank(message: 'Название задачи обязательно')]
@@ -45,13 +44,45 @@ final class TaskSaveDto
     #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 руб.')]
     public ?int $employeePay = null;
 
+    #[Assert\When(
+        expression: 'this.workOrder == null',
+        constraints: [new Assert\IsNull(message: 'У внутренней задачи нет цены для клиента')],
+        groups: ['create'],
+        otherwise: [new Assert\NotNull(message: 'Укажите цену для клиента')],
+    )]
     #[Assert\PositiveOrZero(message: 'Цена не может быть отрицательной')]
     #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 руб.')]
     public ?int $clientPrice = null;
 
     /** @var list<TaskChecklistItemSaveDto> */
     #[Assert\Valid]
+    #[Assert\Unique(
+        message: 'Позиции пунктов чек-листа не должны повторяться',
+        normalizer: [self::class, 'checklistPosition'],
+    )]
     public array $checklistItems = [];
+
+    /** @var list<string> */
+    #[Assert\All([new Assert\Regex(pattern: '/^[1-9][0-9]*$/D'), new Assert\NotBlank()])]
+    public array $removedChecklistItemIds = [];
+
+    public static function checklistPosition(TaskChecklistItemSaveDto $item): ?int
+    {
+        return $item->position;
+    }
+
+    /** @return list<TaskChecklistItemSaveDto> */
+    public function getChecklistItemsInPositionOrder(): array
+    {
+        $items = $this->checklistItems;
+        usort(
+            $items,
+            static fn (TaskChecklistItemSaveDto $left, TaskChecklistItemSaveDto $right): int =>
+                $left->position <=> $right->position
+        );
+
+        return $items;
+    }
 
     public static function fromTask(Task $task): self
     {

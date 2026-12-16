@@ -9,8 +9,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 final class TaskChecklistItemSaveDto
 {
-    #[Assert\Positive(message: 'ID пункта должен быть больше нуля')]
-    public ?int $id = null;
+    #[Assert\Regex(pattern: '/^[1-9][0-9]*$/D', message: 'Некорректный ID пункта')]
+    public ?string $id = null;
 
     #[Assert\NotNull(message: 'Позиция обязательна')]
     #[Assert\Positive(message: 'Позиция должна быть больше нуля')]
@@ -28,7 +28,8 @@ final class TaskChecklistItemSaveDto
     public static function fromTaskChecklistItem(TaskChecklistItem $taskChecklistItem): self
     {
         $dto = new self();
-        $dto->id = $taskChecklistItem->getId();
+        $id = $taskChecklistItem->getId();
+        $dto->id = $id === null ? null : (string) $id;
         $dto->position = $taskChecklistItem->getPosition();
         $dto->text = $taskChecklistItem->getText();
 

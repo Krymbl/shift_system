@@ -101,7 +101,6 @@ class Task
 
     /** @var Collection<TaskChecklistItem> */
     #[ORM\OneToMany(targetEntity: TaskChecklistItem::class, mappedBy: 'task')]
-    #[ORM\OrderBy(['position' => 'ASC', 'id' => 'ASC'])]
     private Collection $taskChecklistItems;
 
     public function __construct(
