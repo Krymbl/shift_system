@@ -9,6 +9,7 @@ use App\WorkOrder\Entity\WorkOrderProduct;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -63,5 +64,13 @@ final class ProductRepository extends ServiceEntityRepository
     public function flush(): void
     {
         $this->getEntityManager()->flush();
+    }
+
+    public function createActiveListQueryBuilder(): QueryBuilder
+    {
+        return $this->createQueryBuilder('p')
+            ->where('p.archivedAt IS NULL')
+            ->orderBy('p.name', 'ASC')
+            ->addOrderBy('p.id', 'ASC');
     }
 }

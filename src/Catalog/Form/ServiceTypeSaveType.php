@@ -105,17 +105,8 @@ final class ServiceTypeSaveType extends AbstractType
                 'attr' => ['class' => 'required-position-input'],
                 'label' => 'Рекомендуемая должность',
                 'class' => Position::class,
-                'query_builder' => static function (PositionRepository $repository) use ($currentPosition): QueryBuilder {
-                    $query = $repository->createQueryBuilder('p')
-                        ->where('p.archivedAt IS NULL')
-                        ->orderBy('p.name', 'ASC');
-
-                    if ($currentPosition?->isArchived()) {
-                        $query->orWhere('p.id = :currentId')->setParameter('currentId', $currentPosition->getId());
-                    }
-
-                    return $query;
-                },
+                'query_builder' => static fn (PositionRepository $repository): QueryBuilder =>
+                    $repository->createActiveListQueryBuilder($currentPosition),
                 'choice_label' => static fn (Position $position): string => $position->isArchived()
                     ? $position->getName() . ' (в архиве — снимите или замените)'
                     : $position->getName(),

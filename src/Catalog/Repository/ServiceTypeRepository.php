@@ -9,6 +9,7 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\Query;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -69,19 +70,30 @@ final class ServiceTypeRepository extends ServiceEntityRepository
      */
     public function findAllWithChecklistItems(): array
     {
-        return $this->createQueryBuilder('st')
-            ->leftJoin('st.serviceChecklistItems', 'sci')
-            ->addSelect('sci')
-            ->orderBy('st.name')
-            ->addOrderBy('st.id')
-            ->addOrderBy('sci.position')
-            ->addOrderBy('sci.id')
+        return $this->createListWithChecklistItemsQueryBuilder()
             ->getQuery()
             ->getResult();
+    }
+
+    public function createActiveListQueryBuilder(): QueryBuilder
+    {
+        return $this->createListWithChecklistItemsQueryBuilder()
+            ->andWhere('st.archivedAt IS NULL');
     }
 
     public function flush(): void
     {
         $this->getEntityManager()->flush();
+    }
+
+    private function createListWithChecklistItemsQueryBuilder(): QueryBuilder
+    {
+        return $this->createQueryBuilder('st')
+            ->leftJoin('st.serviceChecklistItems', 'sci')
+            ->addSelect('sci')
+            ->orderBy('st.name', 'ASC')
+            ->addOrderBy('st.id', 'ASC')
+            ->addOrderBy('sci.position', 'ASC')
+            ->addOrderBy('sci.id', 'ASC');
     }
 }
