@@ -174,7 +174,7 @@ final class ServiceTypeController extends AbstractController
             }
 
             $this->addFlash('success', $message);
-        } catch (PositionArchivedException $e) {
+        } catch (PositionArchivedException) {
             $this->addFlash('error', 'Должность в архиве. Подтвердите восстановление услуги без неё');
         } catch (ServiceTypeNotArchivedException | ServiceTypeAlreadyArchivedException $e) {
             $this->addFlash('error', $e->getMessage());

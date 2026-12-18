@@ -42,6 +42,9 @@ final class ProfileController extends AbstractController
         ]);
     }
 
+    /**
+     * @throws UserNotFoundException
+     */
     #[Route(path: '/edit', name: 'edit', methods: ['GET', 'POST'])]
     public function edit(#[CurrentUser] User $user, Request $request): Response
     {
@@ -97,6 +100,7 @@ final class ProfileController extends AbstractController
 
     /**
      * @throws UserNotFoundException
+     * @throws UserPhoneAlreadyTakenException
      */
     #[Route(path: '/email', name: 'change_email', methods: ['GET', 'POST'])]
     public function changeEmail(#[CurrentUser] User $user, Request $request): Response

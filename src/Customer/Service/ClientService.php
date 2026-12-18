@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Customer\Service;
 
+use App\Common\Util\UniqueViolationMapper;
 use App\Customer\Dto\ClientDto;
 use App\Customer\Dto\ClientLinkDto;
 use App\Customer\Dto\ClientSaveDto;
@@ -45,7 +46,6 @@ final readonly class ClientService
     /**
      * @throws UserPhoneAlreadyTakenException
      * @throws UserEmailAlreadyTakenException
-     * @throws UniqueConstraintViolationException
      */
     public function create(ClientSaveDto $dto): Client
     {
@@ -70,6 +70,7 @@ final readonly class ClientService
      * @throws UserDeactivatedException
      * @throws ClientNotFoundException
      * @throws UserNotFoundException
+     * @throws UserEmailAlreadyTakenException
      */
     public function update(Client $client, ClientSaveDto $dto): void
     {
@@ -77,8 +78,6 @@ final readonly class ClientService
             $client = $this->getById($client->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
 
             $user = $client->getUser();
-            $this->userService->ensureActive($user);
-
             $client->setNote($dto->note);
             $this->userService->update($user, $dto->user);
         });
@@ -87,7 +86,6 @@ final readonly class ClientService
     /**
      * @throws UserNotFoundException
      * @throws ClientAlreadyExistsException
-     * @throws UniqueConstraintViolationException
      * @throws UserDeactivatedException
      */
     public function link(ClientLinkDto $dto, int $userId): Client
@@ -166,20 +164,12 @@ final readonly class ClientService
         return $dtos;
     }
 
-    /**
-     * @throws UniqueConstraintViolationException
-     */
-    public function mapUniqueViolation(UniqueConstraintViolationException $e): ClientAlreadyExistsException
-    {
-        /**
-         * @var class-string<ClientAlreadyExistsException> $exceptionClass
-         */
-        foreach (self::UNIQUE_EXCEPTIONS as $indexName => $exceptionClass) {
-            if (str_contains($e->getMessage(), $indexName)) {
-                return new $exceptionClass($e);
-            }
-        }
+    private function mapUniqueViolation(
+        UniqueConstraintViolationException $e,
+    ): ClientAlreadyExistsException {
+        /** @var ClientAlreadyExistsException $exception */
+        $exception = UniqueViolationMapper::map($e, self::UNIQUE_EXCEPTIONS);
 
-        throw $e;
+        return $exception;
     }
 }

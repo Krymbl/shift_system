@@ -63,6 +63,7 @@ final class ClientController extends AbstractController
         ]);
     }
 
+    /** @throws UniqueConstraintViolationException */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
     public function create(Request $request): Response
     {
@@ -80,7 +81,7 @@ final class ClientController extends AbstractController
                 return $this->redirectToRoute('admin_client_index', ['id' => $client->getId()]);
             } catch (UserPhoneAlreadyTakenException $e) {
                 $form->get('user')->get('phone')->addError(new FormError($e->getMessage()));
-            } catch (UserEmailAlreadyTakenException $e) {
+            } catch (UserEmailAlreadyTakenException) {
                 $form->get('user')->get('email')->addError(new FormError(
                     'Учётная запись с такой почтой уже есть. Обратитесь к суперадминистратору для привязки клиента'
                 ));
@@ -96,6 +97,8 @@ final class ClientController extends AbstractController
     /**
      * @throws ClientNotFoundException
      * @throws UniqueConstraintViolationException
+     * @throws UserNotFoundException
+     * @throws UserEmailAlreadyTakenException
      */
     #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response

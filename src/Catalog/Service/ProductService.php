@@ -14,6 +14,7 @@ use App\Catalog\Exception\Product\ProductNotArchivedException;
 use App\Catalog\Exception\Product\ProductNotFoundException;
 use App\Catalog\Exception\Product\ProductUnitChangeNotAllowedException;
 use App\Catalog\Repository\ProductRepository;
+use App\Common\Util\UniqueViolationMapper;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
@@ -33,7 +34,6 @@ final readonly class ProductService
 
     /**
      * @throws ProductArticleAlreadyTakenException
-     * @throws UniqueConstraintViolationException
      */
     public function create(ProductSaveDto $dto): Product
     {
@@ -56,7 +56,6 @@ final readonly class ProductService
 
     /**
      * @throws ProductArticleAlreadyTakenException
-     * @throws UniqueConstraintViolationException
      * @throws ProductNotFoundException
      * @throws ProductArchivedException
      * @throws ProductUnitChangeNotAllowedException
@@ -149,23 +148,6 @@ final readonly class ProductService
     }
 
     /**
-     * @throws UniqueConstraintViolationException
-     */
-    private function mapUniqueViolation(UniqueConstraintViolationException $e): ProductArticleAlreadyTakenException
-    {
-        /**
-         * @var class-string<ProductArticleAlreadyTakenException> $exceptionClass
-         */
-        foreach (self::UNIQUE_EXCEPTIONS as $indexName => $exceptionClass) {
-            if (str_contains($e->getMessage(), $indexName)) {
-                return new $exceptionClass($e);
-            }
-        }
-
-        throw $e;
-    }
-
-    /**
      * @throws ProductArchivedException
      */
     public function ensureNotArchived(Product $product): void
@@ -173,5 +155,14 @@ final readonly class ProductService
         if ($product->isArchived()) {
             throw new ProductArchivedException();
         }
+    }
+
+    private function mapUniqueViolation(
+        UniqueConstraintViolationException $e,
+    ): ProductArticleAlreadyTakenException {
+        /** @var ProductArticleAlreadyTakenException $exception */
+        $exception = UniqueViolationMapper::map($e, self::UNIQUE_EXCEPTIONS);
+
+        return $exception;
     }
 }

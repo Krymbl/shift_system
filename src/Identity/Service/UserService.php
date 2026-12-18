@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Service;
 
+use App\Common\Util\UniqueViolationMapper;
 use App\Identity\Dto\UserDto;
 use App\Identity\Dto\UserFirstLoginDto;
 use App\Identity\Dto\UserSaveDto;
@@ -72,6 +73,7 @@ final readonly class UserService
     /**
      * @throws UserPhoneAlreadyTakenException
      * @throws UserDeactivatedException
+     * @throws UserNotFoundException
      */
     public function update(User $user, UserSaveDto $dto): void
     {
@@ -97,6 +99,7 @@ final readonly class UserService
      * @throws UserEmailAlreadyTakenException
      * @throws UserDeactivatedException
      * @throws UserNotFoundException
+     * @throws UserPhoneAlreadyTakenException
      */
     public function updateEmail(User $user, UserUpdateEmailDto $emailDto): void
     {
@@ -168,7 +171,10 @@ final readonly class UserService
         });
     }
 
-    /** Вызывается при удалении профиля внутри транзакции с блокировкой пользователя. */
+    /**
+     * Вызывается при удалении профиля внутри транзакции с блокировкой пользователя.
+     * @throws ForeignKeyConstraintViolationException
+     */
     public function removeProfileRole(User $account, Role $role): void
     {
         $account->removeRole($role);
@@ -265,22 +271,13 @@ final readonly class UserService
         });
     }
 
-    /**
-     * @throws UniqueConstraintViolationException
-     */
     public function mapUniqueViolation(
-        UniqueConstraintViolationException $e
+        UniqueConstraintViolationException $e,
     ): UserEmailAlreadyTakenException|UserPhoneAlreadyTakenException {
-        /**
-         * @var class-string<UserEmailAlreadyTakenException|UserPhoneAlreadyTakenException> $exceptionClass
-         */
-        foreach (self::UNIQUE_EXCEPTIONS as $indexName => $exceptionClass) {
-            if (str_contains($e->getMessage(), $indexName)) {
-                return new $exceptionClass($e);
-            }
-        }
+        /** @var UserEmailAlreadyTakenException|UserPhoneAlreadyTakenException $exception */
+        $exception = UniqueViolationMapper::map($e, self::UNIQUE_EXCEPTIONS);
 
-        throw $e;
+        return $exception;
     }
 
     /**
@@ -313,14 +310,13 @@ final readonly class UserService
      * @throws FirstLoginCodeUnavailableException
      * @throws UserEmailAlreadyTakenException
      * @throws UserPhoneAlreadyTakenException
-     * @throws UniqueConstraintViolationException
      */
     public function createSuperAdmin(UserSaveDto $dto): string
     {
         try {
             return $this->entityManager->wrapInTransaction(function () use ($dto): string {
                 $user = $this->create($dto, Role::SUPER_ADMIN);
-                $this->entityManager->flush();
+                $this->userRepository->flush();
 
                 return $this->issueFirstLoginCode($user->getId());
             });

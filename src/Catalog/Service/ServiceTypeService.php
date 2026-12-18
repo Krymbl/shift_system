@@ -14,6 +14,7 @@ use App\Catalog\Exception\ServiceType\ServiceTypeNameAlreadyTakenException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
 use App\Catalog\Repository\ServiceTypeRepository;
+use App\Common\Util\UniqueViolationMapper;
 use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Service\PositionService;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
@@ -37,7 +38,6 @@ final readonly class ServiceTypeService
 
     /**
      * @throws ServiceTypeNameAlreadyTakenException
-     * @throws UniqueConstraintViolationException
      * @throws PositionArchivedException
      */
     public function create(ServiceTypeSaveDto $dto): ServiceType
@@ -84,7 +84,6 @@ final readonly class ServiceTypeService
     /**
      * @throws ServiceChecklistConflictException
      * @throws ServiceTypeNameAlreadyTakenException
-     * @throws UniqueConstraintViolationException
      * @throws ServiceTypeNotFoundException
      * @throws ServiceTypeArchivedException
      * @throws PositionArchivedException
@@ -241,23 +240,6 @@ final readonly class ServiceTypeService
     }
 
     /**
-     * @throws UniqueConstraintViolationException
-     */
-    private function mapUniqueViolation(UniqueConstraintViolationException $e): ServiceTypeNameAlreadyTakenException
-    {
-        /**
-         * @var class-string<ServiceTypeNameAlreadyTakenException> $exceptionClass
-         */
-        foreach (self::UNIQUE_EXCEPTIONS as $indexName => $exceptionClass) {
-            if (str_contains($e->getMessage(), $indexName)) {
-                return new $exceptionClass($e);
-            }
-        }
-
-        throw $e;
-    }
-
-    /**
      * @throws ServiceTypeArchivedException
      */
     public function ensureNotArchived(ServiceType $serviceType): void
@@ -265,5 +247,14 @@ final readonly class ServiceTypeService
         if ($serviceType->isArchived()) {
             throw new ServiceTypeArchivedException();
         }
+    }
+
+    private function mapUniqueViolation(
+        UniqueConstraintViolationException $e,
+    ): ServiceTypeNameAlreadyTakenException {
+        /** @var ServiceTypeNameAlreadyTakenException $exception */
+        $exception = UniqueViolationMapper::map($e, self::UNIQUE_EXCEPTIONS);
+
+        return $exception;
     }
 }

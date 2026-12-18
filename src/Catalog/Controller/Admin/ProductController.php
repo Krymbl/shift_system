@@ -53,9 +53,6 @@ final class ProductController extends AbstractController
         ]);
     }
 
-    /**
-     * @throws UniqueConstraintViolationException
-     */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
     public function create(Request $request): Response
     {
@@ -81,7 +78,6 @@ final class ProductController extends AbstractController
 
     /**
      * @throws ProductNotFoundException
-     * @throws UniqueConstraintViolationException
      */
     #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
