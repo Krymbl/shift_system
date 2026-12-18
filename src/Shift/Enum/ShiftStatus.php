@@ -15,11 +15,11 @@ enum ShiftStatus: string
     public function getTitle(): string
     {
         return match ($this) {
-            self::REQUESTED => 'Запрошено',
-            self::REJECTED => 'Отклонено',
-            self::OPEN => 'Открыто',
-            self::CLOSED => 'Закрыто',
-            self::FORCED_CLOSED => 'Принудительно закрыто',
+            self::REQUESTED => 'Заявка подана',
+            self::REJECTED => 'Заявка отклонена',
+            self::OPEN => 'Смена открыта',
+            self::CLOSED => 'Смена закрыта',
+            self::FORCED_CLOSED => 'Смена закрыта принудительно',
         };
     }
 }

@@ -8,14 +8,14 @@
     <p>
         Статус: {{ user.deactivatedAt ? 'Деактивирована' : (user.firstLoginPending ? 'Ожидает первого входа' : 'Активна') }}
     </p>
-    {% if not user.deactivatedAt and user.firstLoginPending and is_granted('ROLE_SUPER_ADMIN') %}
+    {% if not user.deactivatedAt and user.firstLoginPending and canIssueCode %}
         {% include 'common/post_action.html.twig' with {
             url: path('admin_user_issue_first_login_code', {id: user.id}),
             token: 'first_login_code_' ~ user.id,
             label: 'Выдать код первого входа'
         } only %}
     {% endif %}
-    {% if app.user.id != user.id %}
+    {% if canChangeStatus %}
         {% set action = user.deactivatedAt ? 'activate' : 'deactivate' %}
         {% include 'common/post_action.html.twig' with {
             url: path('admin_user_change_status', {id: user.id, action: action}),

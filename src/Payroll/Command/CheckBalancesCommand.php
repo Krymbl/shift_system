@@ -19,7 +19,7 @@ final readonly class CheckBalancesCommand
 
     public function __invoke(SymfonyStyle $io): int
     {
-        $rows = $this->ledgerService->findBalanceDiscrepancies();
+        $rows = $this->ledgerService->getBalanceDiscrepancies();
 
         if ($rows === []) {
             $io->success('Балансы совпадают с журналом.');

@@ -13,6 +13,13 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 final class LedgerEntrySaveDto
 {
+    #[Assert\When(
+        expression: 'this.type != null and this.type.value not in ["shift", "task"]',
+        constraints: [new Assert\NotBlank(message: 'Обновите форму операции')],
+    )]
+    #[Assert\Regex(pattern: '/^[a-f0-9]{32}$/D', message: 'Некорректный идентификатор операции')]
+    public ?string $operationId = null;
+
     #[Assert\NotNull(message: 'Укажите сумму')]
     #[Assert\Positive(message: 'Сумма должна быть больше нуля')]
     public ?int $amount = null;
