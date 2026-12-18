@@ -20,8 +20,11 @@ class Location
     private ?int $id = null;
 
     //location_name_lower_uniq
-    #[ORM\Column(type: 'string', length: 255,
-        options: ['comment' => 'Название, уникально без учета регистра, имя закрытой точки не переиспользуется'])]
+    #[ORM\Column(
+        type: 'string',
+        length: 255,
+        options: ['comment' => 'Название, уникально без учета регистра, имя закрытой точки не переиспользуется']
+    )]
     private string $name;
 
     #[ORM\Column(type: 'string', length: 255, options: ['comment' => 'Адрес'])]

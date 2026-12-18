@@ -12,6 +12,10 @@ final class Normalizer
             return null;
         }
 
+        if (!preg_match('/^\+?[\d\s()-]+$/D', $phone)) {
+            return $phone;
+        }
+
         $digits = preg_replace('/\D/', '', $phone);
 
         if ($digits === '') {

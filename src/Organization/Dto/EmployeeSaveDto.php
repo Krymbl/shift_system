@@ -18,6 +18,7 @@ final class EmployeeSaveDto
     {
         $self = new self();
         $self->user = UserSaveDto::fromUser($employee->getUser());
+
         return $self;
     }
 }

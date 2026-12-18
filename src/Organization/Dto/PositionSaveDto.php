@@ -20,6 +20,7 @@ final class PositionSaveDto
     {
         $self = new self();
         $self->name = $position->getName();
+
         return $self;
     }
 }

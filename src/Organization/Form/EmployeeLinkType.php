@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace App\Organization\Form;
 
-use App\Customer\Dto\ClientLinkDto;
 use App\Organization\Dto\EmployeeLinkDto;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\PasswordType;
-use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -18,7 +16,7 @@ final class EmployeeLinkType extends AbstractType
     {
         $builder
             ->add('currentPassword', PasswordType::class, [
-                'label' => 'Текущий пароль учетной записи',
+                'label' => 'Ваш текущий пароль',
                 'attr' => [
                     'class' => 'current-password-input',
                     'placeholder' => 'Пароль',

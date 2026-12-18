@@ -14,9 +14,7 @@ final class EmployeeAssignmentSaveDto
 {
     #[Assert\NotBlank(message: 'Ставка обязательна')]
     #[Assert\GreaterThanOrEqual(value: 0, message: 'Ставка не должна быть отрицательной')]
-    public ?int $hourlyRate = null{
-        set => $value === null ? null : $value * 100;
-    }
+    public ?int $hourlyRate = null;
 
     #[Assert\NotBlank(message: 'Сотрудник обязателен', groups: ['create'])]
     public ?Employee $employee = null;

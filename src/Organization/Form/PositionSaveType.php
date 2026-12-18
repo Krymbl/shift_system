@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Organization\Form;
 
-use App\Organization\Dto\LocationSaveDto;
 use App\Organization\Dto\PositionSaveDto;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;

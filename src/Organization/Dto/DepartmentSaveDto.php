@@ -8,7 +8,6 @@ use App\Organization\Entity\Department;
 use App\Organization\Entity\Location;
 use Symfony\Component\Validator\Constraints as Assert;
 
-//todo обрабатывать уникальность имени
 final class DepartmentSaveDto
 {
     #[Assert\NotBlank(message: 'Название обязательно')]

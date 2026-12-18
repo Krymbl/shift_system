@@ -19,23 +19,35 @@ final class DepartmentSaveType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
+        /** @var DepartmentSaveDto|null $dto */
+        $dto = $options['data'] ?? null;
+        $locationIds = $options['location_ids'];
+
         if ($options['mode'] === 'create') {
             $builder->add('location', EntityType::class, [
+                'attr' => ['class' => 'location-input'],
                 'class' => Location::class,
                 'choice_label' => 'name',
                 'label' => 'Точка',
                 'placeholder' => 'Выберите точку',
                 'invalid_message' => 'Выберите открытую точку из списка',
-                'query_builder' => static fn (LocationRepository $repository): QueryBuilder => $repository
-                    ->createQueryBuilder('l')
-                    ->where('l.closedAt IS NULL')
-                    ->orderBy('l.name', 'ASC'),
+                'query_builder' => static fn (LocationRepository $repository): QueryBuilder =>
+                    $repository->createOpenListQueryBuilder($locationIds),
+            ]);
+        } else {
+            $builder->add('location', TextType::class, [
+                'label' => 'Точка',
+                'mapped' => false,
+                'disabled' => true,
+                'required' => false,
+                'data' => $dto?->location?->getName(),
+                'attr' => ['class' => 'location-input'],
             ]);
         }
 
         $builder->add('name', TextType::class, [
             'label' => 'Название',
-            'attr' => ['maxlength' => 255],
+            'attr' => ['class' => 'name-input', 'maxlength' => 255],
         ]);
     }
 
@@ -44,14 +56,16 @@ final class DepartmentSaveType extends AbstractType
         $resolver->setDefaults([
             'data_class' => DepartmentSaveDto::class,
             'mode' => 'edit',
+            'location_ids' => [],
             'validation_groups' => static fn (Options $options): array =>
-            $options['mode'] === 'create'
-                ? ['Default', 'create']
-                : ['Default'],
+                $options['mode'] === 'create'
+                    ? ['Default', 'create']
+                    : ['Default'],
             'attr' => [
                 'class' => 'department-save-form',
             ],
         ]);
+        $resolver->setAllowedTypes('location_ids', ['null', 'int[]']);
         $resolver->setAllowedValues('mode', ['create', 'edit']);
     }
 }

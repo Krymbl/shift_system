@@ -19,8 +19,11 @@ class Department
     private ?int $id = null;
 
     //department_location_name_active
-    #[ORM\Column(type: 'string', length: 255,
-        options: ['comment' => 'Название, уникально без учёта регистра среди незакрытых отделов этой точки'])]
+    #[ORM\Column(
+        type: 'string',
+        length: 255,
+        options: ['comment' => 'Название, уникально без учёта регистра среди незакрытых отделов этой точки']
+    )]
     private string $name;
 
     #[ORM\ManyToOne(targetEntity: Location::class)]

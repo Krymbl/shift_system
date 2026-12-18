@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Organization\Dto;
 
-use App\Customer\Entity\Client;
 use App\Identity\Enum\Gender;
+use App\Identity\Enum\Role;
 use App\Organization\Entity\Employee;
 
 final class EmployeeDto
 {
     public int $id;
+    public bool $administrator;
     public string $email;
     public string $phone;
     public string $lastName;
@@ -27,6 +28,7 @@ final class EmployeeDto
         $self = new self();
 
         $user = $employee->getUser();
+        $self->administrator = in_array(Role::ADMIN->value, $user->getRoles(), true);
         $self->email = $user->getEmail();
         $self->phone = $user->getPhone();
         $self->lastName = $user->getLastName();

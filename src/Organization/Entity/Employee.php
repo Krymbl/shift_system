@@ -24,8 +24,11 @@ class Employee
     private int $balance = 0;
 
     #[ORM\OneToOne(targetEntity: User::class)]
-    #[ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT',
-        options: ['comment' => 'ВК Пользователь. Учётная запись сотрудника'])]
+    #[ORM\JoinColumn(
+        nullable: false,
+        onDelete: 'RESTRICT',
+        options: ['comment' => 'ВК Пользователь. Учётная запись сотрудника']
+    )]
     private User $user;
 
     #[ORM\Column(type: 'date_immutable', options: ['comment' => 'Дата найма'])]

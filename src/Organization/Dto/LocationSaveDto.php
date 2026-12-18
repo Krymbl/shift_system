@@ -8,7 +8,6 @@ use App\Common\Util\Normalizer;
 use App\Organization\Entity\Location;
 use Symfony\Component\Validator\Constraints as Assert;
 
-//todo обрабатывать уникальность имени
 final class LocationSaveDto
 {
     #[Assert\NotBlank(message: 'Название обязательно')]
@@ -25,8 +24,10 @@ final class LocationSaveDto
     )]
     public ?string $address = null;
 
-    #[Assert\Regex(pattern: '/^\+\d{11,15}$/',
-        message: 'Проверьте номер телефона, например +7 900 255-45-36 или 8 900 255-45-36')]
+    #[Assert\Regex(
+        pattern: '/^\+\d{11,15}$/D',
+        message: 'Проверьте номер телефона, например +7 900 255-45-36 или 8 900 255-45-36'
+    )]
     public ?string $phone = null {
         set => Normalizer::phoneNormalize($value);
     }
