@@ -13,6 +13,7 @@ use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
+/** @extends Voter<string, Task> */
 final class TaskVoter extends Voter
 {
     public const string MANAGE = 'task_manage';

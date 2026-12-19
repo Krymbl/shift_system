@@ -12,6 +12,8 @@ use App\Organization\Entity\Location;
 use App\Shift\Entity\Shift;
 use App\Shift\Enum\ShiftStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -25,6 +27,10 @@ final class ShiftRepository extends ServiceEntityRepository
         parent::__construct($registry, Shift::class);
     }
 
+    /**
+     * @throws ForeignKeyConstraintViolationException
+     * @throws UniqueConstraintViolationException
+     */
     public function save(Shift $shift, bool $flush = true): void
     {
         $this->getEntityManager()->persist($shift);
@@ -34,6 +40,7 @@ final class ShiftRepository extends ServiceEntityRepository
         }
     }
 
+    /** @throws ForeignKeyConstraintViolationException */
     public function remove(Shift $shift, bool $flush = true): void
     {
         $this->getEntityManager()->remove($shift);
@@ -43,6 +50,10 @@ final class ShiftRepository extends ServiceEntityRepository
         }
     }
 
+    /**
+     * @throws ForeignKeyConstraintViolationException
+     * @throws UniqueConstraintViolationException
+     */
     public function flush(): void
     {
         $this->getEntityManager()->flush();
