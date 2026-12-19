@@ -13,8 +13,7 @@ final class EmployeeAssignmentAlreadyExistsException extends AbstractBusinessExc
 
     public function __construct(
         ?\Throwable $previous = null
-    )
-    {
+    ) {
         parent::__construct('Назначение этого сотрудника в этом отделе на эту должность уже существует', $previous);
     }
 }

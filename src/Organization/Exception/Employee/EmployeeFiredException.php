@@ -15,5 +15,4 @@ final class EmployeeFiredException extends AbstractBusinessException
     {
         parent::__construct('Сотрудник уволен', $previous);
     }
-
 }

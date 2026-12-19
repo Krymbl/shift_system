@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Organization\Exception\Employee;
@@ -15,5 +16,4 @@ final class EmployeeHasRelatedDataException extends AbstractBusinessException
     ) {
         parent::__construct('У сотрудника есть связанные данные', $previous);
     }
-
 }

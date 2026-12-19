@@ -8,6 +8,7 @@ use App\Organization\Entity\Position;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -47,8 +48,28 @@ final class PositionRepository extends ServiceEntityRepository
         }
     }
 
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws ForeignKeyConstraintViolationException
+     * @throws UniqueConstraintViolationException
+     */
     public function flush(): void
     {
         $this->getEntityManager()->flush();
+    }
+
+    public function createActiveListQueryBuilder(?Position $currentPosition = null): QueryBuilder
+    {
+        $query = $this->createQueryBuilder('p')
+            ->where('p.archivedAt IS NULL')
+            ->orderBy('p.name', 'ASC')
+            ->addOrderBy('p.id', 'ASC');
+
+        if ($currentPosition?->isArchived()) {
+            $query->orWhere('p.id = :currentId')
+                ->setParameter('currentId', $currentPosition->getId());
+        }
+
+        return $query;
     }
 }

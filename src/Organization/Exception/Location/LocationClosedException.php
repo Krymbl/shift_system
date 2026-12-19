@@ -15,5 +15,4 @@ final class LocationClosedException extends AbstractBusinessException
     {
         parent::__construct('Точка закрыта', $previous);
     }
-
 }

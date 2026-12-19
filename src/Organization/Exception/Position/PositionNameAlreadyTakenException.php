@@ -13,8 +13,7 @@ final class PositionNameAlreadyTakenException extends AbstractBusinessException
 
     public function __construct(
         ?\Throwable $previous = null
-    )
-    {
+    ) {
         parent::__construct('Должность с таким названием уже существует', $previous);
     }
 }

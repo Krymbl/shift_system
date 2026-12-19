@@ -12,11 +12,14 @@ use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
+/** @extends Voter<string, Location> */
 final class LocationVoter extends Voter
 {
     public const string MANAGE = 'manage_location';
 
-    public function __construct(private readonly EmployeeAssignmentService $assignments)
+    public function __construct(
+        private readonly EmployeeAssignmentService $assignments
+    )
     {
     }
 

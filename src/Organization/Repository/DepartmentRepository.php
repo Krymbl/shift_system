@@ -11,6 +11,7 @@ use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\Query;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -64,30 +65,75 @@ final class DepartmentRepository extends ServiceEntityRepository
 
         if ($lockMode !== null) {
             $query->setLockMode($lockMode)
-                ->setHint(Query::HINT_REFRESH, true); //обновить поля объектов значениями из результата запроса
+                ->setHint(Query::HINT_REFRESH, true);
         }
 
         return $query->getOneOrNullResult();
     }
 
     /**
-     * С жадной подгрузкой Location
+     * @param list<int>|null $locationIds null — все точки, [] — ни одной
      * @return list<Department>
      */
-    public function findAllWithLocation(): array
+    public function findAllByLocationIds(?array $locationIds): array
     {
-        return $this->createQueryBuilder('d')
-            ->innerJoin('d.location', 'l')
-            ->addSelect('l')
-            ->orderBy('d.name', 'ASC')
-            ->addOrderBy('l.name', 'ASC')
-            ->addOrderBy('d.id', 'ASC')
+        if ($locationIds === []) {
+            return [];
+        }
+
+        return $this->createListQueryBuilder($locationIds)
             ->getQuery()
             ->getResult();
     }
 
+    public function createListQueryBuilder(?array $locationIds): QueryBuilder
+    {
+        $query = $this->createQueryBuilder('d')
+            ->innerJoin('d.location', 'l')
+            ->addSelect('l')
+            ->orderBy('d.name', 'ASC')
+            ->addOrderBy('l.name', 'ASC')
+            ->addOrderBy('d.id', 'ASC');
+
+        if ($locationIds !== null) {
+            $query->andWhere('l.id IN (:locations)')
+                ->setParameter('locations', $locationIds);
+        }
+
+        return $query;
+    }
+
+    /** @return list<Department> */
+    public function findOpenByLocation(Location $location, ?LockMode $lockMode = null): array
+    {
+        $query = $this->createQueryBuilder('d')
+            ->where('d.location = :location AND d.closedAt IS NULL')
+            ->setParameter('location', $location)
+            ->orderBy('d.id', 'ASC')
+            ->getQuery();
+
+        if ($lockMode !== null) {
+            $query->setLockMode($lockMode)
+                ->setHint(Query::HINT_REFRESH, true);
+        }
+
+        return $query->getResult();
+    }
+
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws ForeignKeyConstraintViolationException
+     * @throws UniqueConstraintViolationException
+     */
     public function flush(): void
     {
         $this->getEntityManager()->flush();
+    }
+
+    /** @param list<int>|null $locationIds */
+    public function createOpenListQueryBuilder(?array $locationIds): QueryBuilder
+    {
+        return $this->createListQueryBuilder($locationIds)
+            ->andWhere('d.closedAt IS NULL AND l.closedAt IS NULL');
     }
 }

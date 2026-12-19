@@ -13,8 +13,7 @@ final class LocationNameAlreadyTakenException extends AbstractBusinessException
 
     public function __construct(
         ?\Throwable $previous = null
-    )
-    {
+    ) {
         parent::__construct('Точка с таким названием уже существует', $previous);
     }
 }

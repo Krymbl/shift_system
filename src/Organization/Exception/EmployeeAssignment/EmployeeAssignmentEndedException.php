@@ -15,5 +15,4 @@ final class EmployeeAssignmentEndedException extends AbstractBusinessException
     {
         parent::__construct('Назначение окончено', $previous);
     }
-
 }

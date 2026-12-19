@@ -15,5 +15,4 @@ final class PositionArchivedException extends AbstractBusinessException
     {
         parent::__construct('Должность архивирована', $previous);
     }
-
 }
