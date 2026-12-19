@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shift\Entity;
 
-use App\Common\Traits\TimestampableTrait;
+use App\Common\Trait\TimestampableTrait;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Employee;
 use App\Organization\Entity\EmployeeAssignment;
@@ -12,7 +12,7 @@ use App\Shift\Enum\ShiftStatus;
 use App\Shift\Repository\ShiftRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-//shift_one_active_per_employee - в миграции
+// shift_employee_active_uniq — частичный уникальный индекс в миграции
 #[ORM\Entity(repositoryClass: ShiftRepository::class)]
 #[ORM\Table(options: ['comment' => 'Смены'])]
 #[ORM\HasLifecycleCallbacks]
