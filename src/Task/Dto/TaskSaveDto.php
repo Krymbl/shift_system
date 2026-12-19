@@ -41,7 +41,7 @@ final class TaskSaveDto
 
     #[Assert\NotBlank(message: 'Оплата сотруднику обязательна')]
     #[Assert\PositiveOrZero(message: 'Оплата не может быть отрицательной')]
-    #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 руб.')]
+    #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 рублей')]
     public ?int $employeePay = null;
 
     #[Assert\When(
@@ -51,7 +51,7 @@ final class TaskSaveDto
         otherwise: [new Assert\NotNull(message: 'Укажите цену для клиента')],
     )]
     #[Assert\PositiveOrZero(message: 'Цена не может быть отрицательной')]
-    #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 руб.')]
+    #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 рублей')]
     public ?int $clientPrice = null;
 
     /** @var list<TaskChecklistItemSaveDto> */

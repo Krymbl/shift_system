@@ -6,6 +6,7 @@ namespace App\Task\Repository;
 
 use App\Task\Entity\TaskChecklistItem;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -36,6 +37,10 @@ final class TaskChecklistItemRepository extends ServiceEntityRepository
         }
     }
 
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws ForeignKeyConstraintViolationException
+     */
     public function flush(): void
     {
         $this->getEntityManager()->flush();

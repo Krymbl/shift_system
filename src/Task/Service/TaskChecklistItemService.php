@@ -9,20 +9,15 @@ use App\Task\Dto\TaskChecklistItemSaveDto;
 use App\Task\Entity\Task;
 use App\Task\Entity\TaskChecklistItem;
 use App\Task\Enum\TaskStatus;
-use App\Task\Exception\Task\TaskNotFoundException;
 use App\Task\Exception\TaskChecklistItem\TaskChecklistItemNotFoundException;
 use App\Task\Exception\TaskChecklistItem\TaskChecklistItemUpdateNotAllowedException;
 use App\Task\Repository\TaskChecklistItemRepository;
-use App\Task\Repository\TaskRepository;
 use Doctrine\DBAL\LockMode;
-use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class TaskChecklistItemService
 {
     public function __construct(
         private TaskChecklistItemRepository $repository,
-        private TaskRepository $taskRepository,
-        private EntityManagerInterface $entityManager,
     ) {
     }
 
@@ -43,41 +38,29 @@ final readonly class TaskChecklistItemService
         }
     }
 
-    public function check(int $taskId, int $itemId, User $user): void
+    public function hasUncheckedItems(Task $task): bool
     {
-        $this->entityManager->wrapInTransaction(function () use ($taskId, $itemId, $user): void {
-            $item = $this->getItemForMark($taskId, $itemId);
-            if (!$item->isChecked()) {
-                $item->check($user);
-            }
-        });
-    }
-
-    public function uncheck(int $taskId, int $itemId): void
-    {
-        $this->entityManager->wrapInTransaction(function () use ($taskId, $itemId): void {
-            $this->getItemForMark($taskId, $itemId)->uncheck();
-        });
+        return $this->repository->count(['task' => $task, 'checkedAt' => null]) > 0;
     }
 
     /**
      * @throws TaskChecklistItemUpdateNotAllowedException
-     * @throws TaskNotFoundException
      * @throws TaskChecklistItemNotFoundException
      */
-    private function getItemForMark(int $taskId, int $itemId): TaskChecklistItem
+    public function setChecked(Task $task, int $itemId, User $user, bool $checked): void
     {
-        $task = $this->taskRepository->find($taskId, LockMode::PESSIMISTIC_WRITE) ?? throw new TaskNotFoundException();
         $item = $this->repository->find($itemId, LockMode::PESSIMISTIC_WRITE);
-        if ($item === null || $item->getTask()->getId() !== $taskId) {
+        if ($item === null || $item->getTask()->getId() !== $task->getId()) {
             throw new TaskChecklistItemNotFoundException();
         }
-
         if ($task->getStatus() !== TaskStatus::IN_PROGRESS) {
             throw new TaskChecklistItemUpdateNotAllowedException('Менять отметки можно только у задачи в работе');
         }
-
-        return $item;
+        if ($checked && !$item->isChecked()) {
+            $item->check($user);
+        } elseif (!$checked) {
+            $item->uncheck();
+        }
     }
 
     public function delete(TaskChecklistItem $item): void

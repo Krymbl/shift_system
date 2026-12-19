@@ -199,7 +199,7 @@ final class TaskSaveType extends AbstractType
     {
         $resolver->setDefaults([
             'data_class' => TaskSaveDto::class,
-            'invalid_message' => 'Некорректные данные задачи. Обновите страницу и повторите ввод.',
+            'invalid_message' => 'Некорректные данные задачи. Обновите страницу и повторите ввод',
             'is_create' => true,
             'location_ids' => [],
             'validation_groups' => static fn(FormInterface $form): array => $form->getConfig(
