@@ -255,7 +255,7 @@ final readonly class UserService
     public function setInitialPassword(UserFirstLoginDto $dto): void
     {
         $this->entityManager->wrapInTransaction(function () use ($dto): void {
-            $user = $this->userRepository->findByEmail($dto->email)
+            $user = $this->userRepository->findByEmail($dto->email, LockMode::PESSIMISTIC_WRITE)
                 ?? throw new InvalidFirstLoginCodeException();
 
             $parts = explode(':', $user->getPassword());

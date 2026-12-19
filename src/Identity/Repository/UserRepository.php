@@ -62,15 +62,19 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
         return $this->findOneBy(['email' => mb_strtolower(trim($identifier))]);
     }
 
-    public function findByEmail(string $email): ?User
+    public function findByEmail(string $email, ?LockMode $lockMode = null): ?User
     {
-        return $this->createQueryBuilder('u')
+        $query = $this->createQueryBuilder('u')
             ->where('u.email = :email')
             ->setParameter('email', mb_strtolower(trim($email)))
-            ->getQuery()
-            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
-            ->setHint(Query::HINT_REFRESH, true)
-            ->getOneOrNullResult();
+            ->getQuery();
+
+        if ($lockMode !== null) {
+            $query->setLockMode($lockMode)
+                ->setHint(Query::HINT_REFRESH, true);
+        }
+
+        return $query->getOneOrNullResult();
     }
 
     /**
@@ -86,7 +90,11 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
         $originalHash = $user->getPassword();
         $this->getEntityManager()->wrapInTransaction(function () use ($user, $originalHash, $newHashedPassword): void {
             $lockedUser = $this->find($user->getId(), LockMode::PESSIMISTIC_WRITE);
-            if ($lockedUser === null || $lockedUser->isDeactivated() || !hash_equals($originalHash, $lockedUser->getPassword())) {
+            if (
+                $lockedUser === null
+                || $lockedUser->isDeactivated()
+                || !hash_equals($originalHash, $lockedUser->getPassword())
+            ) {
                 throw new BadCredentialsException();
             }
             $lockedUser->setPassword($newHashedPassword);

@@ -65,7 +65,6 @@ final class ServiceTypeRepository extends ServiceEntityRepository
     }
 
     /**
-     * С жадной подгрузкой
      * @return list<ServiceType>
      */
     public function findAllWithChecklistItems(): array

@@ -51,9 +51,6 @@ final class ClientRepository extends ServiceEntityRepository
         }
     }
 
-    /**
-     * С жадной подгрузкой юзера
-     */
     public function findByIdWithUser(int $id, ?LockMode $lockMode = null): ?Client
     {
         $query = $this->createQueryBuilder('c')
@@ -65,7 +62,7 @@ final class ClientRepository extends ServiceEntityRepository
 
         if ($lockMode !== null) {
             $query->setLockMode($lockMode)
-                ->setHint(Query::HINT_REFRESH, true); //обновить поля объектов значениями из результата запроса
+                ->setHint(Query::HINT_REFRESH, true);
         }
 
         return $query->getOneOrNullResult();
@@ -76,7 +73,9 @@ final class ClientRepository extends ServiceEntityRepository
      */
     public function findAllWithUser(): array
     {
-        return $this->createListQueryBuilder()->getQuery()->getResult();
+        return $this->createListQueryBuilder()
+            ->getQuery()
+            ->getResult();
     }
 
     public function createListQueryBuilder(): QueryBuilder

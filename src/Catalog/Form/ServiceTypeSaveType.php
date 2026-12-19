@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Catalog\Form;
 
 use App\Catalog\Dto\ServiceTypeSaveDto;
-use App\Common\Form\Listener\MoneyPrecisionListener;
+use App\Common\Form\KopeckType;
 use App\Organization\Entity\Position;
 use App\Organization\Repository\PositionRepository;
 use Doctrine\ORM\QueryBuilder;
@@ -15,11 +15,9 @@ use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
-use Symfony\Component\Form\Extension\Core\Type\MoneyType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\FormBuilderInterface;
-use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 final class ServiceTypeSaveType extends AbstractType
@@ -56,38 +54,20 @@ final class ServiceTypeSaveType extends AbstractType
                     'data-action' => 'change->service-price#toggle',
                 ],
             ])
-            ->add('clientPrice', MoneyType::class, [
-                'currency' => 'RUB',
-                'divisor' => 100,
-                'input' => 'integer',
-                'scale' => 2,
-                'html5' => true,
+            ->add('clientPrice', KopeckType::class, [
                 'label' => 'Цена для клиента, руб.',
-                'invalid_message' => 'Введите сумму с точностью до копеек',
                 'required' => false,
                 'attr' => [
                     'class' => 'client-price-input',
                     'data-service-price-target' => 'price',
                     'placeholder' => 'Введите цену в рублях',
-                    'min' => 0.01,
-                    'max' => 100000,
-                    'step' => 0.01,
                 ],
             ])
-            ->add('employeePay', MoneyType::class, [
-                'currency' => 'RUB',
-                'divisor' => 100,
-                'input' => 'integer',
-                'scale' => 2,
-                'html5' => true,
+            ->add('employeePay', KopeckType::class, [
                 'label' => 'Оплата сотруднику, руб.',
-                'invalid_message' => 'Введите сумму с точностью до копеек',
                 'attr' => [
                     'class' => 'employee-pay-input',
                     'placeholder' => 'Введите оплату в рублях',
-                    'min' => 0,
-                    'max' => 100000,
-                    'step' => 0.01,
                 ],
             ])
             ->add('durationMinutes', IntegerType::class, [
@@ -145,10 +125,6 @@ final class ServiceTypeSaveType extends AbstractType
                     'data-controller' => 'checklist'
                 ],
             ]);
-
-        foreach (['clientPrice', 'employeePay'] as $field) {
-            $builder->get($field)->addEventListener(FormEvents::PRE_SUBMIT, new MoneyPrecisionListener());
-        }
     }
 
     public function configureOptions(OptionsResolver $resolver): void

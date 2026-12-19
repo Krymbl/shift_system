@@ -6,14 +6,12 @@ namespace App\Catalog\Form;
 
 use App\Catalog\Dto\ProductSaveDto;
 use App\Catalog\Enum\ProductUnit;
-use App\Common\Form\Listener\MoneyPrecisionListener;
+use App\Common\Form\KopeckType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
-use Symfony\Component\Form\Extension\Core\Type\MoneyType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
-use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 final class ProductSaveType extends AbstractType
@@ -39,20 +37,11 @@ final class ProductSaveType extends AbstractType
                     'maxlength' => 2000,
                 ],
             ])
-            ->add('price', MoneyType::class, [
-                'currency' => 'RUB',
-                'divisor' => 100,
-                'input' => 'integer',
-                'scale' => 2,
-                'html5' => true,
+            ->add('price', KopeckType::class, [
                 'label' => 'Цена за единицу, руб.',
-                'invalid_message' => 'Введите сумму с точностью до копеек',
                 'attr' => [
                     'class' => 'price-input',
                     'placeholder' => 'Введите цену в рублях',
-                    'min' => 0,
-                    'max' => 100000,
-                    'step' => 0.01,
                 ],
             ])
             ->add('unit', EnumType::class, [
@@ -72,8 +61,6 @@ final class ProductSaveType extends AbstractType
                     'placeholder' => 'Введите артикул',
                 ],
             ]);
-
-        $builder->get('price')->addEventListener(FormEvents::PRE_SUBMIT, new MoneyPrecisionListener());
     }
 
     public function configureOptions(OptionsResolver $resolver): void
