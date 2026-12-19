@@ -151,7 +151,7 @@ final readonly class ProductService
     /** @return list<Product> */
     public function getAll(): array
     {
-        return $this->repository->findBy([], ['name' => 'ASC', 'id' => 'ASC']);
+        return $this->repository->findAll();
     }
 
     /**

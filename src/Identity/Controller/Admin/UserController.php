@@ -68,6 +68,8 @@ final class UserController extends AbstractController
 
         return $this->render('identity/admin/user/index.html.twig', [
             'user' => UserDto::fromUser($user),
+            'canLinkEmployee' => $this->isGranted(UserVoter::LINK_EMPLOYEE, $user),
+            'canLinkClient' => $this->isGranted(UserVoter::LINK_CLIENT, $user),
             'canIssueCode' => $this->isGranted(UserVoter::ISSUE_FIRST_LOGIN_CODE, $user),
             'canChangeStatus' => $this->isGranted(
                 $user->isDeactivated() ? UserVoter::ACTIVATE : UserVoter::DEACTIVATE,

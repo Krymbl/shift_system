@@ -64,6 +64,15 @@ final class ServiceTypeRepository extends ServiceEntityRepository
             ->getOneOrNullResult();
     }
 
+    /** @return list<ServiceType> */
+    public function findAll(): array
+    {
+        return $this->findBy([], [
+            'name' => 'ASC',
+            'id' => 'ASC',
+        ]);
+    }
+
     /**
      * @return list<ServiceType>
      */

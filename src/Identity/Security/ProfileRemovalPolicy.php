@@ -19,13 +19,13 @@ final readonly class ProfileRemovalPolicy
             return false;
         }
 
-        if (in_array(Role::SUPER_ADMIN->value, $actor->getRoles(), true)) {
+        if ($actor->isSuperAdmin()) {
             return true;
         }
 
-        return in_array(Role::ADMIN->value, $actor->getRoles(), true)
-            && !in_array(Role::SUPER_ADMIN->value, $account->getRoles(), true)
-            && !in_array(Role::ADMIN->value, $account->getRoles(), true)
-            && in_array($role->value, $account->getRoles(), true);
+        return $actor->isAdmin()
+            && !$account->isSuperAdmin()
+            && !$account->isAdmin()
+            && $account->hasRole($role);
     }
 }

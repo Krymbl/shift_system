@@ -44,8 +44,8 @@ final class Version20261104163137 extends AbstractMigration
         $this->addSql("COMMENT ON INDEX IDX_A812F46EDD842E46 IS 'Назначения на должность. Нужен, чтобы не архивировать должность с действующими назначениями'");
         $this->addSql("COMMENT ON INDEX IDX_A812F46EAE80F5DF IS 'Назначения отдела. Нужен при закрытии отдела и для списка его сотрудников'");
 
-        $this->addSql('ALTER TABLE employee_assignment ADD CONSTRAINT employee_assignment_hourly_rate_check CHECK (hourly_rate >= 0)');
-        $this->addSql("COMMENT ON CONSTRAINT employee_assignment_hourly_rate_check ON employee_assignment IS 'Ставка неотрицательная. Ноль допустим, например для админа'");
+        $this->addSql('ALTER TABLE employee_assignment ADD CONSTRAINT employee_assignment_hourly_rate_check CHECK (hourly_rate BETWEEN 0 AND 100000000)');
+        $this->addSql("COMMENT ON CONSTRAINT employee_assignment_hourly_rate_check ON employee_assignment IS 'Ставка от 0 до 1 000 000 рублей в час включительно'");
 
         $this->addSql('ALTER TABLE employee_assignment ADD CONSTRAINT employee_assignment_started_at_check CHECK (started_at <= CURRENT_DATE)');
         $this->addSql("COMMENT ON CONSTRAINT employee_assignment_started_at_check ON employee_assignment IS 'Назначение не начинается в будущем'");

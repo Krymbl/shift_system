@@ -52,8 +52,8 @@ final class Version20261104164953 extends AbstractMigration
         $this->addSql("ALTER TABLE shift ADD CONSTRAINT shift_status_check CHECK (status IN ('requested', 'rejected', 'open', 'closed', 'forced_closed'))");
         $this->addSql("COMMENT ON CONSTRAINT shift_status_check ON shift IS 'Список статусов смены, дублирует PHP enum ShiftStatus'");
 
-        $this->addSql('ALTER TABLE shift ADD CONSTRAINT shift_hourly_rate_check CHECK (hourly_rate >= 0)');
-        $this->addSql("COMMENT ON CONSTRAINT shift_hourly_rate_check ON shift IS 'Снимок ставки неотрицательный. Ноль допустим, например для админа'");
+        $this->addSql('ALTER TABLE shift ADD CONSTRAINT shift_hourly_rate_check CHECK (hourly_rate BETWEEN 0 AND 100000000)');
+        $this->addSql("COMMENT ON CONSTRAINT shift_hourly_rate_check ON shift IS 'Снимок ставки от 0 до 1 000 000 рублей в час включительно'");
 
         $this->addSql('ALTER TABLE shift ADD CONSTRAINT shift_closed_at_check CHECK (closed_at IS NULL OR closed_at >= opened_at)');
         $this->addSql("COMMENT ON CONSTRAINT shift_closed_at_check ON shift IS 'Закрытие не раньше открытия. Нестрого: точность колонок — секунда'");

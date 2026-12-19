@@ -49,6 +49,15 @@ final class ProductRepository extends ServiceEntityRepository
         }
     }
 
+    /** @return list<Product> */
+    public function findAll(): array
+    {
+        return $this->findBy([], [
+            'name' => 'ASC',
+            'id' => 'ASC',
+        ]);
+    }
+
     public function isUsedInWorkOrders(Product $product): bool
     {
         return $this->getEntityManager()->createQueryBuilder()

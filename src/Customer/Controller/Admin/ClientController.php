@@ -22,6 +22,7 @@ use App\Identity\Exception\UserEmailAlreadyTakenException;
 use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Exception\UserPhoneAlreadyTakenException;
 use App\Identity\Service\UserService;
+use App\Identity\Voter\UserVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
@@ -123,10 +124,16 @@ final class ClientController extends AbstractController
         ]);
     }
 
-    /** @throws UserNotFoundException */
+    /**
+     * @throws AccessDeniedException
+     * @throws UserNotFoundException
+     */
     #[Route(path: '/link/{userId}', name: 'link', requirements: ['userId' => '\d+'], methods: ['GET', 'POST'])]
     public function link(int $userId, Request $request): Response
     {
+        $user = $this->userService->getById($userId);
+        $this->denyAccessUnlessGranted(UserVoter::LINK_CLIENT, $user);
+
         $dto = new ClientLinkDto();
         $form = $this->createForm(ClientLinkType::class, $dto);
         $form->handleRequest($request);
@@ -144,7 +151,7 @@ final class ClientController extends AbstractController
 
         return $this->render('customer/admin/client/link.html.twig', [
             'form' => $form,
-            'user' => UserDto::fromUser($this->userService->getById($userId)),
+            'user' => UserDto::fromUser($user),
         ]);
     }
 

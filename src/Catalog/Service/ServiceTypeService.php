@@ -246,7 +246,7 @@ final readonly class ServiceTypeService
     {
         return $withChecklistItems
             ? $this->repository->findAllWithChecklistItems()
-            : $this->repository->findBy([], ['name' => 'ASC', 'id' => 'ASC']);
+            : $this->repository->findAll();
     }
 
     /**

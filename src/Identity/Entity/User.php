@@ -176,9 +176,34 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
         $this->roles = array_values(array_unique($values));
     }
 
+    public function hasRole(Role $role): bool
+    {
+        return $role === Role::USER || in_array($role->value, $this->roles, true);
+    }
+
+    public function isClient(): bool
+    {
+        return $this->hasRole(Role::CLIENT);
+    }
+
+    public function isEmployee(): bool
+    {
+        return $this->hasRole(Role::EMPLOYEE);
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasRole(Role::ADMIN);
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasRole(Role::SUPER_ADMIN);
+    }
+
     public function addRole(Role $role): void
     {
-        if ($role !== Role::USER && !in_array($role->value, $this->roles, true)) {
+        if (!$this->hasRole($role)) {
             $this->roles[] = $role->value;
         }
     }
