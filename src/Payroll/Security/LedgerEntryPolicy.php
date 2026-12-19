@@ -5,14 +5,33 @@ declare(strict_types=1);
 namespace App\Payroll\Security;
 
 use App\Identity\Entity\User;
+use App\Organization\Entity\Employee;
+use App\Organization\Service\EmployeeAssignmentService;
 use App\Payroll\Enum\LedgerEntryType;
 
 final readonly class LedgerEntryPolicy
 {
+    public function __construct(
+        private EmployeeAssignmentService $assignments,
+    ) {
+    }
+
     public function canManage(User $actor): bool
     {
         return !$actor->isDeactivated()
             && ($actor->isAdmin() || $actor->isSuperAdmin());
+    }
+
+    public function canCreateForEmployee(User $actor, Employee $employee): bool
+    {
+        $locationIds = $this->assignments->getAccessibleLocationIds($actor);
+        if ($locationIds === null) {
+            return true;
+        }
+
+        return $locationIds !== []
+            && !$employee->isFired()
+            && $this->assignments->hasEmployeeAtLocations($employee, $locationIds);
     }
 
     public function canCreate(User $actor, LedgerEntryType $type): bool

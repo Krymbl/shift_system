@@ -8,7 +8,6 @@ use App\Common\Util\UniqueViolationMapper;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Employee;
 use App\Organization\Exception\Employee\EmployeeNotFoundException;
-use App\Organization\Service\EmployeeAssignmentService;
 use App\Organization\Service\EmployeeService;
 use App\Payroll\Dto\LedgerEntrySaveDto;
 use App\Payroll\Entity\LedgerEntry;
@@ -40,7 +39,6 @@ final readonly class LedgerEntryService
     public function __construct(
         private LedgerEntryRepository $repository,
         private LedgerEntryPolicy $policy,
-        private EmployeeAssignmentService $assignments,
         private EmployeeService $employeeService,
         private ValidatorInterface $validator,
         private EntityManagerInterface $entityManager,
@@ -69,11 +67,12 @@ final readonly class LedgerEntryService
                 lockMode: LockMode::PESSIMISTIC_WRITE
             );
 
-            if ($createdBy !== null && $type !== LedgerEntryType::PAYOUT) {
-                $locationIds = $this->assignments->getAccessibleLocationIds($createdBy);
-                if ($this->employeeService->getAllByLocationIds($locationIds, $employee->getId()) === []) {
-                    throw new LedgerEntryCreationNotAllowedException();
-                }
+            if (
+                $createdBy !== null
+                && $type !== LedgerEntryType::PAYOUT
+                && !$this->policy->canCreateForEmployee($createdBy, $employee)
+            ) {
+                throw new LedgerEntryCreationNotAllowedException();
             }
 
             if ($this->repository->findOneBy(['operationId' => $dto->operationId]) !== null) {

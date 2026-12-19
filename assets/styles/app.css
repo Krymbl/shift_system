@@ -1,6 +1,5 @@
 * {
     box-sizing: border-box;
-
 }
 
 body {
@@ -16,7 +15,7 @@ nav {
     flex-wrap: wrap;
     align-items: center;
     gap: 1rem;
-    padding-bottom: .75rem;
+    padding-bottom: 0.75rem;
     border-bottom: 1px solid #ddd;
 }
 
@@ -28,17 +27,21 @@ a {
     color: #195895;
 }
 
-form > div, label {
-    margin-block: .6rem;
+form > div,
+label {
+    margin-block: 0.6rem;
 }
 
 label {
     display: block;
 }
 
-input, select, textarea, button {
+input,
+select,
+textarea,
+button {
     max-width: 100%;
-    padding: .35rem .5rem;
+    padding: 0.35rem 0.5rem;
     font: inherit;
 }
 
@@ -51,7 +54,7 @@ dt {
 }
 
 dd {
-    margin: 0 0 .6rem;
+    margin: 0 0 0.6rem;
 }
 
 [role="alert"] {

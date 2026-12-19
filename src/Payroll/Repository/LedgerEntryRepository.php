@@ -78,7 +78,7 @@ final class LedgerEntryRepository extends ServiceEntityRepository
             ->leftJoin(LedgerEntry::class, 'le', Join::ON, 'le.employee = e')
             ->groupBy('e.id', 'e.balance')
             ->having('e.balance <> ' . $journal)
-            ->setParameter('negativeTypes', array_column($negativeTypes, 'value'))
+            ->setParameter('negativeTypes', $negativeTypes)
             ->orderBy('e.id', 'ASC')
             ->getQuery()
             ->getArrayResult();

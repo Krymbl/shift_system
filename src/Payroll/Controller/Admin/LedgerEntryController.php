@@ -57,21 +57,24 @@ final class LedgerEntryController extends AbstractController
             default => throw $this->createNotFoundException('Неизвестное действие'),
         };
 
-        $employeeId = $mode === 'correction' && $request->query->has('employeeId')
-            ? $request->query->getInt('employeeId')
-            : null;
-        $locationIds = $this->assignments->getAccessibleLocationIds($user);
-        $employees = $this->employeeService->getAllByLocationIds($locationIds, $employeeId);
-        if ($mode === 'correction') {
-            if ($employeeId === null) {
+        $options = ['mode' => $mode];
+        if ($mode === 'correction' && $request->query->has('employeeId')) {
+            $employee = $this->employeeService->getById($request->query->getInt('employeeId'));
+            $this->denyAccessUnlessGranted(LedgerEntryVoter::CREATE_FOR_EMPLOYEE, $employee);
+            $dto->employee = $employee;
+        } else {
+            $locationIds = $this->assignments->getAccessibleLocationIds($user);
+            $employees = $this->employeeService->getAllByLocationIds($locationIds);
+            if ($mode === 'correction') {
                 return $this->render('payroll/admin/ledger_entry/choose_employee.html.twig', [
-                    'employees' => $employees
+                    'employees' => $employees,
                 ]);
             }
-            $dto->employee = $employees[0] ?? throw $this->createAccessDeniedException();
+
+            $options['employees'] = $employees;
         }
 
-        $form = $this->createForm(LedgerEntrySaveType::class, $dto, ['mode' => $mode, 'employees' => $employees]);
+        $form = $this->createForm(LedgerEntrySaveType::class, $dto, $options);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
