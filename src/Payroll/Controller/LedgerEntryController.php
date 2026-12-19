@@ -7,31 +7,28 @@ namespace App\Payroll\Controller;
 use App\Identity\Entity\User;
 use App\Organization\Exception\Employee\EmployeeNotFoundException;
 use App\Organization\Service\EmployeeService;
-use App\Payroll\Enum\LedgerEntryType;
 use App\Payroll\Dto\LedgerEntrySaveDto;
-use App\Payroll\Exception\LedgerEntry\LedgerEntryCreationNotAllowedException;
-use App\Payroll\Exception\LedgerEntry\LedgerEntryNotFoundException;
-use App\Payroll\Exception\LedgerEntry\LedgerEntryShiftAlreadyRecordedException;
-use App\Payroll\Exception\LedgerEntry\LedgerEntryTaskAlreadyRecordedException;
-use App\Payroll\Exception\LedgerEntry\LedgerEntryInvalidException;
-use Symfony\Component\Form\FormError;
+use App\Payroll\Enum\LedgerEntryType;
+use App\Payroll\Exception\LedgerEntryInvalidException;
+use App\Payroll\Exception\LedgerEntryNotFoundException;
 use App\Payroll\Form\LedgerEntrySaveType;
+use App\Payroll\Voter\LedgerEntryVoter;
 use App\Payroll\Service\LedgerEntryService;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
-#[Route('/ledger-entry', name: 'ledger-entry_')]
+#[Route(path: '/ledger-entry', name: 'ledger-entry_')]
 final class LedgerEntryController extends AbstractController
 {
     public function __construct(
         private readonly LedgerEntryService $service,
         private readonly EmployeeService $employeeService,
-    )
-    {
+    ) {
     }
 
     /**
@@ -54,7 +51,7 @@ final class LedgerEntryController extends AbstractController
     #[Route(path: '/mylist', name: 'my_list', methods: ['GET'])]
     public function myList(#[CurrentUser] User $user): Response
     {
-        $ledgers = $this->service->getAll($user);
+        $ledgers = $this->service->getAllByUser($user);
 
         return $this->render('payroll/ledger-entry/list.html.twig', [
             'ledgers' => $ledgers,
@@ -62,12 +59,13 @@ final class LedgerEntryController extends AbstractController
     }
 
     /**
-     * @throws LedgerEntryCreationNotAllowedException
+     * @throws AccessDeniedException
      * @throws EmployeeNotFoundException
      */
-    #[Route('/create/payout', name: 'create_payout', methods: ['GET', 'POST'])]
+    #[Route(path: '/create/payout', name: 'create_payout', methods: ['GET', 'POST'])]
     public function createPayout(Request $request, #[CurrentUser] User $user): Response
     {
+        $this->denyAccessUnlessGranted(LedgerEntryVoter::CREATE, LedgerEntryType::PAYOUT);
         $dto = new LedgerEntrySaveDto();
         $dto->type = LedgerEntryType::PAYOUT;
         $dto->employee = $this->employeeService->getByUserId($user->getId());
@@ -77,6 +75,7 @@ final class LedgerEntryController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
+                /** @noinspection PhpUnhandledExceptionInspection */
                 $this->service->create($dto, $user);
                 $this->addFlash('success', 'Выплата создана');
 

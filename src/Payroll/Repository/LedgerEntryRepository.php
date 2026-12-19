@@ -48,6 +48,15 @@ final class LedgerEntryRepository extends ServiceEntityRepository
         $this->getEntityManager()->flush();
     }
 
+    /** @return list<LedgerEntry> */
+    public function findAll(): array
+    {
+        return $this->findBy([], [
+            'createdAt' => 'DESC',
+            'id' => 'DESC',
+        ]);
+    }
+
     /**
      * @return list<array{employee_id: int, balance: string, journal: string}>
      */

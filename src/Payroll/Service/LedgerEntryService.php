@@ -6,9 +6,9 @@ namespace App\Payroll\Service;
 
 use App\Common\Util\UniqueViolationMapper;
 use App\Identity\Entity\User;
-use App\Identity\Enum\Role;
 use App\Organization\Entity\Employee;
 use App\Organization\Exception\Employee\EmployeeNotFoundException;
+use App\Organization\Service\EmployeeAssignmentService;
 use App\Organization\Service\EmployeeService;
 use App\Payroll\Dto\LedgerEntrySaveDto;
 use App\Payroll\Entity\LedgerEntry;
@@ -40,6 +40,7 @@ final readonly class LedgerEntryService
     public function __construct(
         private LedgerEntryRepository $repository,
         private LedgerEntryPolicy $policy,
+        private EmployeeAssignmentService $assignments,
         private EmployeeService $employeeService,
         private ValidatorInterface $validator,
         private EntityManagerInterface $entityManager,
@@ -68,11 +69,11 @@ final readonly class LedgerEntryService
                 lockMode: LockMode::PESSIMISTIC_WRITE
             );
 
-            if (
-                $createdBy !== null && $dto->type !== LedgerEntryType::PAYOUT
-                && $this->getPayrollEmployees($createdBy, $employee->getId()) === []
-            ) {
-                throw new LedgerEntryCreationNotAllowedException();
+            if ($createdBy !== null && $type !== LedgerEntryType::PAYOUT) {
+                $locationIds = $this->assignments->getAccessibleLocationIds($createdBy);
+                if ($this->employeeService->getAllByLocationIds($locationIds, $employee->getId()) === []) {
+                    throw new LedgerEntryCreationNotAllowedException();
+                }
             }
 
             if ($this->repository->findOneBy(['operationId' => $dto->operationId]) !== null) {
@@ -354,21 +355,6 @@ final readonly class LedgerEntryService
     public function getAll(): array
     {
         return $this->repository->findAll();
-    }
-
-    /**
-     * @return list<Employee>
-     * @throws LedgerEntryCreationNotAllowedException
-     */
-    public function getPayrollEmployees(User $actor, ?int $employeeId = null): array
-    {
-        if (!$this->policy->canManage($actor)) {
-            throw new LedgerEntryCreationNotAllowedException();
-        }
-
-        $manager = in_array(Role::SUPER_ADMIN->value, $actor->getRoles(), true) ? null : $actor;
-
-        return $this->employeeService->getForPayroll($manager, $employeeId);
     }
 
     public function getBalanceDiscrepancies(): array
