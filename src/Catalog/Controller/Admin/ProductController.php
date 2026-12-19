@@ -14,12 +14,12 @@ use App\Catalog\Exception\Product\ProductNotFoundException;
 use App\Catalog\Exception\Product\ProductUnitChangeNotAllowedException;
 use App\Catalog\Form\ProductSaveType;
 use App\Catalog\Service\ProductService;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 #[Route(path: '/admin/product', name: 'admin_product_')]
@@ -136,6 +136,7 @@ final class ProductController extends AbstractController
     }
 
     /**
+     * @throws AccessDeniedException
      * @throws ProductNotFoundException
      */
     #[Route(

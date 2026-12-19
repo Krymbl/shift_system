@@ -123,6 +123,11 @@ final class ClientRepository extends ServiceEntityRepository
             ->getOneOrNullResult() !== null;
     }
 
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws ForeignKeyConstraintViolationException
+     * @throws UniqueConstraintViolationException
+     */
     public function flush(): void
     {
         $this->getEntityManager()->flush();

@@ -15,12 +15,13 @@ use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
 use App\Catalog\Form\ServiceTypeSaveType;
 use App\Catalog\Service\ServiceTypeService;
 use App\Organization\Exception\Position\PositionArchivedException;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use App\Organization\Exception\Position\PositionNotFoundException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 #[Route(path: '/admin/service-type', name: 'admin_service-type_')]
@@ -54,9 +55,7 @@ final class ServiceTypeController extends AbstractController
         ]);
     }
 
-    /**
-     * @throws UniqueConstraintViolationException
-     */
+    /** @throws PositionNotFoundException */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
     public function create(Request $request): Response
     {
@@ -83,8 +82,8 @@ final class ServiceTypeController extends AbstractController
     }
 
     /**
+     * @throws PositionNotFoundException
      * @throws ServiceTypeNotFoundException
-     * @throws UniqueConstraintViolationException
      */
     #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
@@ -145,6 +144,8 @@ final class ServiceTypeController extends AbstractController
     }
 
     /**
+     * @throws AccessDeniedException
+     * @throws PositionNotFoundException
      * @throws ServiceTypeNotFoundException
      */
     #[Route(

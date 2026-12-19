@@ -7,6 +7,7 @@ namespace App\Identity\Command;
 use App\Identity\Dto\UserSaveDto;
 use App\Identity\Exception\FirstLoginCodeUnavailableException;
 use App\Identity\Exception\UserEmailAlreadyTakenException;
+use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Exception\UserPhoneAlreadyTakenException;
 use App\Identity\Service\UserService;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -24,6 +25,9 @@ final class CreateSuperAdminCommand extends Command
         parent::__construct();
     }
 
+    /**
+     * @throws UserNotFoundException
+     */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);

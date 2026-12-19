@@ -48,9 +48,6 @@ final readonly class UserService
     ) {
     }
 
-    /**
-     * @throws UniqueConstraintViolationException
-     */
     public function create(UserSaveDto $dto, Role $role): User
     {
         $user = new User(
@@ -95,10 +92,9 @@ final readonly class UserService
     }
 
     /**
-     * @throws UserEmailAlreadyTakenException
      * @throws UserDeactivatedException
+     * @throws UserEmailAlreadyTakenException
      * @throws UserNotFoundException
-     * @throws UserPhoneAlreadyTakenException
      */
     public function updateEmail(User $user, UserUpdateEmailDto $emailDto): void
     {
@@ -167,7 +163,6 @@ final readonly class UserService
 
     /**
      * Вызывается при удалении профиля внутри транзакции с блокировкой пользователя.
-     * @throws ForeignKeyConstraintViolationException
      */
     public function removeProfileRole(User $account, Role $role): void
     {
@@ -285,6 +280,7 @@ final readonly class UserService
     }
 
     /**
+     * @throws UserDeactivatedException
      * @throws UserNotFoundException
      */
     public function setRole(int $id, Role $role, bool $enabled): void
@@ -303,6 +299,7 @@ final readonly class UserService
     /**
      * @throws FirstLoginCodeUnavailableException
      * @throws UserEmailAlreadyTakenException
+     * @throws UserNotFoundException
      * @throws UserPhoneAlreadyTakenException
      */
     public function createSuperAdmin(UserSaveDto $dto): string

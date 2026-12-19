@@ -13,6 +13,6 @@ final class InvalidFirstLoginCodeException extends AbstractBusinessException
 
     public function __construct()
     {
-        parent::__construct('Проверьте почту и код первого входа. Возможно, срок действия кода истёк.');
+        parent::__construct('Проверьте почту и код первого входа. Возможно, срок действия кода истёк');
     }
 }

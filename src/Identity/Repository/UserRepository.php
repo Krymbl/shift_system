@@ -79,12 +79,14 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
 
     /**
      * Для секура, если алогритм хеширования обновился, то он обновит хеш пароля самостоятельно
+     * @throws BadCredentialsException
+     * @throws UnsupportedUserException
      */
     public function upgradePassword(PasswordAuthenticatedUserInterface $user, string $newHashedPassword): void
     {
         if (!$user instanceof User) {
             throw new UnsupportedUserException(
-                sprintf('Тип пользователя %s не поддерживается.', get_debug_type($user)),
+                sprintf('Тип пользователя %s не поддерживается', get_debug_type($user)),
             );
         }
         $originalHash = $user->getPassword();
@@ -101,6 +103,11 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
         });
     }
 
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws ForeignKeyConstraintViolationException
+     * @throws UniqueConstraintViolationException
+     */
     public function flush(): void
     {
         $this->getEntityManager()->flush();

@@ -16,6 +16,7 @@ use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
 use App\Catalog\Repository\ServiceTypeRepository;
 use App\Common\Util\UniqueViolationMapper;
 use App\Organization\Exception\Position\PositionArchivedException;
+use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Service\PositionService;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -37,8 +38,9 @@ final readonly class ServiceTypeService
     }
 
     /**
-     * @throws ServiceTypeNameAlreadyTakenException
      * @throws PositionArchivedException
+     * @throws PositionNotFoundException
+     * @throws ServiceTypeNameAlreadyTakenException
      */
     public function create(ServiceTypeSaveDto $dto): ServiceType
     {
@@ -82,11 +84,12 @@ final readonly class ServiceTypeService
     }
 
     /**
+     * @throws PositionArchivedException
+     * @throws PositionNotFoundException
      * @throws ServiceChecklistConflictException
+     * @throws ServiceTypeArchivedException
      * @throws ServiceTypeNameAlreadyTakenException
      * @throws ServiceTypeNotFoundException
-     * @throws ServiceTypeArchivedException
-     * @throws PositionArchivedException
      */
     public function update(ServiceType $serviceType, ServiceTypeSaveDto $dto): void
     {
@@ -189,9 +192,10 @@ final readonly class ServiceTypeService
     }
 
     /**
+     * @throws PositionArchivedException
+     * @throws PositionNotFoundException
      * @throws ServiceTypeNotArchivedException
      * @throws ServiceTypeNotFoundException
-     * @throws PositionArchivedException
      */
     public function reinstate(int $id, ?int $removeArchivedPositionId = null): void
     {

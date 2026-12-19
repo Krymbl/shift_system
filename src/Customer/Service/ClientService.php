@@ -65,12 +65,10 @@ final readonly class ClientService
     }
 
     /**
-     * @throws UserPhoneAlreadyTakenException
-     * @throws UniqueConstraintViolationException
-     * @throws UserDeactivatedException
      * @throws ClientNotFoundException
+     * @throws UserDeactivatedException
      * @throws UserNotFoundException
-     * @throws UserEmailAlreadyTakenException
+     * @throws UserPhoneAlreadyTakenException
      */
     public function update(Client $client, ClientSaveDto $dto): void
     {

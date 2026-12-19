@@ -71,7 +71,7 @@ final class UserSaveDto
 
     #[Assert\LessThanOrEqual(
         value: 'today',
-        message: 'Дата рождения не может быть в будущем.',
+        message: 'Дата рождения не может быть в будущем',
     )]
     public ?\DateTimeImmutable $birthday = null;
 

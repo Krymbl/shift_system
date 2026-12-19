@@ -131,7 +131,7 @@ final class ServiceTypeSaveType extends AbstractType
     {
         $resolver->setDefaults([
             'data_class' => ServiceTypeSaveDto::class,
-            'invalid_message' => 'Некорректные данные услуги. Обновите страницу и повторите ввод.',
+            'invalid_message' => 'Некорректные данные услуги. Обновите страницу и повторите ввод',
             'attr' => [
                 'class' => 'service-type-save-form',
                 'data-controller' => 'service-price',

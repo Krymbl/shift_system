@@ -80,6 +80,11 @@ final class ServiceTypeRepository extends ServiceEntityRepository
             ->andWhere('st.archivedAt IS NULL');
     }
 
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws ForeignKeyConstraintViolationException
+     * @throws UniqueConstraintViolationException
+     */
     public function flush(): void
     {
         $this->getEntityManager()->flush();

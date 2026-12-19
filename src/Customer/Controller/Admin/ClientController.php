@@ -22,12 +22,12 @@ use App\Identity\Exception\UserEmailAlreadyTakenException;
 use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Exception\UserPhoneAlreadyTakenException;
 use App\Identity\Service\UserService;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
@@ -63,7 +63,6 @@ final class ClientController extends AbstractController
         ]);
     }
 
-    /** @throws UniqueConstraintViolationException */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
     public function create(Request $request): Response
     {
@@ -96,9 +95,7 @@ final class ClientController extends AbstractController
 
     /**
      * @throws ClientNotFoundException
-     * @throws UniqueConstraintViolationException
      * @throws UserNotFoundException
-     * @throws UserEmailAlreadyTakenException
      */
     #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
@@ -129,10 +126,7 @@ final class ClientController extends AbstractController
         ]);
     }
 
-    /**
-     * @throws UserNotFoundException
-     * @throws UniqueConstraintViolationException
-     */
+    /** @throws UserNotFoundException */
     #[Route(path: '/link/{userId}', name: 'link', requirements: ['userId' => '\d+'], methods: ['GET', 'POST'])]
     public function link(int $userId, Request $request): Response
     {
@@ -158,6 +152,7 @@ final class ClientController extends AbstractController
     }
 
     /**
+     * @throws AccessDeniedException
      * @throws ClientNotFoundException
      */
     #[Route(path: '/{id}/delete', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]

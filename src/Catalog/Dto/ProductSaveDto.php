@@ -40,7 +40,7 @@ final class ProductSaveDto
 
     #[Assert\NotNull(message: 'Стоимость обязательна')]
     #[Assert\PositiveOrZero(message: 'Стоимость не должна быть отрицательной')]
-    #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 руб.')]
+    #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 рублей')]
     public ?int $price = null;
 
     #[Assert\NotBlank(message: 'Единица измерения обязательна')]

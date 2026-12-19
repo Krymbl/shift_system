@@ -16,6 +16,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 #[Route(path: '/admin/user', name: 'admin_user_')]
 final class UserController extends AbstractController
@@ -26,6 +27,7 @@ final class UserController extends AbstractController
     }
 
     /**
+     * @throws AccessDeniedException
      * @throws UserNotFoundException
      */
     #[Route(
@@ -83,6 +85,7 @@ final class UserController extends AbstractController
     }
 
     /**
+     * @throws AccessDeniedException
      * @throws UserNotFoundException
      */
     #[Route(

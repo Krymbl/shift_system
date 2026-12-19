@@ -16,6 +16,7 @@ final class UserChecker implements UserCheckerInterface
     {
     }
 
+    /** @throws CustomUserMessageAccountStatusException */
     public function checkPostAuth(UserInterface $user, ?TokenInterface $token = null): void
     {
         if ($user instanceof User && $user->isDeactivated()) {
