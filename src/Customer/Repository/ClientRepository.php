@@ -96,14 +96,14 @@ final class ClientRepository extends ServiceEntityRepository
             return $query->andWhere('1 = 0');
         }
         if ($locationIds !== null) {
-            $query->andWhere(
-                'EXISTS (
-                    SELECT wo.id
-                    FROM ' . WorkOrder::class . ' wo
-                    WHERE wo.client = c AND IDENTITY(wo.location) IN (:locations)
-                )'
-            )
-                ->setParameter('locations', $locationIds);
+            $orders = $this->getEntityManager()->createQueryBuilder()
+                ->select('wo.id')
+                ->from(WorkOrder::class, 'wo')
+                ->where('wo.client = c')
+                ->andWhere('wo.location IN (:locationIds)');
+
+            $query->andWhere($query->expr()->exists($orders->getDQL()))
+                ->setParameter('locationIds', $locationIds);
         }
 
         return $query;

@@ -4,19 +4,18 @@ declare(strict_types=1);
 
 namespace App\Payroll\Form;
 
-use App\Common\Form\Listener\MoneyPrecisionListener;
+use App\Common\Form\KopeckType;
 use App\Organization\Entity\Employee;
-use App\Organization\Repository\EmployeeRepository;
 use App\Payroll\Dto\LedgerEntrySaveDto;
 use App\Payroll\Entity\LedgerEntry;
 use App\Payroll\Enum\LedgerEntryType;
+use App\Payroll\Repository\LedgerEntryRepository;
 use Doctrine\ORM\QueryBuilder;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
-use Symfony\Component\Form\Extension\Core\Type\MoneyType;
+use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
-use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -37,16 +36,11 @@ final class LedgerEntrySaveType extends AbstractType
                 ]);
         }
 
-        if ($options['mode'] !== 'payout') {
+        if (in_array($options['mode'], ['bonus', 'penalty'], true)) {
             $builder->add('employee', EntityType::class, [
                 'class' => Employee::class,
+                'choices' => $options['employees'],
                 'choice_label' => static fn (Employee $employee): string => $employee->getUser()->getFullName(),
-                'query_builder' => static fn (EmployeeRepository $repository): QueryBuilder =>
-                    $repository->createQueryBuilder('e')
-                        ->innerJoin('e.user', 'u')
-                        ->addSelect('u')
-                        ->orderBy('u.lastName', 'ASC')
-                        ->addOrderBy('u.firstName', 'ASC'),
                 'label' => 'Сотрудник',
                 'attr' => [
                     'class' => 'employee-input'
@@ -57,7 +51,14 @@ final class LedgerEntrySaveType extends AbstractType
         if ($options['mode'] === 'correction') {
             $builder->add('correctedEntry', EntityType::class, [
                 'class' => LedgerEntry::class,
-                'choice_label' => 'id',
+                'query_builder' => static fn (LedgerEntryRepository $repository): QueryBuilder =>
+                    $repository->createListByEmployeeQueryBuilder($options['data']->employee),
+                'choice_label' => static fn (LedgerEntry $entry): string => sprintf(
+                    '№ %d · %s · %s ₽',
+                    $entry->getId(),
+                    $entry->getType()->getTitle(),
+                    $entry->getFormattedAmount()
+                ),
                 'required' => false,
                 'label' => 'Исправляемая запись',
                 'attr' => [
@@ -68,26 +69,20 @@ final class LedgerEntrySaveType extends AbstractType
         }
 
         $builder
-            ->add('amount', MoneyType::class, [
-                'label' => 'Сумма, руб.',
-                'currency' => 'RUB',
-                'divisor' => 100,
-                'input' => 'integer',
-                'scale' => 2,
-                'html5' => true,
+            ->add('operationId', HiddenType::class, [
                 'attr' => [
-                    'class' => 'amount-input',
-                    'min' => '0.01',
-                    'step' => '0.01'
-                ],
-                'invalid_message' => 'Введите сумму с точностью до копеек',
+                    'class' => 'operation-id-input'
+                ]
+            ])
+            ->add('amount', KopeckType::class, [
+                'label' => 'Сумма, руб.',
+                'attr' => ['class' => 'amount-input', 'placeholder' => '0,00'],
+                'invalid_message' => 'Введите положительную сумму в рублях с точностью до копеек в допустимом диапазоне',
             ])
             ->add('comment', TextareaType::class, [
                 'label' => 'Основание',
                 'attr' => ['class' => 'comment-input'],
             ]);
-
-        $builder->get('amount')->addEventListener(FormEvents::PRE_SUBMIT, new MoneyPrecisionListener());
     }
 
     public function configureOptions(OptionsResolver $resolver): void
@@ -95,6 +90,7 @@ final class LedgerEntrySaveType extends AbstractType
         $resolver->setDefaults([
             'data_class' => LedgerEntrySaveDto::class,
             'mode' => 'payout',
+            'employees' => [],
             'attr' => [
                 'class' => 'ledger-entry-save-form'
             ],

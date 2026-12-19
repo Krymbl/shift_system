@@ -85,8 +85,8 @@ final class ShiftRepository extends ServiceEntityRepository
 
         $query = $this->createListQueryBuilder();
         if ($locationIds !== null) {
-            $query->andWhere('l.id IN (:locations)')
-                ->setParameter('locations', $locationIds);
+            $query->andWhere('l.id IN (:locationIds)')
+                ->setParameter('locationIds', $locationIds);
         }
 
         return $query->getQuery()
@@ -136,7 +136,8 @@ final class ShiftRepository extends ServiceEntityRepository
         return (bool) $this->createQueryBuilder('s')
             ->select('COUNT(s.id)')
             ->join('s.employeeAssignment', 'ea')
-            ->where('ea.department = :department AND s.status = :status')
+            ->where('ea.department = :department')
+            ->andWhere('s.status = :status')
             ->setParameter('department', $department)
             ->setParameter('status', ShiftStatus::OPEN)
             ->getQuery()

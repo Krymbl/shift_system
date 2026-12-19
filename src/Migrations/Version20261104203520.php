@@ -15,7 +15,6 @@ final class Version20261104203520 extends AbstractMigration
     public function getDescription(): string
     {
         return 'Создание таблицы Task_checklist_item со всеми правилами';
-
     }
 
     public function up(Schema $schema): void
