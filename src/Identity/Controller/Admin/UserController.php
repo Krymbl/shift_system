@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\Controller\Admin;
 
 use App\Identity\Dto\UserDto;
-use App\Identity\Entity\User;
 use App\Identity\Exception\FirstLoginCodeUnavailableException;
-use App\Identity\Exception\SelfDeactivationNotAllowedException;
 use App\Identity\Exception\UserAlreadyActiveException;
 use App\Identity\Exception\UserAlreadyDeactivatedException;
 use App\Identity\Exception\UserHasActiveEmploymentException;
@@ -18,7 +16,6 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 #[Route(path: '/admin/user', name: 'admin_user_')]
 final class UserController extends AbstractController
@@ -31,7 +28,12 @@ final class UserController extends AbstractController
     /**
      * @throws UserNotFoundException
      */
-    #[Route('/{id}/first-login-code', name: 'issue_first_login_code', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route(
+        path: '/{id}/first-login-code',
+        name: 'issue_first_login_code',
+        requirements: ['id' => '\d+'],
+        methods: ['POST'],
+    )]
     public function issueFirstLoginCode(int $id, Request $request): Response
     {
         $tokenId = 'first_login_code_' . $id;
@@ -89,7 +91,7 @@ final class UserController extends AbstractController
         requirements: ['action' => 'activate|deactivate', 'id' => '\d+'],
         methods: ['POST'],
     )]
-    public function changeStatus(int $id, string $action, Request $request, #[CurrentUser] User $actor): Response
+    public function changeStatus(int $id, string $action, Request $request): Response
     {
         $tokenId = 'user_' . $action;
 
@@ -107,14 +109,13 @@ final class UserController extends AbstractController
                 $this->userService->activate($id);
                 $message = 'Пользователь активирован';
             } else {
-                $this->userService->deactivate($id, $actor);
+                $this->userService->deactivate($id);
                 $message = 'Пользователь деактивирован';
             }
 
             $this->addFlash('success', $message);
         } catch (
-            SelfDeactivationNotAllowedException | UserAlreadyActiveException
-            | UserAlreadyDeactivatedException | UserHasActiveEmploymentException $e
+            UserAlreadyActiveException | UserAlreadyDeactivatedException | UserHasActiveEmploymentException $e
         ) {
             $this->addFlash('error', $e->getMessage());
         }

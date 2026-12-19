@@ -20,7 +20,7 @@ final class FirstLoginController extends AbstractController
     ) {
     }
 
-    #[Route('/first-login', name: 'first_login', methods: ['GET', 'POST'])]
+    #[Route(path: '/first-login', name: 'first_login', methods: ['GET', 'POST'])]
     public function activate(Request $request): Response
     {
         $dto = new UserFirstLoginDto();

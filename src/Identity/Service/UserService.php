@@ -14,7 +14,6 @@ use App\Identity\Entity\User;
 use App\Identity\Enum\Role;
 use App\Identity\Exception\FirstLoginCodeUnavailableException;
 use App\Identity\Exception\InvalidFirstLoginCodeException;
-use App\Identity\Exception\SelfDeactivationNotAllowedException;
 use App\Identity\Exception\UserAlreadyActiveException;
 use App\Identity\Exception\UserAlreadyDeactivatedException;
 use App\Identity\Exception\UserDeactivatedException;
@@ -128,17 +127,12 @@ final readonly class UserService
     }
 
     /**
-     * @throws SelfDeactivationNotAllowedException
      * @throws UserAlreadyDeactivatedException
      * @throws UserHasActiveEmploymentException
      * @throws UserNotFoundException
      */
-    public function deactivate(int $id, User $actor): void
+    public function deactivate(int $id): void
     {
-        if ($actor->getId() === $id) {
-            throw new SelfDeactivationNotAllowedException();
-        }
-
         $this->entityManager->wrapInTransaction(function () use ($id): void {
             $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
