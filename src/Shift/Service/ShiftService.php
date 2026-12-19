@@ -80,15 +80,10 @@ final readonly class ShiftService
     /**
      * @throws ActiveWorkException
      * @throws DepartmentClosedException
-     * @throws DepartmentNotFoundException
      * @throws EmployeeAssignmentEndedException
-     * @throws EmployeeAssignmentNotFoundException
      * @throws EmployeeFiredException
-     * @throws EmployeeNotFoundException
      * @throws LocationClosedException
-     * @throws LocationNotFoundException
      * @throws PositionArchivedException
-     * @throws PositionNotFoundException
      * @throws ShiftNotFoundException
      * @throws ShiftStateException
      */

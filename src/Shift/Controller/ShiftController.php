@@ -135,11 +135,6 @@ final class ShiftController extends AbstractController
 
     /**
      * @throws AccessDeniedException
-     * @throws DepartmentNotFoundException
-     * @throws EmployeeAssignmentNotFoundException
-     * @throws EmployeeNotFoundException
-     * @throws LocationNotFoundException
-     * @throws PositionNotFoundException
      * @throws ShiftNotFoundException
      */
     #[Route(
@@ -200,7 +195,6 @@ final class ShiftController extends AbstractController
 
     /**
      * @throws AccessDeniedException
-     * @throws EmployeeNotFoundException
      * @throws ShiftNotFoundException
      */
     #[Route(
@@ -224,7 +218,6 @@ final class ShiftController extends AbstractController
             $this->addFlash('success', 'Смена закрыта');
         } catch (
             ShiftStateException
-            | TaskTransitionNotAllowedException
             | LedgerEntryInvalidException
             | LedgerEntryShiftAlreadyRecordedException $e
         ) {

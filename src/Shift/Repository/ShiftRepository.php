@@ -28,7 +28,7 @@ final class ShiftRepository extends ServiceEntityRepository
     }
 
     /**
-     * @throws ForeignKeyConstraintViolationException
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws UniqueConstraintViolationException
      */
     public function save(Shift $shift, bool $flush = true): void
@@ -40,7 +40,10 @@ final class ShiftRepository extends ServiceEntityRepository
         }
     }
 
-    /** @throws ForeignKeyConstraintViolationException */
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws ForeignKeyConstraintViolationException
+     */
     public function remove(Shift $shift, bool $flush = true): void
     {
         $this->getEntityManager()->remove($shift);
@@ -51,6 +54,7 @@ final class ShiftRepository extends ServiceEntityRepository
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws ForeignKeyConstraintViolationException
      * @throws UniqueConstraintViolationException
      */

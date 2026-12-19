@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Shift\Service;
 
 use App\Identity\Entity\User;
-use App\Organization\Exception\Employee\EmployeeNotFoundException;
 use App\Payroll\Exception\LedgerEntryInvalidException;
 use App\Payroll\Exception\LedgerEntryShiftAlreadyRecordedException;
 use App\Payroll\Service\LedgerEntryService;
@@ -46,12 +45,10 @@ final readonly class ShiftClosingService
     }
 
     /**
-     * @throws EmployeeNotFoundException
      * @throws LedgerEntryInvalidException
      * @throws LedgerEntryShiftAlreadyRecordedException
      * @throws ShiftNotFoundException
      * @throws ShiftStateException
-     * @throws TaskTransitionNotAllowedException
      */
     public function close(int $id, User $actor, string $confirmation = ''): void
     {
