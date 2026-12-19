@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Payroll\Exception\LedgerEntry;
+namespace App\Payroll\Exception;
 
 use App\Common\Exception\AbstractBusinessException;
 use Symfony\Component\HttpFoundation\Response;
 
-final class LedgerEntryInvalidException extends AbstractBusinessException
+class LedgerEntryInvalidException extends AbstractBusinessException
 {
     protected const int STATUS_CODE = Response::HTTP_UNPROCESSABLE_ENTITY;
 }
