@@ -77,12 +77,15 @@ final readonly class ProductService
                 $product->setDescription($dto->description);
                 $product->setArticle($dto->article);
             });
-        } catch (UniqueConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws ProductHasRelatedDataException
      * @throws ProductNotFoundException
      */
@@ -93,12 +96,15 @@ final readonly class ProductService
                 $product = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
                 $this->repository->remove($product, flush: false);
             });
-        } catch (ForeignKeyConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (ForeignKeyConstraintViolationException $e) {
             throw new ProductHasRelatedDataException($e);
         }
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws ProductAlreadyArchivedException
      * @throws ProductNotFoundException
      */
@@ -117,6 +123,7 @@ final readonly class ProductService
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws ProductNotArchivedException
      * @throws ProductNotFoundException
      */

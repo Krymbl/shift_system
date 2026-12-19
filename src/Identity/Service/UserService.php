@@ -61,12 +61,14 @@ final readonly class UserService
             birthday: $dto->birthday,
             gender: $dto->gender,
         );
+        /** @noinspection PhpUnhandledExceptionInspection */
         $this->userRepository->save($user, false);
 
         return $user;
     }
 
     /**
+     * @noinspection PhpDocMissingThrowsInspection, PhpDocRedundantThrowsInspection
      * @throws UserPhoneAlreadyTakenException
      * @throws UserDeactivatedException
      * @throws UserNotFoundException
@@ -86,12 +88,16 @@ final readonly class UserService
                 $user->setBirthday($dto->birthday);
                 $user->setGender($dto->gender);
             });
-        } catch (UniqueConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (UniqueConstraintViolationException $e) {
+            /** @noinspection PhpUnhandledExceptionInspection */
             throw $this->mapUniqueViolation($e);
         }
     }
 
     /**
+     * @noinspection PhpDocMissingThrowsInspection, PhpDocRedundantThrowsInspection
      * @throws UserDeactivatedException
      * @throws UserEmailAlreadyTakenException
      * @throws UserNotFoundException
@@ -104,12 +110,16 @@ final readonly class UserService
                 $this->ensureActive($lockedUser);
                 $lockedUser->setEmail($emailDto->email);
             });
-        } catch (UniqueConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (UniqueConstraintViolationException $e) {
+            /** @noinspection PhpUnhandledExceptionInspection */
             throw $this->mapUniqueViolation($e);
         }
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws UserDeactivatedException
      * @throws UserNotFoundException
      */
@@ -123,6 +133,7 @@ final readonly class UserService
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws UserAlreadyDeactivatedException
      * @throws UserHasActiveEmploymentException
      * @throws UserNotFoundException
@@ -145,6 +156,7 @@ final readonly class UserService
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws UserAlreadyActiveException
      * @throws UserNotFoundException
      */
@@ -172,11 +184,13 @@ final readonly class UserService
         }
 
         if ($account->isFirstLoginPending() && $account->getRoles() === [Role::USER->value]) {
+            /** @noinspection PhpUnhandledExceptionInspection */
             $this->userRepository->remove($account, false);
         }
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws UserNotFoundException
      * @throws UserDeletionNotAllowedException
      * @throws UserHasRelatedDataException
@@ -191,7 +205,9 @@ final readonly class UserService
                 }
                 $this->userRepository->remove($user, false);
             });
-        } catch (ForeignKeyConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (ForeignKeyConstraintViolationException $e) {
             throw new UserHasRelatedDataException($e);
         }
     }
@@ -220,6 +236,7 @@ final readonly class UserService
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws FirstLoginCodeUnavailableException
      * @throws UserNotFoundException
      */
@@ -280,6 +297,7 @@ final readonly class UserService
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws UserDeactivatedException
      * @throws UserNotFoundException
      */
@@ -309,7 +327,9 @@ final readonly class UserService
 
                 return $this->issueFirstLoginCode($user->getId());
             });
-        } catch (UniqueConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
     }

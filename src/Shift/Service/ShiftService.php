@@ -72,7 +72,9 @@ final readonly class ShiftService
 
                 return $shift;
             });
-        } catch (UniqueConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
     }
@@ -99,6 +101,7 @@ final readonly class ShiftService
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws ShiftNotFoundException
      * @throws ShiftStateException
      */
@@ -113,6 +116,7 @@ final readonly class ShiftService
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws ShiftNotFoundException
      * @throws ShiftStateException
      */

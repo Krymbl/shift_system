@@ -38,6 +38,7 @@ final readonly class ServiceTypeService
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws PositionArchivedException
      * @throws PositionNotFoundException
      * @throws ServiceTypeNameAlreadyTakenException
@@ -78,7 +79,9 @@ final readonly class ServiceTypeService
 
                 return $serviceType;
             });
-        } catch (UniqueConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
     }
@@ -119,7 +122,9 @@ final readonly class ServiceTypeService
                     $serviceType->makeBillable($dto->clientPrice);
                 }
             });
-        } catch (UniqueConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
     }
@@ -169,7 +174,9 @@ final readonly class ServiceTypeService
                 $serviceType = $this->getById($id, false, LockMode::PESSIMISTIC_WRITE);
                 $this->repository->remove($serviceType, flush: false);
             });
-        } catch (ForeignKeyConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (ForeignKeyConstraintViolationException $e) {
             throw new ServiceTypeHasRelatedDataException($e);
         }
     }

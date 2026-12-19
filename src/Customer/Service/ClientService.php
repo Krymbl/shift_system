@@ -59,7 +59,9 @@ final readonly class ClientService
 
                 return $client;
             });
-        } catch (UniqueConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (UniqueConstraintViolationException $e) {
             throw $this->userService->mapUniqueViolation($e);
         }
     }
@@ -81,6 +83,7 @@ final readonly class ClientService
     }
 
     /**
+     * @noinspection PhpDocRedundantThrowsInspection
      * @throws UserNotFoundException
      * @throws ClientAlreadyExistsException
      * @throws UserDeactivatedException
@@ -104,7 +107,9 @@ final readonly class ClientService
 
                 return $client;
             });
-        } catch (UniqueConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
     }
@@ -132,7 +137,9 @@ final readonly class ClientService
                 $this->repository->remove($client, false);
                 $this->userService->removeProfileRole($account, Role::CLIENT);
             });
-        } catch (ForeignKeyConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (ForeignKeyConstraintViolationException $e) {
             throw new ClientHasRelatedDataException($e);
         }
     }
