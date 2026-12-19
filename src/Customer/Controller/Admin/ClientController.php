@@ -93,10 +93,7 @@ final class ClientController extends AbstractController
         ]);
     }
 
-    /**
-     * @throws ClientNotFoundException
-     * @throws UserNotFoundException
-     */
+    /** @throws ClientNotFoundException */
     #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {

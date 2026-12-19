@@ -193,7 +193,6 @@ final readonly class ServiceTypeService
 
     /**
      * @throws PositionArchivedException
-     * @throws PositionNotFoundException
      * @throws ServiceTypeNotArchivedException
      * @throws ServiceTypeNotFoundException
      */

@@ -67,7 +67,6 @@ final readonly class ClientService
     /**
      * @throws ClientNotFoundException
      * @throws UserDeactivatedException
-     * @throws UserNotFoundException
      * @throws UserPhoneAlreadyTakenException
      */
     public function update(Client $client, ClientSaveDto $dto): void

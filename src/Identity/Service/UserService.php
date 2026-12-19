@@ -297,9 +297,7 @@ final readonly class UserService
     }
 
     /**
-     * @throws FirstLoginCodeUnavailableException
      * @throws UserEmailAlreadyTakenException
-     * @throws UserNotFoundException
      * @throws UserPhoneAlreadyTakenException
      */
     public function createSuperAdmin(UserSaveDto $dto): string

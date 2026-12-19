@@ -145,7 +145,6 @@ final class ServiceTypeController extends AbstractController
 
     /**
      * @throws AccessDeniedException
-     * @throws PositionNotFoundException
      * @throws ServiceTypeNotFoundException
      */
     #[Route(
