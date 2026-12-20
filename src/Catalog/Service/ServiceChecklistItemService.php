@@ -7,13 +7,40 @@ namespace App\Catalog\Service;
 use App\Catalog\Dto\ServiceChecklistItemSaveDto;
 use App\Catalog\Entity\ServiceChecklistItem;
 use App\Catalog\Entity\ServiceType;
+use App\Catalog\Exception\ServiceType\ServiceChecklistConflictException;
 use App\Catalog\Repository\ServiceChecklistItemRepository;
+use App\Common\Trait\ChecklistSynchronizationTrait;
 
 final readonly class ServiceChecklistItemService
 {
+    /** @use ChecklistSynchronizationTrait<ServiceType, ServiceChecklistItem, ServiceChecklistItemSaveDto> */
+    use ChecklistSynchronizationTrait;
+
     public function __construct(
         private ServiceChecklistItemRepository $repository,
     ) {
+    }
+
+    /** @param list<ServiceChecklistItemSaveDto> $checklistItems */
+    public function createAll(ServiceType $serviceType, array $checklistItems): void
+    {
+        $this->createChecklistItems($serviceType, $checklistItems);
+    }
+
+    /**
+     * @param list<ServiceChecklistItemSaveDto> $checklistItems
+     * @param list<string> $removedChecklistItemIds
+     * @throws ServiceChecklistConflictException
+     */
+    public function synchronize(ServiceType $serviceType, array $checklistItems, array $removedChecklistItemIds): void
+    {
+        $this->synchronizeChecklistItems(
+            $serviceType,
+            $serviceType->getServiceChecklistItems(),
+            $checklistItems,
+            $removedChecklistItemIds,
+            ServiceChecklistConflictException::class,
+        );
     }
 
     public function create(ServiceType $serviceType, ServiceChecklistItemSaveDto $dto, int $position): ServiceChecklistItem

@@ -15,36 +15,52 @@ use App\Organization\Exception\Location\LocationClosedException;
 use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Exception\Position\PositionNotFoundException;
+use App\Organization\Security\EmployeeOwnershipPolicy;
 use App\Organization\Service\LocationService;
 use App\Organization\Service\PositionService;
+use App\Payroll\Exception\LedgerEntryInvalidException;
+use App\Payroll\Exception\LedgerEntryTaskAlreadyRecordedException;
 use App\Payroll\Service\LedgerEntryService;
 use App\Shift\Entity\Shift;
+use App\Shift\Exception\ShiftNotFoundException;
+use App\Shift\Exception\ShiftStateException;
 use App\Shift\Service\ShiftService;
 use App\Task\Dto\TaskSaveDto;
 use App\Task\Dto\TaskStatusChangeSaveDto;
 use App\Task\Entity\Task;
 use App\Task\Enum\TaskStatus;
+use App\Task\Exception\TaskChecklistItem\TaskChecklistItemNotFoundException;
+use App\Task\Exception\TaskChecklistItem\TaskChecklistItemUpdateNotAllowedException;
+use App\Task\Exception\TaskStatusChange\TaskStatusChangeValidationException;
 use App\Task\Exception\Task\TaskChecklistConflictException;
 use App\Task\Exception\Task\TaskDeletionNotAllowedException;
 use App\Task\Exception\Task\TaskHasRelatedDataException;
-use App\Task\Exception\Task\TaskWorkOrderException;
 use App\Task\Exception\Task\TaskNotFoundException;
 use App\Task\Exception\Task\TaskTransitionNotAllowedException;
 use App\Task\Exception\Task\TaskUpdateNotAllowedException;
-use App\Task\Exception\TaskStatusChange\TaskStatusChangeValidationException;
+use App\Task\Exception\Task\TaskWorkOrderException;
 use App\Task\Repository\TaskRepository;
+use App\Task\Security\TaskPolicy;
 use App\WorkOrder\Entity\WorkOrder;
-use App\WorkOrder\Enum\WorkOrderStatus;
+use App\WorkOrder\Exception\WorkOrder\WorkOrderConflictException;
 use App\WorkOrder\Exception\WorkOrder\WorkOrderNotFoundException;
 use App\WorkOrder\Service\WorkOrderService;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 final readonly class TaskService
 {
+    private const array FINISHED_STATUSES = [
+        TaskStatus::ACCEPTED,
+        TaskStatus::CANCELLED
+    ];
+
     public function __construct(
         private TaskRepository $repository,
+        private TaskPolicy $policy,
+        private EmployeeOwnershipPolicy $ownership,
         private ServiceTypeService $serviceTypeService,
         private LocationService $locationService,
         private PositionService $positionService,
@@ -58,14 +74,15 @@ final readonly class TaskService
     }
 
     /**
-     * @throws TaskWorkOrderException
-     * @throws WorkOrderNotFoundException
      * @throws LocationClosedException
      * @throws LocationNotFoundException
-     * @throws ServiceTypeNotFoundException
-     * @throws ServiceTypeArchivedException
-     * @throws PositionNotFoundException
      * @throws PositionArchivedException
+     * @throws PositionNotFoundException
+     * @throws ServiceTypeArchivedException
+     * @throws ServiceTypeNotFoundException
+     * @throws TaskWorkOrderException
+     * @throws WorkOrderConflictException
+     * @throws WorkOrderNotFoundException
      */
     public function create(TaskSaveDto $dto, User $createdBy): Task
     {
@@ -77,8 +94,6 @@ final readonly class TaskService
                 requiredPosition: $dto->requiredPosition,
             );
 
-            $serviceType = $dto->serviceType;
-
             $task = new Task(
                 name: $dto->name,
                 employeePaySnapshot: $dto->employeePay,
@@ -88,16 +103,13 @@ final readonly class TaskService
                 clientPriceSnapshot: $dto->clientPrice,
                 deadlineAt: $dto->deadlineAt,
                 workOrder: $dto->workOrder,
-                serviceType: $serviceType,
+                serviceType: $dto->serviceType,
                 requiredPosition: $dto->requiredPosition,
             );
 
             $this->repository->save($task, flush: false);
 
-            $position = 1;
-            foreach ($dto->checklistItems as $checklistItem) {
-                $this->checklistItemService->create($task, $checklistItem, $position++);
-            }
+            $this->checklistItemService->createAll($task, $dto->getChecklistItemsInPositionOrder());
 
             $this->recordStatusChange($task, null, null, $createdBy);
 
@@ -108,31 +120,32 @@ final readonly class TaskService
     /**
      * @throws TaskNotFoundException
      * @throws TaskWorkOrderException
-     * @throws WorkOrderNotFoundException
+     * @throws WorkOrderConflictException
      * @throws LocationClosedException
-     * @throws LocationNotFoundException
-     * @throws ServiceTypeNotFoundException
-     * @throws ServiceTypeArchivedException
      * @throws PositionNotFoundException
      * @throws PositionArchivedException
      * @throws TaskUpdateNotAllowedException
      * @throws TaskChecklistConflictException
      */
-    public function update(int $id, TaskSaveDto $dto): void
+    public function update(Task $task, TaskSaveDto $dto): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id, $dto): void {
-            $task = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
-
-            $this->ensureCanUpdate($task, $dto);
+        $this->entityManager->wrapInTransaction(function () use ($task, $dto): void {
+            $fullEditing = $task->getStatus()->allowsFullEditing();
+            $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE, withChecklistItems: $fullEditing);
+            $this->ensureCanUpdate($task, $fullEditing);
 
             $this->ensureCanSave(
                 location: $task->getLocation(),
                 workOrder: $task->getWorkOrder(),
-                requiredPosition: $task->getStatus()->allowsFullEditing() ? $dto->requiredPosition : null,
+                requiredPosition: $fullEditing ? $dto->requiredPosition : null,
             );
 
-            if ($task->getStatus()->allowsFullEditing()) {
-                $this->updateChecklist($task, $dto);
+            if ($fullEditing) {
+                $this->checklistItemService->synchronize(
+                    $task,
+                    $dto->getChecklistItemsInPositionOrder(),
+                    $dto->removedChecklistItemIds,
+                );
                 $task->setRequiredPosition($dto->requiredPosition);
             }
 
@@ -143,35 +156,8 @@ final readonly class TaskService
     }
 
     /**
-     * @throws TaskChecklistConflictException
-     */
-    private function updateChecklist(Task $task, TaskSaveDto $dto): void
-    {
-        $remaining = [];
-        foreach ($task->getTaskChecklistItems() as $item) {
-            $remaining[$item->getId()] = $item;
-        }
-
-        $position = 1;
-        foreach ($dto->checklistItems as $itemDto) {
-            if ($itemDto->id === null) {
-                $this->checklistItemService->create($task, $itemDto, $position++);
-                continue;
-            }
-
-            $item = $remaining[$itemDto->id] ?? throw new TaskChecklistConflictException();
-            unset($remaining[$itemDto->id]);
-
-            $this->checklistItemService->update($item, $itemDto, $position++);
-        }
-
-        foreach ($remaining as $item) {
-            $this->checklistItemService->delete($item);
-        }
-    }
-
-    /**
      * @throws TaskWorkOrderException
+     * @throws WorkOrderConflictException
      * @throws WorkOrderNotFoundException
      * @throws LocationClosedException
      * @throws LocationNotFoundException
@@ -198,9 +184,7 @@ final readonly class TaskService
                 LockMode::PESSIMISTIC_READ,
             );
 
-            if ($workOrder->getStatus() !== WorkOrderStatus::OPEN) {
-                throw new TaskWorkOrderException('Заказ-наряд не открыт');
-            }
+            $this->workOrderService->ensureOpen($workOrder);
 
             if ($workOrder->getLocation()->getId() !== $location->getId()) {
                 throw new TaskWorkOrderException('Задача и заказ-наряд должны относиться к одной точке');
@@ -225,21 +209,29 @@ final readonly class TaskService
         }
     }
 
-    public function assign(Task $task, Shift $shift, User $user, bool $confirmPositionMismatch = false): void
+    /**
+     * @throws ShiftNotFoundException
+     * @throws ShiftStateException
+     * @throws TaskNotFoundException
+     * @throws TaskTransitionNotAllowedException
+     */
+    public function assign(Task $task, Shift $shift, User $user, int $lastChangeId, bool $confirmPositionMismatch = false): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($task, $shift, $user, $confirmPositionMismatch): void {
-            $shift = $this->getOpenShift($shift);
+        $this->entityManager->wrapInTransaction(function () use ($task, $shift, $user, $confirmPositionMismatch, $lastChangeId): void {
+            $shift = $this->shiftService->getById($shift->getId(), LockMode::PESSIMISTIC_READ);
+            $this->shiftService->ensureOpen($shift);
             $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
+            $this->ensureCurrentChange($task, $lastChangeId);
             $this->ensureStatus($task, TaskStatus::NEW);
 
             $assignment = $shift->getEmployeeAssignment();
             if ($assignment->getDepartment()->getLocation()->getId() !== $task->getLocation()->getId()) {
-                throw new TaskTransitionNotAllowedException('Задача и смена относятся к разным точкам.');
+                throw new TaskTransitionNotAllowedException('Задача и смена относятся к разным точкам');
             }
 
             $position = $task->getRequiredPosition();
             if ($position !== null && $position->getId() !== $assignment->getPosition()->getId() && !$confirmPositionMismatch) {
-                throw new TaskTransitionNotAllowedException('Подтвердите назначение сотруднику с другой должностью.');
+                throw new TaskTransitionNotAllowedException('Подтвердите назначение сотруднику с другой должностью');
             }
 
             $task->assign($shift);
@@ -247,35 +239,60 @@ final readonly class TaskService
         });
     }
 
-    public function start(Task $task, User $user): void
+    /**
+     * @throws AccessDeniedException
+     * @throws ShiftNotFoundException
+     * @throws ShiftStateException
+     * @throws TaskNotFoundException
+     * @throws TaskTransitionNotAllowedException
+     */
+    public function start(Task $task, User $user, int $lastChangeId): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($task, $user): void {
-            $shift = $task->getShift() ?? throw new TaskTransitionNotAllowedException('У задачи нет назначенной смены.');
-            $shift = $this->getOpenShift($shift);
-            $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
+        $this->entityManager->wrapInTransaction(function () use ($task, $user, $lastChangeId): void {
+            $task = $this->lockAssignedTask($task, $lastChangeId);
+            $this->ensureAssignedToUser($task, $user);
             $this->ensureStatus($task, TaskStatus::ASSIGNED);
-            $this->ensureAssignedToShift($task, $shift);
 
             $task->start();
-            $this->recordStatusChange($task, TaskStatus::ASSIGNED, $shift, $user);
+            $this->recordStatusChange($task, TaskStatus::ASSIGNED, $task->getShift(), $user);
         });
     }
 
-    public function submit(Task $task, User $user): void
+    /**
+     * @throws AccessDeniedException
+     * @throws ShiftNotFoundException
+     * @throws ShiftStateException
+     * @throws TaskNotFoundException
+     * @throws TaskTransitionNotAllowedException
+     */
+    public function submit(Task $task, User $user, int $lastChangeId): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($task, $user): void {
-            $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
+        $this->entityManager->wrapInTransaction(function () use ($task, $user, $lastChangeId): void {
+            $task = $this->lockAssignedTask($task, $lastChangeId);
+            $this->ensureAssignedToUser($task, $user);
             $this->ensureStatus($task, TaskStatus::IN_PROGRESS);
+
+            if ($this->checklistItemService->hasUncheckedItems($task)) {
+                throw new TaskTransitionNotAllowedException('Перед сдачей отметьте все пункты чек-листа');
+            }
 
             $task->submit();
             $this->recordStatusChange($task, TaskStatus::IN_PROGRESS, $task->getShift(), $user);
         });
     }
 
-    public function accept(Task $task, ?User $user = null): void
+    /**
+     * @throws LedgerEntryInvalidException
+     * @throws LedgerEntryTaskAlreadyRecordedException
+     * @throws ShiftNotFoundException
+     * @throws ShiftStateException
+     * @throws TaskNotFoundException
+     * @throws TaskTransitionNotAllowedException
+     */
+    public function accept(Task $task, ?User $user, int $lastChangeId): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($task, $user): void {
-            $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
+        $this->entityManager->wrapInTransaction(function () use ($task, $user, $lastChangeId): void {
+            $task = $this->lockAssignedTask($task, $lastChangeId);
             $this->ensureStatus($task, TaskStatus::SUBMITTED);
 
             $task->accept();
@@ -287,10 +304,17 @@ final readonly class TaskService
         });
     }
 
-    public function returnToWork(Task $task, User $user, string $comment): void
+    /**
+     * @throws ShiftNotFoundException
+     * @throws ShiftStateException
+     * @throws TaskNotFoundException
+     * @throws TaskStatusChangeValidationException
+     * @throws TaskTransitionNotAllowedException
+     */
+    public function returnToWork(Task $task, User $user, string $comment, int $lastChangeId): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($task, $user, $comment): void {
-            $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
+        $this->entityManager->wrapInTransaction(function () use ($task, $user, $comment, $lastChangeId): void {
+            $task = $this->lockAssignedTask($task, $lastChangeId);
             $this->ensureStatus($task, TaskStatus::SUBMITTED);
 
             $task->returnToWork();
@@ -298,29 +322,42 @@ final readonly class TaskService
         });
     }
 
-    /** Вызывать при закрытии смены в той же транзакции. */
+    /**
+     * @noinspection PhpDocMissingThrowsInspection
+     * Вызывать для заблокированных задач в транзакции закрытия смены.
+     * @throws TaskTransitionNotAllowedException
+     */
     public function release(Task $task, Shift $shift, ?User $user = null): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($task, $shift, $user): void {
-            $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
-            $this->ensureAssignedToShift($task, $shift);
-            $shift = $task->getShift();
-            if (!$shift->isClosed()) {
-                throw new TaskTransitionNotAllowedException('Освободить задачу можно при закрытии смены.');
-            }
-            $this->ensureStatus($task, TaskStatus::ASSIGNED, TaskStatus::IN_PROGRESS, TaskStatus::SUBMITTED);
+        $this->ensureAssignedToShift($task, $shift);
+        if (!$shift->isClosed()) {
+            throw new TaskTransitionNotAllowedException('Освободить задачу можно при закрытии смены');
+        }
+        $this->ensureStatus($task, TaskStatus::ASSIGNED, TaskStatus::IN_PROGRESS, TaskStatus::SUBMITTED);
 
-            $previous = $task->getStatus();
-            $task->release();
-            $this->recordStatusChange($task, $previous, $shift, $user);
-        });
+        $previous = $task->getStatus();
+        $task->release();
+        /** @noinspection PhpUnhandledExceptionInspection */
+        $this->recordStatusChange($task, $previous, $shift, $user);
     }
 
-    public function cancel(int $id, User $user): void
+    /**
+     * @throws ShiftNotFoundException
+     * @throws ShiftStateException
+     * @throws TaskNotFoundException
+     * @throws TaskTransitionNotAllowedException
+     */
+    public function cancel(Task $task, User $user, int $lastChangeId): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id, $user): void {
-            $task = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
-            $this->ensureStatus($task, TaskStatus::NEW, TaskStatus::ASSIGNED, TaskStatus::IN_PROGRESS, TaskStatus::SUBMITTED);
+        $this->entityManager->wrapInTransaction(function () use ($task, $user, $lastChangeId): void {
+            if ($task->getStatus() === TaskStatus::NEW) {
+                $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
+                $this->ensureCurrentChange($task, $lastChangeId);
+                $this->ensureStatus($task, TaskStatus::NEW);
+            } else {
+                $task = $this->lockAssignedTask($task, $lastChangeId);
+                $this->ensureStatus($task, TaskStatus::ASSIGNED, TaskStatus::IN_PROGRESS, TaskStatus::SUBMITTED);
+            }
 
             $previous = $task->getStatus();
             $task->cancel();
@@ -328,11 +365,20 @@ final readonly class TaskService
         });
     }
 
-    public function reopen(int $id, ?User $user = null): void
+    /**
+     * @throws LocationClosedException
+     * @throws TaskNotFoundException
+     * @throws TaskTransitionNotAllowedException
+     * @throws TaskWorkOrderException
+     * @throws WorkOrderConflictException
+     */
+    public function reopen(int $id, ?User $user, int $lastChangeId): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id, $user): void {
+        $this->entityManager->wrapInTransaction(function () use ($id, $user, $lastChangeId): void {
             $task = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
+            $this->ensureCurrentChange($task, $lastChangeId);
             $this->ensureStatus($task, TaskStatus::CANCELLED);
+            $this->ensureCanSave($task->getLocation(), $task->getWorkOrder());
 
             $shift = $task->getShift();
             $task->reopen();
@@ -340,22 +386,37 @@ final readonly class TaskService
         });
     }
 
-    /** @throws TaskTransitionNotAllowedException */
-    private function getOpenShift(Shift $shift): Shift
+    /**
+     * @throws TaskTransitionNotAllowedException
+     * @throws ShiftNotFoundException
+     * @throws ShiftStateException
+     * @throws TaskNotFoundException
+     */
+    private function lockAssignedTask(Task $task, int $lastChangeId): Task
     {
-        $shift = $this->shiftService->getById($shift->getId(), LockMode::PESSIMISTIC_READ);
-        if ($shift === null || !$shift->isOpen()) {
-            throw new TaskTransitionNotAllowedException('Для этого действия нужна открытая смена.');
-        }
+        $shiftId = $task->getShift()?->getId() ?? throw new TaskTransitionNotAllowedException('У задачи нет смены');
+        $shift = $this->shiftService->getById($shiftId, LockMode::PESSIMISTIC_READ);
+        $this->shiftService->ensureOpen($shift);
+        $task = $this->getById($task->getId(), LockMode::PESSIMISTIC_WRITE);
+        $this->ensureAssignedToShift($task, $shift);
+        $this->ensureCurrentChange($task, $lastChangeId);
 
-        return $shift;
+        return $task;
+    }
+
+    /** @throws TaskTransitionNotAllowedException */
+    private function ensureCurrentChange(Task $task, int $lastChangeId): void
+    {
+        if ($this->statusChangeService->getLatestId($task) !== $lastChangeId) {
+            throw new TaskTransitionNotAllowedException('Статус задачи изменился. Обновите страницу');
+        }
     }
 
     /** @throws TaskTransitionNotAllowedException */
     private function ensureAssignedToShift(Task $task, Shift $shift): void
     {
         if ($task->getShift()?->getId() !== $shift->getId()) {
-            throw new TaskTransitionNotAllowedException('Задача больше не назначена на эту смену.');
+            throw new TaskTransitionNotAllowedException('Задача больше не назначена на эту смену');
         }
     }
 
@@ -364,7 +425,7 @@ final readonly class TaskService
     {
         if (!in_array($task->getStatus(), $allowed, true)) {
             throw new TaskTransitionNotAllowedException(
-                'Действие недоступно для задачи в статусе «'.$task->getStatus()->getTitle().'».'
+                'Действие недоступно для задачи в статусе «' . $task->getStatus()->getTitle() . '»'
             );
         }
     }
@@ -380,65 +441,53 @@ final readonly class TaskService
             $this->entityManager->wrapInTransaction(function () use ($id): void {
                 $task = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
-                if ($task->getStatus() !== TaskStatus::NEW || $this->statusChangeService->wasAssigned($task)) {
-                    throw new TaskDeletionNotAllowedException('Удалить можно только новую задачу, которая ещё не назначалась на смену.');
+                if (!$this->policy->canDelete($task)) {
+                    throw new TaskDeletionNotAllowedException('Удалить можно только новую задачу, которая ещё не назначалась на смену');
                 }
 
                 $this->repository->remove($task, flush: false);
             });
-        } catch (ForeignKeyConstraintViolationException $e) {
+        }
+        /** @noinspection PhpRedundantCatchClauseInspection */
+        catch (ForeignKeyConstraintViolationException $e) {
             throw new TaskHasRelatedDataException($e);
         }
     }
 
     /** @throws TaskNotFoundException */
-    public function getById(int $id, ?LockMode $lockMode = null): Task
+    public function getById(int $id, ?LockMode $lockMode = null, bool $withChecklistItems = false): Task
     {
-        return $this->repository->find($id, $lockMode)
-            ?? throw new TaskNotFoundException();
-    }
-
-    /** @return list<Task> */
-    public function getAll(): array
-    {
-        return $this->repository->findBy([], [
-            'name' => 'ASC',
-            'id' => 'ASC',
-        ]);
-    }
-
-    /** @throws TaskUpdateNotAllowedException */
-    private function ensureCanUpdate(Task $task, TaskSaveDto $dto): void
-    {
-        $status = $task->getStatus();
-        if (!$status->allowsEditing()) {
-            throw new TaskUpdateNotAllowedException('Редактирование недоступно для задачи в статусе «'.$status->getTitle().'».');
-        }
-
-        if ($status->allowsFullEditing()) {
-            return;
-        }
-
-        if ($task->getRequiredPosition()?->getId() !== $dto->requiredPosition?->getId()) {
-            throw new TaskUpdateNotAllowedException('После назначения задачи нельзя менять рекомендуемую должность.');
-        }
-
-        $items = [];
-        foreach ($task->getTaskChecklistItems() as $item) {
-            $items[$item->getId()] = [$item->getPosition(), $item->getText()];
-        }
-
-        $submitted = [];
-        foreach ($dto->checklistItems as $row) {
-            if ($row->id !== null) {
-                $submitted[$row->id] = [$row->position, $row->text];
+        if (!$withChecklistItems || $lockMode !== null) {
+            $task = $this->repository->find($id, $lockMode) ?? throw new TaskNotFoundException();
+            if (!$withChecklistItems) {
+                return $task;
             }
         }
 
-        ksort($items);
-        ksort($submitted);
-        if (count($submitted) !== count($dto->checklistItems) || $items !== $submitted) {
-            throw new TaskUpdateNotAllowedException('После назначения задачи нельзя менять состав, порядок или текст чек-листа.');
+        return $this->repository->findByIdWithChecklistItems($id) ?? throw new TaskNotFoundException();
+    }
+
+    /**
+     * @param list<int>|null $locationIds null — все точки, [] — ни одной
+     * @return list<Task>
+     */
+    public function getAllByLocationIds(?array $locationIds): array
+    {
+        return $this->repository->findAllByLocationIds($locationIds);
+    }
+
+    /** @throws TaskUpdateNotAllowedException */
+    private function ensureCanUpdate(Task $task, bool $fullEditing): void
+    {
+        $status = $task->getStatus();
+        if (!$status->allowsEditing()) {
+            throw new TaskUpdateNotAllowedException(
+                'Редактирование недоступно для задачи в статусе «' . $status->getTitle() . '»'
+            );
+        }
+
+        if ($fullEditing !== $status->allowsFullEditing()) {
+            throw new TaskUpdateNotAllowedException('Статус задачи изменился. Обновите страницу');
         }
     }
 
@@ -461,5 +510,87 @@ final readonly class TaskService
         $taskStatusChange->comment = $comment;
 
         $this->statusChangeService->create($taskStatusChange, flush: false);
+    }
+
+    /** @return list<Task> */
+    public function getAllByUser(User $user): array
+    {
+        return $this->repository->findAllByUser($user);
+    }
+
+    /**
+     * @throws AccessDeniedException
+     * @throws ShiftNotFoundException
+     * @throws ShiftStateException
+     * @throws TaskChecklistItemNotFoundException
+     * @throws TaskChecklistItemUpdateNotAllowedException
+     * @throws TaskNotFoundException
+     * @throws TaskTransitionNotAllowedException
+     */
+    public function markChecklistItem(Task $task, int $itemId, User $user, bool $checked, int $lastChangeId): void
+    {
+        $this->entityManager->wrapInTransaction(function () use ($task, $itemId, $user, $checked, $lastChangeId): void {
+            $task = $this->lockAssignedTask($task, $lastChangeId);
+            $this->ensureAssignedToUser($task, $user);
+            $this->checklistItemService->setChecked($task, $itemId, $user, $checked);
+        });
+    }
+
+    /** @throws AccessDeniedException */
+    private function ensureAssignedToUser(Task $task, User $user): void
+    {
+        if (!$this->ownership->isOwner($user, $task->getShift()?->getEmployee())) {
+            throw new AccessDeniedException('Задача назначена другому сотруднику');
+        }
+    }
+
+    /** @return list<Task> */
+    public function getUnfinishedByShift(Shift $shift, ?LockMode $lockMode = null): array
+    {
+        return $this->repository->findUnfinishedByShifts([$shift], $lockMode);
+    }
+
+    /**
+     * @param list<Shift> $shifts
+     * @return array<int, list<Task>>
+     * @throws TaskTransitionNotAllowedException
+     */
+    public function getUnfinishedGroupedByShift(array $shifts): array
+    {
+        $tasks = $this->repository->findUnfinishedByShifts($shifts);
+        $byShift = [];
+        foreach ($tasks as $task) {
+            $shiftId = $task->getShift()?->getId()
+                ?? throw new TaskTransitionNotAllowedException('Задача больше не назначена на смену');
+            $byShift[$shiftId][] = $task;
+        }
+
+        return $byShift;
+    }
+
+    public function hasUnfinishedAtLocation(Location $location): bool
+    {
+        return $this->repository->hasTasksExcludingStatuses($location, ...self::FINISHED_STATUSES);
+    }
+
+    public function hasUnfinishedForWorkOrder(WorkOrder $order): bool
+    {
+        return $this->repository->hasTasksExcludingStatuses($order, ...self::FINISHED_STATUSES);
+    }
+
+    public function hasNonCancelledForWorkOrder(WorkOrder $order): bool
+    {
+        return $this->repository->hasTasksExcludingStatuses($order, TaskStatus::CANCELLED);
+    }
+
+    public function getAcceptedTotalByWorkOrder(WorkOrder $order): string
+    {
+        return $this->repository->findAcceptedTotalByWorkOrder($order);
+    }
+
+    /** @return list<Task> */
+    public function getAllByWorkOrder(WorkOrder $order): array
+    {
+        return $this->repository->findAllByWorkOrder($order);
     }
 }

@@ -16,7 +16,6 @@
 7. Задачи: [task](#task), [task_checklist_item](#task_checklist_item), [task_status_change](#task_status_change)
 8. Деньги: [ledger_entry](#ledger_entry)
 9. [Политика удаления](#политика-удаления)
-10. [Что отложено после MVP](#что-отложено-после-mvp)
 
 ---
 
@@ -103,7 +102,7 @@ ALTER TABLE users ADD CONSTRAINT users_gender_check CHECK (gender IN ('m', 'f'))
 
 **Правила в коде:**
 - Роли (`ROLE_SUPER_ADMIN`, `ROLE_ADMIN`, `ROLE_EMPLOYEE`, `ROLE_CLIENT`) меняются только через `StaffService` / `ClientService` вместе с созданием профиля `employee` / `client`.
-- Удалять пользователя нельзя. По требованию о персональных данных — обезличить: стереть ФИО, телефон, почту, дату рождения, поставить `deactivated_at`.
+- Суперадминистратор может удалить ошибочно созданную учётную запись до установки первого пароля, когда осталась только базовая роль и нет связанных данных. В остальных случаях учётную запись деактивируют.
 
 ### employee
 
@@ -133,7 +132,9 @@ ALTER TABLE employee ADD CONSTRAINT employee_fired_at_check
 
 ### client
 
-Профиль клиента.
+Профиль клиента. Справочник общий для администраторов всех точек. Доступ к заказам проверяется отдельно по точке.
+
+Для списка клиентов `ClientService::getAll()` возвращает `list<ClientDto>`. Шаблон получает поля имени и контакты напрямую из DTO. Репозиторий `findAllWithUser()` загружает сущности клиентов вместе с пользователями одним запросом.
 
 | Поле | Тип | Обяз. | Описание |
 |---|---|---|---|
@@ -562,13 +563,13 @@ ALTER TABLE task ADD CONSTRAINT task_status_shift_check CHECK (
 );
 ```
 
-**Переходы (Workflow):**
+**Переходы в TaskService**
 
 | Переход | Из | В | Примечание |
 |---|---|---|---|
 | assign | new | assigned | Записывается смена. Должность не совпала — предупреждение + подтверждение |
 | start | assigned | in_progress | Только в открытой смене |
-| submit | in_progress | submitted | |
+| submit | in_progress | submitted | Все пункты чек-листа должны быть отмечены. Задачу без пунктов можно сдать. |
 | accept | submitted | accepted | Начисление `task` в журнал (если оплата > 0) |
 | return | submitted | in_progress | Без лимита, комментарий обязателен |
 | release | assigned, in_progress, submitted | new | При закрытии смены; смена очищается |
@@ -612,7 +613,7 @@ ALTER TABLE task_checklist_item ADD CONSTRAINT task_checklist_item_checked_pair_
 
 ### task_status_change
 
-История переходов задачи. Неизменяемая. Пишется автоматически подписчиком на события Workflow.
+История переходов задачи. Неизменяемая. TaskService сохраняет переход через TaskStatusChangeService в той же транзакции, что и изменение задачи.
 
 | Поле | Тип | Обяз. | Описание |
 |---|---|---|---|
@@ -659,13 +660,14 @@ ALTER TABLE task_status_change ADD CONSTRAINT task_status_change_return_comment_
 | employee_id | → employee | да | RESTRICT |
 | shift_id | → shift | нет | one-to-one, только для `shift`. RESTRICT |
 | task_id | → task | нет | one-to-one, только для `task`. RESTRICT |
+| operation_id | varchar(32) | нет | Уникальный идентификатор ручной операции. У системных и прежних записей может быть пустым. |
 | corrected_entry_id | → ledger_entry | нет | Исправляемая запись, только для `correction_*`. RESTRICT |
 | created_by_id | → users | нет | Кто создал. Пусто = система. RESTRICT |
 | created_at | timestamptz | да | |
 
 ```sql
-UNIQUE (shift_id)   -- UNIQ_64272A69BB70BC0E, даёт one-to-one
-UNIQUE (task_id)    -- UNIQ_64272A698DB60186, даёт one-to-one
+UNIQUE (shift_id)   -- ledger_entry_shift_uniq, даёт one-to-one
+UNIQUE (task_id)    -- ledger_entry_task_uniq, даёт one-to-one
 
 -- обычный индекс по колонкам, объявлен в атрибутах сущности
 CREATE INDEX ledger_entry_employee_history ON ledger_entry (employee_id, created_at);
@@ -696,6 +698,8 @@ ALTER TABLE ledger_entry ADD CONSTRAINT ledger_entry_comment_check CHECK (
 - Корректировка: тот же сотрудник, что у исходной записи; сумма корректировок не больше исходной; направление осмысленное.
 - Отмена штрафа = `correction_plus` со ссылкой на штраф (`LedgerService::cancel`).
 - При сумме 0 запись не создаётся.
+- Админ оформляет ручные начисления для сотрудников с действующим назначением на одной из его точек. Суперадмин может выбрать любого сотрудника.
+- Сотрудник с действующей учётной записью может получить собственный положительный остаток после увольнения, в пределах баланса.
 
 ---
 
@@ -713,19 +717,8 @@ ALTER TABLE ledger_entry ADD CONSTRAINT ledger_entry_comment_check CHECK (
 | task | в `new`, ни разу не была на смене | отменить |
 | shift | в `requested` | отклонить |
 | employee_assignment | если по нему не было смен | завершить |
-| users | никогда | обезличить + `deactivated_at` |
+| users | до установки первого пароля, только базовая роль и нет связанных данных | деактивация |
 
-Автоматической чистки по времени в MVP нет.
+
 
 ---
-
-## Что отложено после MVP
-
-- Склад и остатки товаров, закупочная цена (маржа).
-- Скидки на заказ и позиции.
-- Онлайн-запись клиента на время.
-- Несколько исполнителей на одной задаче.
-- Гарантия, фото до и после.
-- Индекс по `work_order.closed_at` для годовых отчётов.
-- GIN-индекс по `jsonb`, когда понадобится поиск по марке и модели.
-- Чаты и пуш-уведомления.

@@ -31,7 +31,7 @@ final readonly class ServiceTypeService
 
     public function __construct(
         private ServiceTypeRepository $repository,
-        private ServiceChecklistItemService $checklistService,
+        private ServiceChecklistItemService $checklistItemService,
         private PositionService $positionService,
         private EntityManagerInterface $entityManager,
     ) {
@@ -72,10 +72,7 @@ final readonly class ServiceTypeService
 
                 $this->repository->save($serviceType, false);
 
-                $positionNumber = 1;
-                foreach ($dto->getChecklistItemsInPositionOrder() as $checklistItem) {
-                    $this->checklistService->create($serviceType, $checklistItem, $positionNumber++);
-                }
+                $this->checklistItemService->createAll($serviceType, $dto->getChecklistItemsInPositionOrder());
 
                 return $serviceType;
             });
@@ -107,7 +104,11 @@ final readonly class ServiceTypeService
                     $this->positionService->ensureActive($position);
                 }
 
-                $this->updateChecklist($serviceType, $dto);
+                $this->checklistItemService->synchronize(
+                    $serviceType,
+                    $dto->getChecklistItemsInPositionOrder(),
+                    $dto->removedChecklistItemIds,
+                );
 
                 $serviceType->setName($dto->name);
                 $serviceType->setDescription($dto->description);
@@ -126,40 +127,6 @@ final readonly class ServiceTypeService
         /** @noinspection PhpRedundantCatchClauseInspection */
         catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
-        }
-    }
-
-    /**
-     * @throws ServiceChecklistConflictException
-     */
-    private function updateChecklist(ServiceType $serviceType, ServiceTypeSaveDto $dto): void
-    {
-        $remaining = [];
-        foreach ($serviceType->getServiceChecklistItems() as $item) {
-            $remaining[$item->getId()] = $item;
-        }
-
-        $positionNumber = 1;
-        foreach ($dto->getChecklistItemsInPositionOrder() as $itemDto) {
-            if ($itemDto->id === null) {
-                $this->checklistService->create($serviceType, $itemDto, $positionNumber++);
-                continue;
-            }
-
-            $item = $remaining[$itemDto->id] ?? throw new ServiceChecklistConflictException();
-            unset($remaining[$itemDto->id]);
-
-            $this->checklistService->update($item, $itemDto, $positionNumber++);
-        }
-
-        foreach ($dto->removedChecklistItemIds as $id) {
-            $item = $remaining[$id] ?? throw new ServiceChecklistConflictException();
-            unset($remaining[$id]);
-            $this->checklistService->delete($item);
-        }
-
-        if ($remaining !== []) {
-            throw new ServiceChecklistConflictException();
         }
     }
 
