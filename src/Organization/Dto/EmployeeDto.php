@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Organization\Dto;
 
 use App\Identity\Enum\Gender;
-use App\Identity\Enum\Role;
 use App\Organization\Entity\Employee;
 
 final class EmployeeDto
@@ -28,7 +27,7 @@ final class EmployeeDto
         $self = new self();
 
         $user = $employee->getUser();
-        $self->administrator = in_array(Role::ADMIN->value, $user->getRoles(), true);
+        $self->administrator = $user->isAdmin();
         $self->email = $user->getEmail();
         $self->phone = $user->getPhone();
         $self->lastName = $user->getLastName();

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Organization\Voter;
 
 use App\Identity\Entity\User;
-use App\Identity\Enum\Role;
 use App\Organization\Entity\Location;
 use App\Organization\Service\EmployeeAssignmentService;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
@@ -34,10 +33,10 @@ final class LocationVoter extends Voter
         if (!$actor instanceof User || $actor->isDeactivated()) {
             return false;
         }
-        if (in_array(Role::SUPER_ADMIN->value, $actor->getRoles(), true)) {
+        if ($actor->isSuperAdmin()) {
             return true;
         }
-        if (!in_array(Role::ADMIN->value, $actor->getRoles(), true)) {
+        if (!$actor->isAdmin()) {
             return false;
         }
 
