@@ -25,13 +25,8 @@ final readonly class LedgerEntryPolicy
     public function canCreateForEmployee(User $actor, Employee $employee): bool
     {
         $locationIds = $this->assignments->getAccessibleLocationIds($actor);
-        if ($locationIds === null) {
-            return true;
-        }
 
-        return $locationIds !== []
-            && !$employee->isFired()
-            && $this->assignments->hasEmployeeAtLocations($employee, $locationIds);
+        return $locationIds === null || $this->assignments->hasEmployeeAtLocations($employee, $locationIds);
     }
 
     public function canCreate(User $actor, LedgerEntryType $type): bool
