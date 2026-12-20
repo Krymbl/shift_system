@@ -96,8 +96,8 @@ final class DepartmentRepository extends ServiceEntityRepository
             ->addOrderBy('d.id', 'ASC');
 
         if ($locationIds !== null) {
-            $query->andWhere('l.id IN (:locations)')
-                ->setParameter('locations', $locationIds);
+            $query->andWhere('l.id IN (:locationIds)')
+                ->setParameter('locationIds', $locationIds);
         }
 
         return $query;
@@ -107,7 +107,8 @@ final class DepartmentRepository extends ServiceEntityRepository
     public function findOpenByLocation(Location $location, ?LockMode $lockMode = null): array
     {
         $query = $this->createQueryBuilder('d')
-            ->where('d.location = :location AND d.closedAt IS NULL')
+            ->where('d.location = :location')
+            ->andWhere('d.closedAt IS NULL')
             ->setParameter('location', $location)
             ->orderBy('d.id', 'ASC')
             ->getQuery();
@@ -134,6 +135,7 @@ final class DepartmentRepository extends ServiceEntityRepository
     public function createOpenListQueryBuilder(?array $locationIds): QueryBuilder
     {
         return $this->createListQueryBuilder($locationIds)
-            ->andWhere('d.closedAt IS NULL AND l.closedAt IS NULL');
+            ->andWhere('d.closedAt IS NULL')
+            ->andWhere('l.closedAt IS NULL');
     }
 }

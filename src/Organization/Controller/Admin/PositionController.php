@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Organization\Controller\Admin;
 
 use App\Organization\Dto\PositionSaveDto;
+use App\Organization\Exception\ActiveWorkException;
 use App\Organization\Exception\Position\PositionAlreadyArchivedException;
 use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Exception\Position\PositionHasRelatedDataException;
@@ -13,12 +14,12 @@ use App\Organization\Exception\Position\PositionNotArchivedException;
 use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Form\PositionSaveType;
 use App\Organization\Service\PositionService;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 #[Route(path: '/admin/position', name: 'admin_position_')]
@@ -26,8 +27,7 @@ final class PositionController extends AbstractController
 {
     public function __construct(
         private PositionService $positionService
-    ){
-
+    ) {
     }
 
     /**
@@ -53,9 +53,6 @@ final class PositionController extends AbstractController
         ]);
     }
 
-    /**
-     * @throws UniqueConstraintViolationException
-     */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
     public function create(Request $request): Response
     {
@@ -79,14 +76,15 @@ final class PositionController extends AbstractController
         ]);
     }
 
-    /**
-     * @throws PositionNotFoundException
-     * @throws UniqueConstraintViolationException
-     */
-    #[Route(path: '/edit/{id}', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    /** @throws PositionNotFoundException */
+    #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
         $position = $this->positionService->getById($id);
+        if ($position->isArchived()) {
+            return $this->redirectToRoute('admin_position_index', ['id' => $id]);
+        }
+
         $dto = PositionSaveDto::fromPosition($position);
 
         $form = $this->createForm(PositionSaveType::class, $dto);
@@ -113,7 +111,7 @@ final class PositionController extends AbstractController
     /**
      * @throws PositionNotFoundException
      */
-    #[Route(path: '/delete/{id}', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route(path: '/{id}/delete', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsCsrfTokenValid(id: 'position_delete')]
     public function delete(int $id): Response
     {
@@ -129,22 +127,22 @@ final class PositionController extends AbstractController
         return $this->redirectToRoute('admin_position_index', ['id' => $id]);
     }
 
-
     /**
+     * @throws AccessDeniedException
      * @throws PositionNotFoundException
      */
     #[Route(
-        path: '/{action}/{id}',
+        path: '/{id}/{action}',
         name: 'change_status',
         requirements: ['action' => 'archive|unarchive', 'id' => '\d+'],
         methods: ['POST'],
     )]
     public function changeStatus(int $id, string $action, Request $request): Response
     {
-        $tokenId = 'position_'.$action;
+        $tokenId = 'position_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
-            throw $this->createAccessDeniedException('Недействительный CSRF-токен.');
+            throw $this->createAccessDeniedException('Недействительный CSRF-токен');
         }
 
         try {
@@ -157,7 +155,7 @@ final class PositionController extends AbstractController
             }
 
             $this->addFlash('success', $message);
-        } catch (PositionAlreadyArchivedException|PositionNotArchivedException $e) {
+        } catch (ActiveWorkException | PositionAlreadyArchivedException | PositionNotArchivedException $e) {
             $this->addFlash('error', $e->getMessage());
         }
 
