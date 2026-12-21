@@ -79,7 +79,7 @@ class Location
 
     public function setPhone(?string $phone): void
     {
-        $this->phone = Normalizer::phoneNormalize($phone);
+        $this->phone = Normalizer::normalizePhone($phone);
     }
 
     public function isClosed(): bool

@@ -29,7 +29,7 @@ final class LocationSaveDto
         message: 'Проверьте номер телефона, например +7 900 255-45-36 или 8 900 255-45-36'
     )]
     public ?string $phone = null {
-        set => Normalizer::phoneNormalize($value);
+        set => Normalizer::normalizePhone($value);
     }
 
     public static function fromLocation(Location $location): self

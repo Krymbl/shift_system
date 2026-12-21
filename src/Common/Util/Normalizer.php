@@ -6,7 +6,7 @@ namespace App\Common\Util;
 
 final class Normalizer
 {
-    public static function phoneNormalize(?string $phone): ?string
+    public static function normalizePhone(?string $phone): ?string
     {
         if ($phone === null) {
             return null;
@@ -31,7 +31,7 @@ final class Normalizer
         return '+' . $digits;
     }
 
-    public static function articleNormalize(?string $article): ?string
+    public static function normalizeArticle(?string $article): ?string
     {
         if ($article === null) {
             return null;

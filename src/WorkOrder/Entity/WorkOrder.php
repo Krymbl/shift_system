@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\WorkOrder\Entity;
 
-use App\Common\Traits\TimestampableTrait;
+use App\Common\Trait\TimestampableTrait;
 use App\Customer\Entity\Client;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Location;

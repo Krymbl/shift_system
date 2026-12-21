@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Common\Trait;
+namespace App\Common\Trait\Repository;
 
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\OffsetPaginator;

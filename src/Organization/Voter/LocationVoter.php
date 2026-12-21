@@ -17,7 +17,7 @@ final class LocationVoter extends Voter
     public const string MANAGE = 'manage_location';
 
     public function __construct(
-        private readonly EmployeeAssignmentService $assignments
+        private readonly EmployeeAssignmentService $employeeAssignmentService
     )
     {
     }
@@ -40,6 +40,6 @@ final class LocationVoter extends Voter
             return false;
         }
 
-        return $this->assignments->canManageLocation($actor, $subject);
+        return $this->employeeAssignmentService->hasActiveAssignmentAtLocation($actor, $subject);
     }
 }

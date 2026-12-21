@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\Organization\Repository;
 
+use App\Common\Doctrine\QueryLock;
+use App\Common\Trait\PaginationTrait;
 use App\Organization\Entity\Department;
 use App\Organization\Entity\Location;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
-use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -19,6 +21,8 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class DepartmentRepository extends ServiceEntityRepository
 {
+    use PaginationTrait;
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Department::class);
@@ -63,27 +67,21 @@ final class DepartmentRepository extends ServiceEntityRepository
             ->setParameter('id', $id)
             ->getQuery();
 
-        if ($lockMode !== null) {
-            $query->setLockMode($lockMode)
-                ->setHint(Query::HINT_REFRESH, true);
-        }
+        QueryLock::apply($query, $lockMode);
 
         return $query->getOneOrNullResult();
     }
 
-    /**
-     * @param list<int>|null $locationIds null — все точки, [] — ни одной
-     * @return list<Department>
-     */
-    public function findAllByLocationIds(?array $locationIds): array
+    /** @param list<int>|null $locationIds */
+    public function findPageByLocationIds(?array $locationIds, int $page): WindowPage
     {
         if ($locationIds === []) {
-            return [];
+            return $this->emptyPage();
         }
 
-        return $this->createListQueryBuilder($locationIds)
-            ->getQuery()
-            ->getResult();
+        $query = $this->createListQueryBuilder($locationIds);
+
+        return $this->paginate($query, $page);
     }
 
     public function createListQueryBuilder(?array $locationIds): QueryBuilder
@@ -113,10 +111,7 @@ final class DepartmentRepository extends ServiceEntityRepository
             ->orderBy('d.id', 'ASC')
             ->getQuery();
 
-        if ($lockMode !== null) {
-            $query->setLockMode($lockMode)
-                ->setHint(Query::HINT_REFRESH, true);
-        }
+        QueryLock::apply($query, $lockMode);
 
         return $query->getResult();
     }
