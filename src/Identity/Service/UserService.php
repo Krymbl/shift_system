@@ -6,6 +6,7 @@ namespace App\Identity\Service;
 
 use App\Common\Util\UniqueViolationMapper;
 use App\Identity\Dto\UserDto;
+use App\Identity\Dto\UserFilterDto;
 use App\Identity\Dto\UserFirstLoginDto;
 use App\Identity\Dto\UserSaveDto;
 use App\Identity\Dto\UserUpdateEmailDto;
@@ -230,9 +231,9 @@ final readonly class UserService
         return $this->repository->find($id, $lockMode) ?? throw new UserNotFoundException();
     }
 
-    public function getPage(int $page): WindowPage
+    public function getPage(int $page, ?UserFilterDto $filters = null): WindowPage
     {
-        $result = $this->repository->findPage($page);
+        $result = $this->repository->findPage($page, $filters);
 
         return new WindowPage(
             array_map(UserDto::fromUser(...), $result->getItems()),

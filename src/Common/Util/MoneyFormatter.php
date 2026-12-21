@@ -20,4 +20,24 @@ final class MoneyFormatter
 
         return (str_starts_with($value, '-') ? '-' : '') . $rubles . ',' . substr($digits, -2);
     }
+
+    public static function parse(string $value): int
+    {
+        if (!preg_match('/^([0-9]+)(?:[.,]([0-9]{1,2}))?$/D', $value, $parts)) {
+            throw new \InvalidArgumentException('Некорректная сумма');
+        }
+
+        $fraction = str_pad($parts[2] ?? '', 2, '0');
+        $kopecks = ltrim($parts[1] . $fraction, '0');
+        $maximum = (string) PHP_INT_MAX;
+
+        if (
+            strlen($kopecks) > strlen($maximum)
+            || (strlen($kopecks) === strlen($maximum) && strcmp($kopecks, $maximum) > 0)
+        ) {
+            throw new \InvalidArgumentException('Сумма превышает допустимое значение');
+        }
+
+        return (int) $kopecks;
+    }
 }

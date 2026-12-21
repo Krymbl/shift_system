@@ -27,27 +27,20 @@ final class KopeckType extends AbstractType
             static fn (?int $amount): string => $amount === null
                 ? ''
                 : MoneyFormatter::format($amount, group: false),
+
             static function (?string $value): ?int {
                 if ($value === null || $value === '') {
                     return null;
                 }
 
-                if (!preg_match('/^([0-9]+)(?:[.,]([0-9]{1,2}))?$/D', $value, $parts)) {
-                    throw new TransformationFailedException();
+                try {
+                    return MoneyFormatter::parse($value);
+                } catch (\InvalidArgumentException $e) {
+                    throw new TransformationFailedException(
+                        $e->getMessage(),
+                        previous: $e,
+                    );
                 }
-
-                $fraction = str_pad($parts[2] ?? '', 2, '0');
-                $kopecks = ltrim($parts[1] . $fraction, '0');
-                $maximum = (string) PHP_INT_MAX;
-
-                if (
-                    strlen($kopecks) > strlen($maximum)
-                    || (strlen($kopecks) === strlen($maximum) && strcmp($kopecks, $maximum) > 0)
-                ) {
-                    throw new TransformationFailedException();
-                }
-
-                return (int) $kopecks;
             },
         ));
     }
