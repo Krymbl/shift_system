@@ -18,8 +18,10 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[AsCommand(name: 'app:create-super-admin', description: 'Создать суперадминистратора и выдать код первого входа')]
 final class CreateSuperAdminCommand extends Command
 {
-    public function __construct(private readonly UserService $users, private readonly ValidatorInterface $validator)
-    {
+    public function __construct(
+        private readonly UserService $userService,
+        private readonly ValidatorInterface $validator,
+    ) {
         parent::__construct();
     }
 
@@ -43,7 +45,7 @@ final class CreateSuperAdminCommand extends Command
         }
 
         try {
-            $code = $this->users->createSuperAdmin($dto);
+            $code = $this->userService->createSuperAdmin($dto);
         } catch (UserEmailAlreadyTakenException | UserPhoneAlreadyTakenException $e) {
             $io->error($e->getMessage());
 

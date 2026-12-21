@@ -137,7 +137,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
 
     public function setPhone(string $phone): void
     {
-        $this->phone = Normalizer::phoneNormalize($phone);
+        $this->phone = Normalizer::normalizePhone($phone);
     }
 
     public function getPassword(): string
