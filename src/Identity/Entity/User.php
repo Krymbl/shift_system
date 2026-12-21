@@ -191,6 +191,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
         return $this->hasRole(Role::EMPLOYEE);
     }
 
+    public function hasProfiles(): bool
+    {
+        return $this->isEmployee() || $this->isClient();
+    }
+
     public function isAdmin(): bool
     {
         return $this->hasRole(Role::ADMIN);

@@ -6,7 +6,6 @@ namespace App\Identity\Voter;
 
 use App\Identity\Entity\User;
 use App\Identity\Security\UserEditPolicy;
-use App\Identity\Service\UserService;
 use App\Organization\Service\EmployeeService;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
@@ -26,7 +25,6 @@ final class UserVoter extends Voter
     public function __construct(
         private readonly UserEditPolicy $editPolicy,
         private readonly EmployeeService $employeeService,
-        private readonly UserService $userService,
     ) {
     }
 
@@ -60,7 +58,8 @@ final class UserVoter extends Voter
 
         return match ($attribute) {
             self::DELETE => $actor->getId() !== $subject->getId()
-                && $subject->isFirstLoginPending() && !$this->userService->hasRelatedData($subject),
+                && $subject->isFirstLoginPending()
+                && !$subject->hasProfiles(),
             self::ACTIVATE => $subject->isDeactivated(),
             self::DEACTIVATE => !$subject->isDeactivated()
                 && $actor->getId() !== $subject->getId()

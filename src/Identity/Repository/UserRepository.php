@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Identity\Repository;
 
+use App\Common\Doctrine\QueryLock;
+use App\Common\Trait\PaginationTrait;
 use App\Identity\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
-use Doctrine\ORM\Query;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Security\User\UserLoaderInterface;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
@@ -22,6 +24,8 @@ use Symfony\Component\Security\Core\User\PasswordUpgraderInterface;
  */
 final class UserRepository extends ServiceEntityRepository implements UserLoaderInterface, PasswordUpgraderInterface
 {
+    use PaginationTrait;
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, User::class);
@@ -41,7 +45,6 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
     }
 
     /**
-     * Вызывается только суперадмином в крайних случаях
      * @noinspection PhpDocRedundantThrowsInspection
      * @throws ForeignKeyConstraintViolationException
      */
@@ -54,9 +57,6 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
         }
     }
 
-    /**
-     * Так же для секура, отсюда загружается пользак при логине
-     */
     public function loadUserByIdentifier(string $identifier): ?User
     {
         return $this->findOneBy(['email' => mb_strtolower(trim($identifier))]);
@@ -69,16 +69,12 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
             ->setParameter('email', mb_strtolower(trim($email)))
             ->getQuery();
 
-        if ($lockMode !== null) {
-            $query->setLockMode($lockMode)
-                ->setHint(Query::HINT_REFRESH, true);
-        }
+        QueryLock::apply($query, $lockMode);
 
         return $query->getOneOrNullResult();
     }
 
     /**
-     * Для секура, если алогритм хеширования обновился, то он обновит хеш пароля самостоятельно
      * @throws BadCredentialsException
      * @throws UnsupportedUserException
      */
@@ -111,5 +107,14 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
     public function flush(): void
     {
         $this->getEntityManager()->flush();
+    }
+
+    public function findPage(int $page): WindowPage
+    {
+        $query = $this->createQueryBuilder('u')
+            ->orderBy('u.lastName', 'ASC')
+            ->addOrderBy('u.id', 'ASC');
+
+        return $this->paginate($query, $page);
     }
 }
