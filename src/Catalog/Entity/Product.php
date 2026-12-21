@@ -6,7 +6,7 @@ namespace App\Catalog\Entity;
 
 use App\Catalog\Enum\ProductUnit;
 use App\Catalog\Repository\ProductRepository;
-use App\Common\Trait\TimestampableTrait;
+use App\Common\Trait\Entity\TimestampableTrait;
 use App\Common\Util\Normalizer;
 use Doctrine\ORM\Mapping as ORM;
 

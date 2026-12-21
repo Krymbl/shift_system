@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Customer\Repository;
 
-use App\Common\Doctrine\QueryLock;
-use App\Common\Trait\PaginationTrait;
+use App\Common\Doctrine\Repository\QueryLock;
+use App\Common\Trait\Repository\PaginationTrait;
 use App\Customer\Entity\Client;
 use App\WorkOrder\Entity\WorkObject;
 use App\WorkOrder\Entity\WorkOrder;

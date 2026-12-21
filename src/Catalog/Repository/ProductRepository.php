@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Catalog\Repository;
 
 use App\Catalog\Entity\Product;
-use App\Common\Trait\PaginationTrait;
+use App\Common\Trait\Repository\PaginationTrait;
 use App\WorkOrder\Entity\WorkOrderProduct;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;

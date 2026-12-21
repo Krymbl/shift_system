@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Identity\Repository;
 
-use App\Common\Doctrine\QueryLock;
-use App\Common\Trait\PaginationTrait;
+use App\Common\Doctrine\Repository\QueryLock;
+use App\Common\Trait\Repository\PaginationTrait;
 use App\Identity\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;

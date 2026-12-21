@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Entity;
 
-use App\Common\Trait\TimestampableTrait;
+use App\Common\Trait\Entity\TimestampableTrait;
 use App\Common\Util\Normalizer;
 use App\Identity\Enum\Gender;
 use App\Identity\Enum\Role;

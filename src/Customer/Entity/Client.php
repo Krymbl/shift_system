@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Customer\Entity;
 
-use App\Common\Trait\TimestampableTrait;
+use App\Common\Trait\Entity\TimestampableTrait;
 use App\Customer\Repository\ClientRepository;
 use App\Identity\Entity\User;
 use Doctrine\ORM\Mapping as ORM;
