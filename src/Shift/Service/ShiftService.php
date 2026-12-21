@@ -10,13 +10,13 @@ use App\Organization\Entity\Department;
 use App\Organization\Entity\Employee;
 use App\Organization\Entity\EmployeeAssignment;
 use App\Organization\Entity\Location;
-use App\Organization\Exception\ActiveWorkException;
 use App\Organization\Exception\Department\DepartmentClosedException;
 use App\Organization\Exception\Department\DepartmentNotFoundException;
-use App\Organization\Exception\Employee\EmployeeFiredException;
-use App\Organization\Exception\Employee\EmployeeNotFoundException;
+use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentDateException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentEndedException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentNotFoundException;
+use App\Organization\Exception\Employee\EmployeeFiredException;
+use App\Organization\Exception\Employee\EmployeeNotFoundException;
 use App\Organization\Exception\Location\LocationClosedException;
 use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Exception\Position\PositionArchivedException;
@@ -31,6 +31,7 @@ use App\Shift\Repository\ShiftRepository;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final readonly class ShiftService
@@ -41,14 +42,14 @@ final readonly class ShiftService
 
     public function __construct(
         #[Autowire(lazy: true)]
-        private EmployeeAssignmentService $assignments,
+        private EmployeeAssignmentService $employeeAssignmentService,
         private ShiftRepository $repository,
         private EntityManagerInterface $entityManager,
     ) {
     }
 
     /**
-     * @throws ActiveWorkException
+     * @throws EmployeeAssignmentDateException
      * @throws DepartmentClosedException
      * @throws DepartmentNotFoundException
      * @throws EmployeeAssignmentEndedException
@@ -65,22 +66,20 @@ final readonly class ShiftService
     {
         try {
             return $this->entityManager->wrapInTransaction(function () use ($assignment): Shift {
-                $this->assignments->ensureCanStartShift($assignment);
+                $this->employeeAssignmentService->ensureCanStartShift($assignment);
 
                 $shift = new Shift($assignment);
                 $this->repository->save($shift, false);
 
                 return $shift;
             });
-        }
-        /** @noinspection PhpRedundantCatchClauseInspection */
-        catch (UniqueConstraintViolationException $e) {
+        } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
     }
 
     /**
-     * @throws ActiveWorkException
+     * @throws EmployeeAssignmentDateException
      * @throws DepartmentClosedException
      * @throws EmployeeAssignmentEndedException
      * @throws EmployeeFiredException
@@ -94,14 +93,13 @@ final readonly class ShiftService
         $this->entityManager->wrapInTransaction(function () use ($id, $actor): void {
             $shift = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
             $this->ensureRequested($shift);
-            $this->assignments->ensureCanStartShift($shift->getEmployeeAssignment());
+            $this->employeeAssignmentService->ensureCanStartShift($shift->getEmployeeAssignment());
 
             $shift->open($actor);
         });
     }
 
     /**
-     * @noinspection PhpDocRedundantThrowsInspection
      * @throws ShiftNotFoundException
      * @throws ShiftStateException
      */
@@ -116,7 +114,6 @@ final readonly class ShiftService
     }
 
     /**
-     * @noinspection PhpDocRedundantThrowsInspection
      * @throws ShiftNotFoundException
      * @throws ShiftStateException
      */
@@ -136,19 +133,15 @@ final readonly class ShiftService
         return $this->repository->find($id, $lockMode) ?? throw new ShiftNotFoundException();
     }
 
-    /** @return list<Shift> */
-    public function getAllByUser(User $user): array
+    public function getPageByUser(User $user, int $page): WindowPage
     {
-        return $this->repository->findAllByUser($user);
+        return $this->repository->findPageByUser($user, $page);
     }
 
-    /**
-     * @param list<int>|null $locationIds null — все точки, [] — ни одной
-     * @return list<Shift>
-     */
-    public function getAllByLocationIds(?array $locationIds): array
+    /** @param list<int>|null $locationIds */
+    public function getPageByLocationIds(?array $locationIds, int $page): WindowPage
     {
-        return $this->repository->findAllByLocationIds($locationIds);
+        return $this->repository->findPageByLocationIds($locationIds, $page);
     }
 
     /** @return list<Shift> */
@@ -165,19 +158,24 @@ final readonly class ShiftService
         }
     }
 
-    public function hasOpenForEmployee(Employee $employee): bool
+    public function hasActiveForEmployee(Employee $employee): bool
     {
-        return $this->repository->hasOpenForEmployee($employee);
+        return $this->repository->hasActiveForEmployee($employee);
     }
 
-    public function hasOpenForDepartment(Department $department): bool
+    public function hasActiveForDepartment(Department $department): bool
     {
-        return $this->repository->hasOpenForDepartment($department);
+        return $this->repository->hasActiveForDepartment($department);
     }
 
-    public function hasOpenForAssignment(EmployeeAssignment $assignment): bool
+    public function hasActiveForAssignment(EmployeeAssignment $assignment): bool
     {
-        return $this->repository->hasOpenForAssignment($assignment);
+        return $this->repository->hasActiveForAssignment($assignment);
+    }
+
+    public function hasActiveForUser(User $user): bool
+    {
+        return $this->repository->hasActiveForUser($user);
     }
 
     /** @throws ShiftStateException */

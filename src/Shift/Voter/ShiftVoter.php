@@ -39,7 +39,7 @@ final class ShiftVoter extends Voter
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
     {
         $actor = $token->getUser();
-        if (!$actor instanceof User || $actor->isDeactivated()) {
+        if (!$actor instanceof User) {
             return false;
         }
 

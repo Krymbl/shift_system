@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shift\Repository;
 
+use App\Common\Trait\PaginationTrait;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Department;
 use App\Organization\Entity\Employee;
@@ -15,6 +16,7 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\QueryBuilder;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -22,6 +24,8 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class ShiftRepository extends ServiceEntityRepository
 {
+    use PaginationTrait;
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Shift::class);
@@ -63,24 +67,20 @@ final class ShiftRepository extends ServiceEntityRepository
         $this->getEntityManager()->flush();
     }
 
-    /** @return list<Shift> */
-    public function findAllByUser(User $user): array
+    public function findPageByUser(User $user, int $page): WindowPage
     {
-        return $this->createListQueryBuilder()
+        $query = $this->createListQueryBuilder()
             ->where('e.user = :user')
-            ->setParameter('user', $user)
-            ->getQuery()
-            ->getResult();
+            ->setParameter('user', $user);
+
+        return $this->paginate($query, $page);
     }
 
-    /**
-     * @param list<int>|null $locationIds null — все точки, [] — ни одной
-     * @return list<Shift>
-     */
-    public function findAllByLocationIds(?array $locationIds): array
+    /** @param list<int>|null $locationIds */
+    public function findPageByLocationIds(?array $locationIds, int $page): WindowPage
     {
         if ($locationIds === []) {
-            return [];
+            return $this->emptyPage();
         }
 
         $query = $this->createListQueryBuilder();
@@ -89,8 +89,7 @@ final class ShiftRepository extends ServiceEntityRepository
                 ->setParameter('locationIds', $locationIds);
         }
 
-        return $query->getQuery()
-            ->getResult();
+        return $this->paginate($query, $page);
     }
 
     private function createListQueryBuilder(): QueryBuilder
@@ -126,26 +125,41 @@ final class ShiftRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    public function hasOpenForEmployee(Employee $employee): bool
+    public function hasActiveForEmployee(Employee $employee): bool
     {
-        return $this->count(['employee' => $employee, 'status' => ShiftStatus::OPEN]) > 0;
+        return $this->count(['employee' => $employee, 'status' => [ShiftStatus::REQUESTED, ShiftStatus::OPEN]]) > 0;
     }
 
-    public function hasOpenForDepartment(Department $department): bool
+    public function hasActiveForDepartment(Department $department): bool
     {
-        return (bool) $this->createQueryBuilder('s')
-            ->select('COUNT(s.id)')
+        return $this->createQueryBuilder('s')
+            ->select('s.id')
             ->join('s.employeeAssignment', 'ea')
             ->where('ea.department = :department')
-            ->andWhere('s.status = :status')
+            ->andWhere('s.status IN (:statuses)')
             ->setParameter('department', $department)
-            ->setParameter('status', ShiftStatus::OPEN)
+            ->setParameter('statuses', [ShiftStatus::REQUESTED, ShiftStatus::OPEN])
+            ->setMaxResults(1)
             ->getQuery()
-            ->getSingleScalarResult();
+            ->getOneOrNullResult() !== null;
     }
 
-    public function hasOpenForAssignment(EmployeeAssignment $assignment): bool
+    public function hasActiveForAssignment(EmployeeAssignment $assignment): bool
     {
-        return $this->count(['employeeAssignment' => $assignment, 'status' => ShiftStatus::OPEN]) > 0;
+        return $this->count(['employeeAssignment' => $assignment, 'status' => [ShiftStatus::REQUESTED, ShiftStatus::OPEN]]) > 0;
+    }
+
+    public function hasActiveForUser(User $user): bool
+    {
+        return $this->createQueryBuilder('s')
+            ->select('s.id')
+            ->innerJoin('s.employee', 'e')
+            ->where('e.user = :user')
+            ->andWhere('s.status IN (:statuses)')
+            ->setParameter('user', $user)
+            ->setParameter('statuses', [ShiftStatus::REQUESTED, ShiftStatus::OPEN])
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult() !== null;
     }
 }
