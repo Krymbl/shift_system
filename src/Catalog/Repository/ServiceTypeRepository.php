@@ -91,6 +91,7 @@ final class ServiceTypeRepository extends ServiceEntityRepository
         $this->getEntityManager()->flush();
     }
 
+    //todo добавить фильтрацию
     public function findPage(int $page): WindowPage
     {
         $query = $this->createQueryBuilder('st')

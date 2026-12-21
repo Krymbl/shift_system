@@ -98,11 +98,7 @@ final class LedgerEntryRepository extends ServiceEntityRepository
         return (int) $result === 1;
     }
 
-    /** вписать для filter params ['DateTimeImmutable $start, DateTimeImmutable $end, $entryId' */
-    public function findPageByEmployeeAndFilters(Employee $employee, array $filters): WindowPage
-    {
-
-    }
+    //todo добавить фильтрацию
     public function findPageByEmployee(
         Employee $employee,
         int $page,

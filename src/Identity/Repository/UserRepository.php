@@ -109,6 +109,7 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
         $this->getEntityManager()->flush();
     }
 
+    //todo добавить фильтрацию
     public function findPage(int $page): WindowPage
     {
         $query = $this->createQueryBuilder('u')

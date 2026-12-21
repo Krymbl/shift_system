@@ -83,6 +83,8 @@ final class ProductRepository extends ServiceEntityRepository
             ->addOrderBy('p.id', 'ASC');
     }
 
+    //todo добавить фильтрацию Цена, единица измерения, включать архивированные или нет, только архивированные,
+    // артикль(полное совпадение, отдельный метод?) подстрока в названии??
     public function findPage(int $page): WindowPage
     {
         $query = $this->createQueryBuilder('p')
