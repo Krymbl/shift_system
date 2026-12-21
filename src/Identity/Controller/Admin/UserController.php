@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\Controller\Admin;
 
 use App\Identity\Dto\UserDto;
+use App\Identity\Dto\UserFilterDto;
 use App\Identity\Exception\FirstLoginCodeUnavailableException;
 use App\Identity\Exception\UserAlreadyActiveException;
 use App\Identity\Exception\UserAlreadyDeactivatedException;
@@ -12,6 +13,7 @@ use App\Identity\Exception\UserDeletionNotAllowedException;
 use App\Identity\Exception\UserHasActiveEmploymentException;
 use App\Identity\Exception\UserHasRelatedDataException;
 use App\Identity\Exception\UserNotFoundException;
+use App\Identity\Form\UserFilterType;
 use App\Identity\Service\UserService;
 use App\Identity\Voter\UserVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -85,9 +87,16 @@ final class UserController extends AbstractController
     #[Route(path: '/', name: 'list', methods: ['GET'])]
     public function list(Request $request): Response
     {
-        return $this->render('identity/admin/user/list.html.twig', [
-            'page' => $this->service->getPage($request->query->getInt('page', 1)),
-        ]);
+        $filters = new UserFilterDto();
+        $form = $this->createForm(UserFilterType::class, $filters);
+        $form->handleRequest($request);
+
+        $parameters = ['form' => $form];
+        if (!$form->isSubmitted() || $form->isValid()) {
+            $parameters['page'] = $this->service->getPage($request->query->getInt('page', 1), $filters);
+        }
+
+        return $this->render('identity/admin/user/list.html.twig', $parameters);
     }
 
     /**

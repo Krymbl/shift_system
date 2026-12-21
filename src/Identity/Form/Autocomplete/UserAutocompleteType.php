@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Identity\Form;
+namespace App\Identity\Form\Autocomplete;
 
 use App\Common\Form\AutocompleteType;
 use App\Identity\Service\UserAutocompleteService;
@@ -22,7 +22,7 @@ final class UserAutocompleteType extends AbstractType
             'autocomplete_route' => 'api_user_autocomplete',
             'label_loader' => $this->service->getChoiceLabel(...),
             'label' => 'Пользователь',
-            'placeholder' => 'Введите ФИО, телефон или почту',
+            'placeholder' => 'Введите фамилию, имя или отчество',
             'invalid_message' => 'Выберите пользователя из списка',
             'no_results_found_text' => 'Пользователи не найдены',
             'no_more_results_text' => 'Больше пользователей нет',

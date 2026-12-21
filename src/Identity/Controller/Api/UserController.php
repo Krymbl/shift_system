@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Controller\Api;
 
-use App\Identity\Service\UserService;
+use App\Identity\Service\UserAutocompleteService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
@@ -13,7 +13,7 @@ use Symfony\Component\Routing\Attribute\Route;
 final readonly class UserController
 {
     public function __construct(
-        private UserService $service,
+        private UserAutocompleteService $service,
     ) {
     }
 
