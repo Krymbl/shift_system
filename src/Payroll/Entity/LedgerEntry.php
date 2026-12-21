@@ -193,11 +193,6 @@ class LedgerEntry
         return $this->amount;
     }
 
-    public function getFormattedAmount(): string
-    {
-        return sprintf('%d,%02d', intdiv($this->amount, 100), $this->amount % 100);
-    }
-
     public function getType(): LedgerEntryType
     {
         return $this->type;

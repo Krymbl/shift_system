@@ -13,13 +13,13 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 final readonly class CheckBalancesCommand
 {
     public function __construct(
-        private LedgerEntryService $ledgerService
+        private LedgerEntryService $ledgerEntryService
     ) {
     }
 
     public function __invoke(SymfonyStyle $io): int
     {
-        $rows = $this->ledgerService->getBalanceDiscrepancies();
+        $rows = $this->ledgerEntryService->getBalanceDiscrepancies();
 
         if ($rows === []) {
             $io->success('Балансы совпадают с журналом.');

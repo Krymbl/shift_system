@@ -7,10 +7,7 @@ namespace App\Payroll\Form;
 use App\Common\Form\KopeckType;
 use App\Organization\Entity\Employee;
 use App\Payroll\Dto\LedgerEntrySaveDto;
-use App\Payroll\Entity\LedgerEntry;
 use App\Payroll\Enum\LedgerEntryType;
-use App\Payroll\Repository\LedgerEntryRepository;
-use Doctrine\ORM\QueryBuilder;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
@@ -45,26 +42,6 @@ final class LedgerEntrySaveType extends AbstractType
                 'attr' => [
                     'class' => 'employee-input'
                 ],
-            ]);
-        }
-
-        if ($options['mode'] === 'correction') {
-            $builder->add('correctedEntry', EntityType::class, [
-                'class' => LedgerEntry::class,
-                'query_builder' => static fn (LedgerEntryRepository $repository): QueryBuilder =>
-                    $repository->createListByEmployeeQueryBuilder($options['data']->employee),
-                'choice_label' => static fn (LedgerEntry $entry): string => sprintf(
-                    '№ %d · %s · %s ₽',
-                    $entry->getId(),
-                    $entry->getType()->getTitle(),
-                    $entry->getFormattedAmount()
-                ),
-                'required' => false,
-                'label' => 'Исправляемая запись',
-                'attr' => [
-                    'class' => 'corrected-entry-input'
-                ],
-                'placeholder' => 'Без привязки к записи',
             ]);
         }
 

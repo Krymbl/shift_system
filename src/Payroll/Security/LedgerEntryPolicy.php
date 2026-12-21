@@ -12,7 +12,7 @@ use App\Payroll\Enum\LedgerEntryType;
 final readonly class LedgerEntryPolicy
 {
     public function __construct(
-        private EmployeeAssignmentService $assignments,
+        private EmployeeAssignmentService $employeeAssignmentService,
     ) {
     }
 
@@ -24,13 +24,17 @@ final readonly class LedgerEntryPolicy
 
     public function canCreateForEmployee(User $actor, Employee $employee): bool
     {
-        $locationIds = $this->assignments->getAccessibleLocationIds($actor);
+        $locationIds = $this->employeeAssignmentService->getAccessibleLocationIds($actor);
 
-        return $locationIds === null || $this->assignments->hasEmployeeAtLocations($employee, $locationIds);
+        return $locationIds === null || $this->employeeAssignmentService->hasEmployeeAtLocations($employee, $locationIds);
     }
 
-    public function canCreate(User $actor, LedgerEntryType $type): bool
+    public function canCreate(?User $actor, LedgerEntryType $type): bool
     {
+        if ($actor === null) {
+            return in_array($type, [LedgerEntryType::SHIFT, LedgerEntryType::TASK], true);
+        }
+
         return match ($type) {
             LedgerEntryType::PAYOUT => !$actor->isDeactivated()
                 && $actor->isEmployee(),
