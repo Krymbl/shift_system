@@ -30,10 +30,7 @@ final class ServiceTypeSaveDto
             new Assert\NotNull(message: 'Укажите цену для клиента'),
             new Assert\Positive(message: 'Цена должна быть больше нуля'),
         ],
-    )]
-    #[Assert\When(
-        expression: 'this.internal == true',
-        constraints: [new Assert\IsNull(message: 'У внутренней услуги нет цены для клиента')],
+        otherwise: [new Assert\IsNull(message: 'У внутренней услуги нет цены для клиента')],
     )]
     #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 рублей')]
     public ?int $clientPrice = null;

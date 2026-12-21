@@ -44,12 +44,10 @@ final class ProductController extends AbstractController
     }
 
     #[Route(path: '/', name: 'list', methods: ['GET'])]
-    public function list(): Response
+    public function list(Request $request): Response
     {
-        $products = $this->service->getAll();
-
         return $this->render('catalog/admin/product/list.html.twig', [
-            'products' => $products,
+            'page' => $this->service->getPage($request->query->getInt('page', 1)),
         ]);
     }
 

@@ -78,7 +78,7 @@ class Product
 
     public function setArticle(?string $article): void
     {
-        $this->article = Normalizer::articleNormalize($article);
+        $this->article = Normalizer::normalizeArticle($article);
     }
 
     public function getName(): string

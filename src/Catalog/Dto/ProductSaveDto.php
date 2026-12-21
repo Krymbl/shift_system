@@ -23,7 +23,7 @@ final class ProductSaveDto
 
     #[Assert\Length(max: 50, maxMessage: 'Артикул не должен превышать {{ limit }} символов')]
     public ?string $article = null {
-        set => Normalizer::articleNormalize($value);
+        set => Normalizer::normalizeArticle($value);
     }
 
     #[Assert\NotBlank(message: 'Название обязательно')]
