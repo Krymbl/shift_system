@@ -19,6 +19,7 @@ use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 
 final readonly class ProductService
 {
@@ -60,11 +61,11 @@ final readonly class ProductService
      * @throws ProductArchivedException
      * @throws ProductUnitChangeNotAllowedException
      */
-    public function update(Product $product, ProductSaveDto $dto): void
+    public function update(int $id, ProductSaveDto $dto): void
     {
         try {
-            $this->entityManager->wrapInTransaction(function () use ($product, $dto): void {
-                $product = $this->getById($product->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
+            $this->entityManager->wrapInTransaction(function () use ($id, $dto): void {
+                $product = $this->getById($id, lockMode: LockMode::PESSIMISTIC_WRITE);
                 $this->ensureNotArchived($product);
 
                 if ($dto->unit !== $product->getUnit() && $this->repository->isUsedInWorkOrders($product)) {
@@ -77,15 +78,12 @@ final readonly class ProductService
                 $product->setDescription($dto->description);
                 $product->setArticle($dto->article);
             });
-        }
-        /** @noinspection PhpRedundantCatchClauseInspection */
-        catch (UniqueConstraintViolationException $e) {
+        } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
     }
 
     /**
-     * @noinspection PhpDocRedundantThrowsInspection
      * @throws ProductHasRelatedDataException
      * @throws ProductNotFoundException
      */
@@ -96,15 +94,12 @@ final readonly class ProductService
                 $product = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
                 $this->repository->remove($product, flush: false);
             });
-        }
-        /** @noinspection PhpRedundantCatchClauseInspection */
-        catch (ForeignKeyConstraintViolationException $e) {
+        } catch (ForeignKeyConstraintViolationException $e) {
             throw new ProductHasRelatedDataException($e);
         }
     }
 
     /**
-     * @noinspection PhpDocRedundantThrowsInspection
      * @throws ProductAlreadyArchivedException
      * @throws ProductNotFoundException
      */
@@ -123,7 +118,6 @@ final readonly class ProductService
     }
 
     /**
-     * @noinspection PhpDocRedundantThrowsInspection
      * @throws ProductNotArchivedException
      * @throws ProductNotFoundException
      */
@@ -148,10 +142,9 @@ final readonly class ProductService
         return $this->repository->find($id, $lockMode) ?? throw new ProductNotFoundException();
     }
 
-    /** @return list<Product> */
-    public function getAll(): array
+    public function getPage(int $page): WindowPage
     {
-        return $this->repository->findAll();
+        return $this->repository->findPage($page);
     }
 
     /**

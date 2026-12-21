@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Catalog\Repository;
 
 use App\Catalog\Entity\Product;
+use App\Common\Trait\PaginationTrait;
 use App\WorkOrder\Entity\WorkOrderProduct;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\QueryBuilder;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -17,6 +19,8 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class ProductRepository extends ServiceEntityRepository
 {
+    use PaginationTrait;
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Product::class);
@@ -49,15 +53,6 @@ final class ProductRepository extends ServiceEntityRepository
         }
     }
 
-    /** @return list<Product> */
-    public function findAll(): array
-    {
-        return $this->findBy([], [
-            'name' => 'ASC',
-            'id' => 'ASC',
-        ]);
-    }
-
     public function isUsedInWorkOrders(Product $product): bool
     {
         return $this->getEntityManager()->createQueryBuilder()
@@ -86,5 +81,14 @@ final class ProductRepository extends ServiceEntityRepository
             ->where('p.archivedAt IS NULL')
             ->orderBy('p.name', 'ASC')
             ->addOrderBy('p.id', 'ASC');
+    }
+
+    public function findPage(int $page): WindowPage
+    {
+        $query = $this->createQueryBuilder('p')
+            ->orderBy('p.name', 'ASC')
+            ->addOrderBy('p.id', 'ASC');
+
+        return $this->paginate($query, $page);
     }
 }

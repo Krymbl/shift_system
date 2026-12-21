@@ -35,23 +35,21 @@ final class ServiceTypeController extends AbstractController
     /**
      * @throws ServiceTypeNotFoundException
      */
-    #[Route(path: '/{id}', name: 'index', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function index(int $id): Response
+    #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function show(int $id): Response
     {
         $serviceType = $this->service->getById($id);
 
-        return $this->render('catalog/admin/service-type/index.html.twig', [
+        return $this->render('catalog/admin/service_type/show.html.twig', [
             'serviceType' => $serviceType,
         ]);
     }
 
     #[Route(path: '/', name: 'list', methods: ['GET'])]
-    public function list(): Response
+    public function list(Request $request): Response
     {
-        $serviceTypes = $this->service->getAll(withChecklistItems: false);
-
-        return $this->render('catalog/admin/service-type/list.html.twig', [
-            'serviceTypes' => $serviceTypes,
+        return $this->render('catalog/admin/service_type/list.html.twig', [
+            'page' => $this->service->getPage($request->query->getInt('page', 1)),
         ]);
     }
 
@@ -68,7 +66,7 @@ final class ServiceTypeController extends AbstractController
                 $serviceType = $this->service->create($dto);
                 $this->addFlash('success', 'Услуга создана');
 
-                return $this->redirectToRoute('admin_service-type_index', ['id' => $serviceType->getId()]);
+                return $this->redirectToRoute('admin_service-type_show', ['id' => $serviceType->getId()]);
             } catch (ServiceTypeNameAlreadyTakenException $e) {
                 $form->get('name')->addError(new FormError($e->getMessage()));
             } catch (PositionArchivedException $e) {
@@ -76,7 +74,7 @@ final class ServiceTypeController extends AbstractController
             }
         }
 
-        return $this->render('catalog/admin/service-type/create.html.twig', [
+        return $this->render('catalog/admin/service_type/create.html.twig', [
             'form' => $form,
         ]);
     }
@@ -92,7 +90,7 @@ final class ServiceTypeController extends AbstractController
         if ($serviceType->isArchived()) {
             $this->addFlash('error', new ServiceTypeArchivedException()->getMessage());
 
-            return $this->redirectToRoute('admin_service-type_index', ['id' => $id]);
+            return $this->redirectToRoute('admin_service-type_show', ['id' => $id]);
         }
 
         $dto = ServiceTypeSaveDto::fromServiceType($serviceType);
@@ -102,10 +100,10 @@ final class ServiceTypeController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->service->update($serviceType, $dto);
+                $this->service->update($id, $dto);
                 $this->addFlash('success', 'Услуга изменена');
 
-                return $this->redirectToRoute('admin_service-type_index', ['id' => $id]);
+                return $this->redirectToRoute('admin_service-type_show', ['id' => $id]);
             } catch (ServiceChecklistConflictException $e) {
                 $form->get('checklistItems')->addError(new FormError($e->getMessage()));
             } catch (ServiceTypeNameAlreadyTakenException $e) {
@@ -115,11 +113,11 @@ final class ServiceTypeController extends AbstractController
             } catch (ServiceTypeArchivedException $e) {
                 $this->addFlash('error', $e->getMessage());
 
-                return $this->redirectToRoute('admin_service-type_index', ['id' => $id]);
+                return $this->redirectToRoute('admin_service-type_show', ['id' => $id]);
             }
         }
 
-        return $this->render('catalog/admin/service-type/edit.html.twig', [
+        return $this->render('catalog/admin/service_type/edit.html.twig', [
             'form' => $form,
         ]);
     }
@@ -128,7 +126,7 @@ final class ServiceTypeController extends AbstractController
      * @throws ServiceTypeNotFoundException
      */
     #[Route(path: '/{id}/delete', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
-    #[IsCsrfTokenValid(id: 'service_type_delete')]
+    #[IsCsrfTokenValid(id: 'service-type_delete')]
     public function delete(int $id): Response
     {
         try {
@@ -140,7 +138,7 @@ final class ServiceTypeController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_service-type_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_service-type_show', ['id' => $id]);
     }
 
     /**
@@ -180,6 +178,6 @@ final class ServiceTypeController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_service-type_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_service-type_show', ['id' => $id]);
     }
 }

@@ -79,27 +79,6 @@ final class ClientRepository extends ServiceEntityRepository
             ->addOrderBy('c.id', 'ASC');
     }
 
-    /** @param list<int>|null $locationIds */
-    public function createWorkObjectOwnerQueryBuilder(?array $locationIds): QueryBuilder
-    {
-        $query = $this->createListQueryBuilder();
-        if ($locationIds === []) {
-            return $query->andWhere('1 = 0');
-        }
-        if ($locationIds !== null) {
-            $orders = $this->getEntityManager()->createQueryBuilder()
-                ->select('wo.id')
-                ->from(WorkOrder::class, 'wo')
-                ->where('wo.client = c')
-                ->andWhere('wo.location IN (:locationIds)');
-
-            $query->andWhere($query->expr()->exists($orders))
-                ->setParameter('locationIds', $locationIds);
-        }
-
-        return $query;
-    }
-
     public function hasRelatedData(Client $client): bool
     {
         $entityManager = $this->getEntityManager();

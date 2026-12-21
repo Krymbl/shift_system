@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Service;
 
+use App\Catalog\Dto\ServiceTypeDetailsDto;
 use App\Catalog\Dto\ServiceTypeSaveDto;
 use App\Catalog\Entity\ServiceType;
 use App\Catalog\Exception\ServiceType\ServiceChecklistConflictException;
@@ -22,6 +23,7 @@ use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 
 final readonly class ServiceTypeService
 {
@@ -31,14 +33,13 @@ final readonly class ServiceTypeService
 
     public function __construct(
         private ServiceTypeRepository $repository,
-        private ServiceChecklistItemService $checklistItemService,
+        private ServiceChecklistItemService $serviceChecklistItemService,
         private PositionService $positionService,
         private EntityManagerInterface $entityManager,
     ) {
     }
 
     /**
-     * @noinspection PhpDocRedundantThrowsInspection
      * @throws PositionArchivedException
      * @throws PositionNotFoundException
      * @throws ServiceTypeNameAlreadyTakenException
@@ -50,7 +51,7 @@ final readonly class ServiceTypeService
                 $position = $dto->requiredPosition;
                 if ($position !== null) {
                     $position = $this->positionService->getById($position->getId(), LockMode::PESSIMISTIC_READ);
-                    $this->positionService->ensureActive($position);
+                    $this->positionService->ensureNotArchived($position);
                 }
 
                 $serviceType = $dto->internal
@@ -72,13 +73,11 @@ final readonly class ServiceTypeService
 
                 $this->repository->save($serviceType, false);
 
-                $this->checklistItemService->createAll($serviceType, $dto->getChecklistItemsInPositionOrder());
+                $this->serviceChecklistItemService->createAll($serviceType, $dto->getChecklistItemsInPositionOrder());
 
                 return $serviceType;
             });
-        }
-        /** @noinspection PhpRedundantCatchClauseInspection */
-        catch (UniqueConstraintViolationException $e) {
+        } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
     }
@@ -91,20 +90,20 @@ final readonly class ServiceTypeService
      * @throws ServiceTypeNameAlreadyTakenException
      * @throws ServiceTypeNotFoundException
      */
-    public function update(ServiceType $serviceType, ServiceTypeSaveDto $dto): void
+    public function update(int $id, ServiceTypeSaveDto $dto): void
     {
         try {
-            $this->entityManager->wrapInTransaction(function () use ($serviceType, $dto): void {
-                $serviceType = $this->getById($serviceType->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
+            $this->entityManager->wrapInTransaction(function () use ($id, $dto): void {
+                $serviceType = $this->getById($id, lockMode: LockMode::PESSIMISTIC_WRITE);
                 $this->ensureNotArchived($serviceType);
 
                 $position = $dto->requiredPosition;
                 if ($position !== null) {
                     $position = $this->positionService->getById($position->getId(), LockMode::PESSIMISTIC_READ);
-                    $this->positionService->ensureActive($position);
+                    $this->positionService->ensureNotArchived($position);
                 }
 
-                $this->checklistItemService->synchronize(
+                $this->serviceChecklistItemService->synchronize(
                     $serviceType,
                     $dto->getChecklistItemsInPositionOrder(),
                     $dto->removedChecklistItemIds,
@@ -123,9 +122,7 @@ final readonly class ServiceTypeService
                     $serviceType->makeBillable($dto->clientPrice);
                 }
             });
-        }
-        /** @noinspection PhpRedundantCatchClauseInspection */
-        catch (UniqueConstraintViolationException $e) {
+        } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
     }
@@ -141,9 +138,7 @@ final readonly class ServiceTypeService
                 $serviceType = $this->getById($id, false, LockMode::PESSIMISTIC_WRITE);
                 $this->repository->remove($serviceType, flush: false);
             });
-        }
-        /** @noinspection PhpRedundantCatchClauseInspection */
-        catch (ForeignKeyConstraintViolationException $e) {
+        } catch (ForeignKeyConstraintViolationException $e) {
             throw new ServiceTypeHasRelatedDataException($e);
         }
     }
@@ -185,7 +180,7 @@ final readonly class ServiceTypeService
                 if ($position->isArchived() && $position->getId() === $removeArchivedPositionId) {
                     $serviceType->setRequiredPosition(null);
                 } else {
-                    $this->positionService->ensureActive($position);
+                    $this->positionService->ensureNotArchived($position);
                 }
             }
 
@@ -208,12 +203,27 @@ final readonly class ServiceTypeService
         return $this->repository->findByIdWithRelations($id) ?? throw new ServiceTypeNotFoundException();
     }
 
-    /** @return list<ServiceType> */
-    public function getAll(bool $withChecklistItems = true): array
+    /**
+     * @throws ServiceTypeNotFoundException
+     * @throws ServiceTypeArchivedException
+     */
+    public function getDetails(int $id): ServiceTypeDetailsDto
     {
-        return $withChecklistItems
-            ? $this->repository->findAllWithChecklistItems()
-            : $this->repository->findAll();
+        $serviceType = $this->getById($id);
+        $this->ensureNotArchived($serviceType);
+
+        return ServiceTypeDetailsDto::fromServiceType($serviceType);
+    }
+
+    /** @return array<int, string> */
+    public function getActiveNamesById(): array
+    {
+        return $this->repository->findActiveNamesById();
+    }
+
+    public function getPage(int $page): WindowPage
+    {
+        return $this->repository->findPage($page);
     }
 
     /**

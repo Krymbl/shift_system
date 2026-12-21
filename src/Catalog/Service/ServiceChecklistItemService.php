@@ -21,15 +21,12 @@ final readonly class ServiceChecklistItemService
     ) {
     }
 
-    /** @param list<ServiceChecklistItemSaveDto> $checklistItems */
     public function createAll(ServiceType $serviceType, array $checklistItems): void
     {
         $this->createChecklistItems($serviceType, $checklistItems);
     }
 
     /**
-     * @param list<ServiceChecklistItemSaveDto> $checklistItems
-     * @param list<string> $removedChecklistItemIds
      * @throws ServiceChecklistConflictException
      */
     public function synchronize(ServiceType $serviceType, array $checklistItems, array $removedChecklistItemIds): void
@@ -43,8 +40,11 @@ final readonly class ServiceChecklistItemService
         );
     }
 
-    public function create(ServiceType $serviceType, ServiceChecklistItemSaveDto $dto, int $position): ServiceChecklistItem
-    {
+    private function create(
+        ServiceType $serviceType,
+        ServiceChecklistItemSaveDto $dto,
+        int $position,
+    ): ServiceChecklistItem {
         $item = new ServiceChecklistItem(
             $position,
             $dto->text,
@@ -55,13 +55,13 @@ final readonly class ServiceChecklistItemService
         return $item;
     }
 
-    public function update(ServiceChecklistItem $item, ServiceChecklistItemSaveDto $dto, int $position): void
+    private function update(ServiceChecklistItem $item, ServiceChecklistItemSaveDto $dto, int $position): void
     {
         $item->setPosition($position);
         $item->setText($dto->text);
     }
 
-    public function delete(ServiceChecklistItem $item): void
+    private function delete(ServiceChecklistItem $item): void
     {
         $this->repository->remove($item, flush: false);
     }

@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Catalog\Repository;
 
 use App\Catalog\Entity\ServiceType;
+use App\Common\Trait\PaginationTrait;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\Query;
-use Doctrine\ORM\QueryBuilder;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -17,6 +18,8 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class ServiceTypeRepository extends ServiceEntityRepository
 {
+    use PaginationTrait;
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, ServiceType::class);
@@ -64,29 +67,18 @@ final class ServiceTypeRepository extends ServiceEntityRepository
             ->getOneOrNullResult();
     }
 
-    /** @return list<ServiceType> */
-    public function findAll(): array
+    /** @return array<int, string> */
+    public function findActiveNamesById(): array
     {
-        return $this->findBy([], [
-            'name' => 'ASC',
-            'id' => 'ASC',
-        ]);
-    }
-
-    /**
-     * @return list<ServiceType>
-     */
-    public function findAllWithChecklistItems(): array
-    {
-        return $this->createListWithChecklistItemsQueryBuilder()
+        $rows = $this->createQueryBuilder('st')
+            ->select('st.id', 'st.name')
+            ->where('st.archivedAt IS NULL')
+            ->orderBy('st.name', 'ASC')
+            ->addOrderBy('st.id', 'ASC')
             ->getQuery()
-            ->getResult();
-    }
+            ->getArrayResult();
 
-    public function createActiveListQueryBuilder(): QueryBuilder
-    {
-        return $this->createListWithChecklistItemsQueryBuilder()
-            ->andWhere('st.archivedAt IS NULL');
+        return array_column($rows, 'name', 'id');
     }
 
     /**
@@ -99,14 +91,12 @@ final class ServiceTypeRepository extends ServiceEntityRepository
         $this->getEntityManager()->flush();
     }
 
-    private function createListWithChecklistItemsQueryBuilder(): QueryBuilder
+    public function findPage(int $page): WindowPage
     {
-        return $this->createQueryBuilder('st')
-            ->leftJoin('st.serviceChecklistItems', 'sci')
-            ->addSelect('sci')
+        $query = $this->createQueryBuilder('st')
             ->orderBy('st.name', 'ASC')
-            ->addOrderBy('st.id', 'ASC')
-            ->addOrderBy('sci.position', 'ASC')
-            ->addOrderBy('sci.id', 'ASC');
+            ->addOrderBy('st.id', 'ASC');
+
+        return $this->paginate($query, $page);
     }
 }

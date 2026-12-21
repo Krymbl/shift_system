@@ -33,12 +33,12 @@ final class ProductController extends AbstractController
     /**
      * @throws ProductNotFoundException
      */
-    #[Route(path: '/{id}', name: 'index', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function index(int $id): Response
+    #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function show(int $id): Response
     {
         $product = $this->service->getById($id);
 
-        return $this->render('catalog/admin/product/index.html.twig', [
+        return $this->render('catalog/admin/product/show.html.twig', [
             'product' => $product,
         ]);
     }
@@ -63,7 +63,7 @@ final class ProductController extends AbstractController
                 $product = $this->service->create($dto);
                 $this->addFlash('success', 'Товар создан');
 
-                return $this->redirectToRoute('admin_product_index', ['id' => $product->getId()]);
+                return $this->redirectToRoute('admin_product_show', ['id' => $product->getId()]);
             } catch (ProductArticleAlreadyTakenException $e) {
                 $form->get('article')->addError(new FormError($e->getMessage()));
             }
@@ -84,7 +84,7 @@ final class ProductController extends AbstractController
         if ($product->isArchived()) {
             $this->addFlash('error', new ProductArchivedException()->getMessage());
 
-            return $this->redirectToRoute('admin_product_index', ['id' => $id]);
+            return $this->redirectToRoute('admin_product_show', ['id' => $id]);
         }
 
         $dto = ProductSaveDto::fromProduct($product);
@@ -94,10 +94,10 @@ final class ProductController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->service->update($product, $dto);
+                $this->service->update($id, $dto);
                 $this->addFlash('success', 'Товар изменен');
 
-                return $this->redirectToRoute('admin_product_index', ['id' => $id]);
+                return $this->redirectToRoute('admin_product_show', ['id' => $id]);
             } catch (ProductArticleAlreadyTakenException $e) {
                 $form->get('article')->addError(new FormError($e->getMessage()));
             } catch (ProductUnitChangeNotAllowedException $e) {
@@ -105,7 +105,7 @@ final class ProductController extends AbstractController
             } catch (ProductArchivedException $e) {
                 $this->addFlash('error', $e->getMessage());
 
-                return $this->redirectToRoute('admin_product_index', ['id' => $id]);
+                return $this->redirectToRoute('admin_product_show', ['id' => $id]);
             }
         }
 
@@ -130,7 +130,7 @@ final class ProductController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_product_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_product_show', ['id' => $id]);
     }
 
     /**
@@ -165,6 +165,6 @@ final class ProductController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_product_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_product_show', ['id' => $id]);
     }
 }
