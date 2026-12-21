@@ -26,6 +26,7 @@ use App\Task\Enum\TaskStatus;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 final readonly class LedgerEntryService
@@ -54,11 +55,20 @@ final readonly class LedgerEntryService
      * @throws LedgerEntryShiftAlreadyRecordedException
      * @throws LedgerEntryTaskAlreadyRecordedException
      */
-    public function create(LedgerEntrySaveDto $dto, ?User $createdBy = null): LedgerEntry
+    public function create(LedgerEntrySaveDto $dto, ?User $createdBy = null): ?LedgerEntry
     {
+        if ($dto->type === LedgerEntryType::SHIFT && $dto->shift !== null && $createdBy === null) {
+            $dto->amount = $this->calculateShiftAmount($dto->shift);
+            if ($dto->amount === 0) {
+                return null;
+            }
+        }
+
         $this->validateDto($dto);
         $type = $dto->type;
-        $this->ensureCanCreate($type, $createdBy);
+        if (!$this->policy->canCreate($createdBy, $type)) {
+            throw new LedgerEntryCreationNotAllowedException('Недостаточно прав для создания этого типа записи');
+        }
 
         return $this->entityManager->wrapInTransaction(function () use ($dto, $createdBy, $type): LedgerEntry {
             $employee = $this->employeeService->getById(
@@ -96,20 +106,6 @@ final readonly class LedgerEntryService
     }
 
     /**
-     * @throws LedgerEntryCreationNotAllowedException
-     */
-    private function ensureCanCreate(LedgerEntryType $type, ?User $createdBy): void
-    {
-        $allowed = $createdBy === null
-            ? in_array($type, [LedgerEntryType::SHIFT, LedgerEntryType::TASK], true)
-            : $this->policy->canCreate($createdBy, $type);
-
-        if (!$allowed) {
-            throw new LedgerEntryCreationNotAllowedException('Недостаточно прав для создания этого типа записи');
-        }
-    }
-
-    /**
      * @throws LedgerEntryInvalidException
      */
     private function createByTask(LedgerEntrySaveDto $dto, Employee $employee): LedgerEntry
@@ -142,10 +138,6 @@ final readonly class LedgerEntryService
             throw new LedgerEntryInvalidException('Смена принадлежит другому сотруднику');
         }
 
-        if ($dto->amount !== $this->calculateShiftAmount($shift)) {
-            throw new LedgerEntryInvalidException('Сумма начисления не совпадает с оплатой смены');
-        }
-
         return LedgerEntry::byShift($shift, $dto->amount, $dto->operationId);
     }
 
@@ -174,7 +166,6 @@ final readonly class LedgerEntryService
     }
 
     /**
-     * @noinspection PhpDocMissingThrowsInspection
      * @throws LedgerEntryInvalidException
      * @throws LedgerEntryNotFoundException
      */
@@ -195,21 +186,20 @@ final readonly class LedgerEntryService
             );
         }
 
-        /** @noinspection PhpUnhandledExceptionInspection */
-        $original = $this->getById($dto->correctedEntry->getId());
-        if ($original->getEmployee()->getId() !== $employee->getId()) {
+        $originalEntry = $this->getById($dto->correctedEntry->getId());
+        if ($originalEntry->getEmployee()->getId() !== $employee->getId()) {
             throw new LedgerEntryInvalidException('Исходная запись принадлежит другому сотруднику');
         }
 
-        if ($type->sign() === $original->getType()->sign()) {
+        if ($type->sign() === $originalEntry->getType()->sign()) {
             throw new LedgerEntryInvalidException('Привязанная корректировка должна уменьшать эффект исходной записи');
         }
-        if (!$this->repository->canCorrectAmount($original, $dto->amount)) {
+        if (!$this->repository->canCorrectAmount($originalEntry, $dto->amount)) {
             throw new LedgerEntryInvalidException('Суммарная корректировка превышает сумму исходной записи');
         }
 
         return LedgerEntry::byCorrection(
-            $original,
+            $originalEntry,
             $type,
             $dto->amount,
             $dto->comment,
@@ -235,7 +225,6 @@ final readonly class LedgerEntryService
     }
 
     /**
-     * @noinspection PhpDocMissingThrowsInspection
      * @throws EmployeeNotFoundException
      * @throws LedgerEntryInvalidException
      * @throws LedgerEntryTaskAlreadyRecordedException
@@ -257,23 +246,16 @@ final readonly class LedgerEntryService
     }
 
     /**
-     * @noinspection PhpDocMissingThrowsInspection
      * @throws EmployeeNotFoundException
      * @throws LedgerEntryInvalidException
      * @throws LedgerEntryShiftAlreadyRecordedException
      */
     public function accrueForShift(Shift $shift): void
     {
-        $amount = $this->calculateShiftAmount($shift);
-        if ($amount === 0) {
-            return;
-        }
-
         $dto = new LedgerEntrySaveDto();
         $dto->type = LedgerEntryType::SHIFT;
         $dto->shift = $shift;
         $dto->employee = $shift->getEmployee();
-        $dto->amount = $amount;
         /** @noinspection PhpUnhandledExceptionInspection */
         $this->create($dto);
     }
@@ -323,37 +305,41 @@ final readonly class LedgerEntryService
         }
     }
 
-    /**
-     * @throws LedgerEntryNotFoundException
-     * @throws EmployeeNotFoundException
-     */
-    public function getById(int $id, ?User $user = null): LedgerEntry
+    /** @throws LedgerEntryNotFoundException */
+    public function getById(int $id): LedgerEntry
     {
-        if ($user !== null) {
-            $employee = $this->employeeService->getByUserId($user->getId());
-
-            return $this->repository->findOneBy(['id' => $id, 'employee' => $employee])
-                ?? throw new LedgerEntryNotFoundException();
-        }
-
         return $this->repository->find($id) ?? throw new LedgerEntryNotFoundException();
     }
 
     /**
-     * @return list<LedgerEntry>
+     * @throws LedgerEntryNotFoundException
      * @throws EmployeeNotFoundException
      */
-    public function getAllByUser(User $user): array
+    public function getByIdForUser(int $id, User $user): LedgerEntry
     {
-        $employee = $this->employeeService->getByUserId($user->getId());
-
-        return $this->repository->findAllByEmployee($employee);
+        return $this->getByIdForEmployee($id, $this->employeeService->getByUser($user));
     }
 
-    /** @return list<LedgerEntry> */
-    public function getAll(): array
+    /** @throws LedgerEntryNotFoundException */
+    public function getByIdForEmployee(int $id, Employee $employee): LedgerEntry
     {
-        return $this->repository->findAll();
+        return $this->repository->findOneBy(['id' => $id, 'employee' => $employee])
+            ?? throw new LedgerEntryNotFoundException();
+    }
+
+    public function getPageByEmployee(
+        Employee $employee,
+        int $page,
+        \DateTimeImmutable $day,
+        ?int $entryId = null,
+    ): WindowPage {
+        return $this->repository->findPageByEmployee($employee, $page, $day, $entryId);
+    }
+
+    /** @throws EmployeeNotFoundException */
+    public function getPageByUser(User $user, int $page): WindowPage
+    {
+        return $this->repository->findPageByEmployee($this->employeeService->getByUser($user), $page);
     }
 
     public function getBalanceDiscrepancies(): array

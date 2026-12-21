@@ -11,9 +11,10 @@ use App\Payroll\Dto\LedgerEntrySaveDto;
 use App\Payroll\Enum\LedgerEntryType;
 use App\Payroll\Exception\LedgerEntryInvalidException;
 use App\Payroll\Exception\LedgerEntryNotFoundException;
+use App\Payroll\Exception\LedgerEntryOperationAlreadyRecordedException;
 use App\Payroll\Form\LedgerEntrySaveType;
-use App\Payroll\Voter\LedgerEntryVoter;
 use App\Payroll\Service\LedgerEntryService;
+use App\Payroll\Voter\LedgerEntryVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
@@ -35,12 +36,12 @@ final class LedgerEntryController extends AbstractController
      * @throws LedgerEntryNotFoundException
      * @throws EmployeeNotFoundException
      */
-    #[Route(path: '/{id}', name: 'index', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function index(int $id, #[CurrentUser] User $user): Response
+    #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function show(int $id, #[CurrentUser] User $user): Response
     {
-        $ledger = $this->service->getById($id, $user);
+        $ledger = $this->service->getByIdForUser($id, $user);
 
-        return $this->render('payroll/ledger-entry/index.html.twig', [
+        return $this->render('payroll/ledger_entry/show.html.twig', [
             'ledger' => $ledger,
         ]);
     }
@@ -48,13 +49,11 @@ final class LedgerEntryController extends AbstractController
     /**
      * @throws EmployeeNotFoundException
      */
-    #[Route(path: '/mylist', name: 'my_list', methods: ['GET'])]
-    public function myList(#[CurrentUser] User $user): Response
+    #[Route(path: '/mine', name: 'mine', methods: ['GET'])]
+    public function mine(Request $request, #[CurrentUser] User $user): Response
     {
-        $ledgers = $this->service->getAllByUser($user);
-
-        return $this->render('payroll/ledger-entry/list.html.twig', [
-            'ledgers' => $ledgers,
+        return $this->render('payroll/ledger_entry/list.html.twig', [
+            'page' => $this->service->getPageByUser($user, $request->query->getInt('page', 1)),
         ]);
     }
 
@@ -68,7 +67,7 @@ final class LedgerEntryController extends AbstractController
         $this->denyAccessUnlessGranted(LedgerEntryVoter::CREATE, LedgerEntryType::PAYOUT);
         $dto = new LedgerEntrySaveDto();
         $dto->type = LedgerEntryType::PAYOUT;
-        $dto->employee = $this->employeeService->getByUserId($user->getId());
+        $dto->employee = $this->employeeService->getByUser($user);
 
         $form = $this->createForm(LedgerEntrySaveType::class, $dto);
         $form->handleRequest($request);
@@ -80,7 +79,7 @@ final class LedgerEntryController extends AbstractController
                 $this->addFlash('success', 'Выплата создана');
 
                 return $this->redirectToRoute('ledger-entry_create_payout');
-            } catch (LedgerEntryInvalidException $e) {
+            } catch (LedgerEntryInvalidException | LedgerEntryOperationAlreadyRecordedException $e) {
                 $form->addError(new FormError($e->getMessage()));
             }
         }

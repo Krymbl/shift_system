@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\Payroll\Repository;
 
+use App\Common\Trait\PaginationTrait;
 use App\Organization\Entity\Employee;
 use App\Payroll\Entity\LedgerEntry;
 use App\Payroll\Enum\LedgerEntryType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Query\Expr\Join;
-use Doctrine\ORM\QueryBuilder;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -19,6 +21,8 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class LedgerEntryRepository extends ServiceEntityRepository
 {
+    use PaginationTrait;
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, LedgerEntry::class);
@@ -26,7 +30,7 @@ final class LedgerEntryRepository extends ServiceEntityRepository
 
     /**
      * @noinspection PhpDocRedundantThrowsInspection
-         * @throws ForeignKeyConstraintViolationException
+     * @throws ForeignKeyConstraintViolationException
      * @throws UniqueConstraintViolationException
      */
     public function save(LedgerEntry $ledgerEntry, bool $flush = true): void
@@ -46,15 +50,6 @@ final class LedgerEntryRepository extends ServiceEntityRepository
     public function flush(): void
     {
         $this->getEntityManager()->flush();
-    }
-
-    /** @return list<LedgerEntry> */
-    public function findAll(): array
-    {
-        return $this->findBy([], [
-            'createdAt' => 'DESC',
-            'id' => 'DESC',
-        ]);
     }
 
     /**
@@ -90,33 +85,47 @@ final class LedgerEntryRepository extends ServiceEntityRepository
         ], $rows);
     }
 
-    public function canCorrectAmount(LedgerEntry $original, int $amount): bool
+    public function canCorrectAmount(LedgerEntry $originalEntry, int $amount): bool
     {
         $result = $this->createQueryBuilder('le')
             ->select('CASE WHEN COALESCE(SUM(le.amount), 0) <= :available THEN 1 ELSE 0 END')
-            ->where('le.correctedEntry = :original')
-            ->setParameter('original', $original)
-            ->setParameter('available', $original->getAmount() - $amount)
+            ->where('le.correctedEntry = :originalEntry')
+            ->setParameter('originalEntry', $originalEntry)
+            ->setParameter('available', $originalEntry->getAmount() - $amount)
             ->getQuery()
             ->getSingleScalarResult();
 
         return (int) $result === 1;
     }
 
-    public function createListByEmployeeQueryBuilder(Employee $employee): QueryBuilder
+    /** вписать для filter params ['DateTimeImmutable $start, DateTimeImmutable $end, $entryId' */
+    public function findPageByEmployeeAndFilters(Employee $employee, array $filters): WindowPage
     {
-        return $this->createQueryBuilder('le')
+
+    }
+    public function findPageByEmployee(
+        Employee $employee,
+        int $page,
+        ?\DateTimeImmutable $day = null,
+        ?int $entryId = null,
+    ): WindowPage {
+        $query = $this->createQueryBuilder('le')
             ->where('le.employee = :employee')
             ->setParameter('employee', $employee)
             ->orderBy('le.createdAt', 'DESC')
             ->addOrderBy('le.id', 'DESC');
-    }
 
-    /** @return list<LedgerEntry> */
-    public function findAllByEmployee(Employee $employee): array
-    {
-        return $this->createListByEmployeeQueryBuilder($employee)
-            ->getQuery()
-            ->getResult();
+        if ($entryId !== null) {
+            $query->andWhere('le.id = :entryId')
+                ->setParameter('entryId', $entryId);
+        } elseif ($day !== null) {
+            $start = $day->setTime(0, 0);
+            $query->andWhere('le.createdAt >= :start')
+                ->andWhere('le.createdAt < :end')
+                ->setParameter('start', $start, Types::DATETIMETZ_IMMUTABLE)
+                ->setParameter('end', $start->modify('+1 day'), Types::DATETIMETZ_IMMUTABLE);
+        }
+
+        return $this->paginate($query, $page);
     }
 }
