@@ -15,10 +15,10 @@
         <dd>{{ serviceType.internal ? 'Внутренняя' : 'Платная' }}</dd>
         {% if not serviceType.internal %}
             <dt>Цена для клиента</dt>
-            <dd>{{ (serviceType.clientPrice / 100)|number_format(2, ',', ' ') }} ₽</dd>
+            <dd>{{ serviceType.clientPrice|money }} ₽</dd>
         {% endif %}
         <dt>Оплата сотруднику</dt>
-        <dd>{{ (serviceType.employeePay / 100)|number_format(2, ',', ' ') }} ₽</dd>
+        <dd>{{ serviceType.employeePay|money }} ₽</dd>
         <dt>Длительность</dt>
         <dd>{{ serviceType.durationMinutes }} мин</dd>
         <dt>Рекомендуемая должность</dt>
@@ -71,7 +71,7 @@
     {% endif %}
     {% include 'common/post_action.html.twig' with {
         url: path('admin_service-type_delete', {id: serviceType.id}),
-        token: 'service_type_delete',
+        token: 'service-type_delete',
         label: 'Удалить'
     } only %}
 {% endblock %}

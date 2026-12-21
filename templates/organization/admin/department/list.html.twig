@@ -8,12 +8,12 @@
         <a href="{{ path('admin_department_create') }}">Создать</a>
     </p>
     <ul>
-        {% for row in departments %}
+        {% for department in page.items %}
             <li>
-                <a href="{{ path('admin_department_index', {id: row.id}) }}">
-                    № {{ row.id }} · {{ row.location.name }} · {{ row.name }}
+                <a href="{{ path('admin_department_show', {id: department.id}) }}">
+                    № {{ department.id }} · {{ department.location.name }} · {{ department.name }}
                 </a>
-                {% if row.closedAt %}
+                {% if department.closedAt %}
                     · Закрыт
                 {% endif %}
             </li>

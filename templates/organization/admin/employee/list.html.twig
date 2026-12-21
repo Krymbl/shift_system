@@ -10,10 +10,10 @@
         </p>
     {% endif %}
     <ul>
-        {% for row in employees %}
+        {% for employee in page.items %}
             <li>
-                <a href="{{ path('admin_employee_index', {id: row.id}) }}">№ {{ row.id }} · {{ row.user.fullName }}</a>
-                {% if row.firedAt %}
+                <a href="{{ path('admin_employee_show', {id: employee.id}) }}">№ {{ employee.id }} · {{ employee.user.fullName }}</a>
+                {% if employee.firedAt %}
                     · Уволен
                 {% endif %}
             </li>
@@ -25,11 +25,11 @@
         <h2>Без назначений и первого входа</h2>
         <p>Если других ролей нет, вместе с сотрудником удалится и учётная запись.</p>
         <ul>
-            {% for row in pendingEmployees %}
+            {% for employee in pendingEmployees %}
                 <li>
-                    № {{ row.id }} · {{ row.user.fullName }}
+                    № {{ employee.id }} · {{ employee.user.fullName }}
                     {% include 'common/post_action.html.twig' with {
-                        url: path('admin_employee_delete', {id: row.id}),
+                        url: path('admin_employee_delete', {page: page.pageNumber, id: employee.id}),
                         token: 'employee_delete',
                         label: 'Удалить'
                     } only %}

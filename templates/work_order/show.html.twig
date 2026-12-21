@@ -8,7 +8,15 @@
     <h2>Работы</h2>
     <ul>
         {% for task in tasks %}
-            <li>{{ task.name }} · {{ task.status.title }}</li>
+            <li>
+                {{ task.name }} · {{ task.status.title }}
+                {% if task.clientPriceSnapshot is not null %}
+                    · {{ task.clientPriceSnapshot|money }} ₽
+                    {% if order.status.value != 'cancelled' %}
+                        · {{ task.status.value == 'accepted' ? 'Включено в итог' : 'Не включено в итог' }}
+                    {% endif %}
+                {% endif %}
+            </li>
         {% else %}
             <li>Работ пока нет</li>
         {% endfor %}
@@ -17,12 +25,12 @@
     <ul>
         {% for line in lines %}
             <li>
-                {{ line.product.name }} · {{ line.quantity }} × {{ line.unitPrice }} коп.
+                {{ line.product.name }} · {{ line.quantity }} × {{ line.unitPrice|money }} ₽
                 {% if manage and order.status.value == 'open' %}
-                    <a href="{{ path('admin_work_order_product_edit', {id: line.id}) }}">Редактировать</a>
+                    <a href="{{ path('admin_work-order-product_edit', {id: line.id}) }}">Редактировать</a>
                     {% include 'common/post_action.html.twig' with {
-                        url: path('admin_work_order_product_delete', {id: line.id}),
-                        token: 'work_order_product_delete',
+                        url: path('admin_work-order-product_delete', {id: line.id}),
+                        token: 'work-order-product_delete',
                         label: 'Удалить строку'
                     } only %}
                 {% endif %}
@@ -32,6 +40,6 @@
         {% endfor %}
     </ul>
     {% if order.status.value != 'cancelled' %}
-        <p>Итого {{ total }} коп.</p>
+        <p>Итого {{ total|money }} ₽</p>
     {% endif %}
 {% endblock %}

@@ -6,6 +6,15 @@
     <h1>{{ block('title') }}</h1>
     {% if mode|default('payout') == 'correction' %}
         <p>{{ employee.user.fullName }}</p>
+        {% if originalEntry %}
+            <p>
+                Запись № {{ originalEntry.id }} от {{ originalEntry.createdAt|date('d.m.Y H:i') }}
+                · {{ originalEntry.type.title }} · {{ originalEntry.amount|money }} ₽
+            </p>
+        {% else %}
+            <p>Без привязки к записи</p>
+        {% endif %}
+        <a href="{{ path('admin_ledger-entry_create', {mode: mode, employeeId: employee.id}) }}">Выбрать другую запись</a>
     {% endif %}
     {{ form_start(form) }}
     {{ form_widget(form) }}

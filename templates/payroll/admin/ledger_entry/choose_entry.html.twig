@@ -1,0 +1,55 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Выбор записи для корректировки{% endblock %}
+
+{% block body %}
+    <h1>{{ block('title') }}</h1>
+    <p>{{ employee.user.fullName }}</p>
+    {% set params = {mode: 'correction', employeeId: employee.id} %}
+    <form method="get" class="ledger-entry-filter-form">
+        <input type="hidden" name="employeeId" class="employee-id-input" value="{{ employee.id }}">
+        <label for="date">Дата</label>
+        <input type="date" id="date" class="date-input" name="date" value="{{ date }}" required>
+        <label for="entryId">Номер записи за любую дату</label>
+        <input type="number" id="entryId" class="entry-id-input" name="entryId" min="1" value="{{ entryId }}">
+        <button>Найти</button>
+        <a href="{{ path('admin_ledger-entry_create', params) }}">Сбросить</a>
+    </form>
+    <p>
+        <a href="{{ path('admin_ledger-entry_create', params|merge({source: 'manual'})) }}">
+            Создать корректировку без привязки
+        </a>
+    </p>
+    {% if page.items %}
+        <table>
+            <thead>
+                <tr>
+                    <th>№</th>
+                    <th>Дата</th>
+                    <th>Тип</th>
+                    <th>Сумма</th>
+                    <th>Основание</th>
+                    <th>Действие</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in page.items %}
+                    <tr>
+                        <td>{{ entry.id }}</td>
+                        <td>{{ entry.createdAt|date('d.m.Y H:i') }}</td>
+                        <td>{{ entry.type.title }}</td>
+                        <td>{{ entry.amount|money }} ₽</td>
+                        <td>{{ entry.comment }}</td>
+                        <td>
+                            <a href="{{ path('admin_ledger-entry_create', params|merge({source: entry.id})) }}">
+                                Выбрать
+                            </a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>Записей не найдено</p>
+    {% endif %}
+{% endblock %}

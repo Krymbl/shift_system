@@ -1,0 +1,13 @@
+{% if page.hasToPaginate() %}
+    {% set params = app.request.query.all|merge(app.request.attributes.get('_route_params')) %}
+    {% set route = app.request.attributes.get('_route') %}
+    <nav class="pagination" aria-label="Страницы списка">
+        {% if page.hasPreviousPage() %}
+            <a rel="prev" href="{{ path(route, params|merge({page: page.pageNumber - 1})) }}">Назад</a>
+        {% endif %}
+        <span>Страница {{ page.pageNumber }} из {{ page.pageCount }}</span>
+        {% if page.hasNextPage() %}
+            <a rel="next" href="{{ path(route, params|merge({page: page.pageNumber + 1})) }}">Дальше</a>
+        {% endif %}
+    </nav>
+{% endif %}

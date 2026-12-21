@@ -8,16 +8,16 @@
         <a href="{{ path('admin_product_create') }}">Создать</a>
     </p>
     <ul>
-        {% for row in products %}
+        {% for product in page.items %}
             <li>
-                <a href="{{ path('admin_product_index', {id: row.id}) }}">
-                    № {{ row.id }} · {{ row.name }}
-                    {% if row.article is not null %}
-                        · {{ row.article }}
+                <a href="{{ path('admin_product_show', {id: product.id}) }}">
+                    № {{ product.id }} · {{ product.name }}
+                    {% if product.article is not null %}
+                        · {{ product.article }}
                     {% endif %}
-                    · {{ row.unit.title }}
+                    · {{ product.unit.title }}
                 </a>
-                {% if row.archived %}
+                {% if product.archived %}
                     · В архиве
                 {% endif %}
             </li>

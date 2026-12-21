@@ -21,10 +21,10 @@
         <dt>Дедлайн</dt>
         <dd>{{ task.deadlineAt ? task.deadlineAt|date('d.m.Y H:i') : '—' }}</dd>
         <dt>Оплата сотруднику</dt>
-        <dd>{{ (task.employeePaySnapshot / 100)|number_format(2, ',', ' ') }} ₽</dd>
+        <dd>{{ task.employeePaySnapshot|money }} ₽</dd>
         <dt>Цена для клиента</dt>
         <dd>
-            {{ task.clientPriceSnapshot is null ? '—' : (task.clientPriceSnapshot / 100)|number_format(2, ',', ' ') ~ ' ₽' }}
+            {{ task.clientPriceSnapshot is null ? '—' : task.clientPriceSnapshot|money ~ ' ₽' }}
         </dd>
     </dl>
     {% if task.taskChecklistItems is not empty %}

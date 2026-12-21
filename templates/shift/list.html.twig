@@ -5,7 +5,7 @@
 {% block body %}
     <h1>{{ block('title') }}</h1>
     {% for assignment in assignments|default([]) %}
-        <form class="shift-action-form" action="{{ path('shift_request', {id: assignment.id}) }}" method="post">
+        <form class="shift-action-form" action="{{ path('shift_request', {page: page.pageNumber, id: assignment.id}) }}" method="post">
             <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_request') }}">
             <button>
                 Подать заявку · {{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}
@@ -13,7 +13,7 @@
         </form>
     {% endfor %}
     <ul>
-        {% for shift in shifts %}
+        {% for shift in page.items %}
             {% set assignment = shift.employeeAssignment %}
             <li>
                 <strong>№ {{ shift.id }} · {{ shift.status.title }}</strong>
@@ -25,13 +25,12 @@
                 </div>
                 <div>Заявка подана {{ shift.createdAt|date('d.m.Y H:i') }}</div>
                 {% if shift.openedAt %}
-                    {% set rate = '00' ~ shift.hourlyRate %}
                     <div>
                         Начало {{ shift.openedAt|date('d.m.Y H:i') }}
                         {% if shift.closedAt %}
                             · Конец {{ shift.closedAt|date('d.m.Y H:i') }}
                         {% endif %}
-                        · {{ rate|slice(0, -2)|trim('0', 'left') ?: '0' }},{{ rate|slice(-2) }} руб./ч
+                        · {{ shift.hourlyRate|money }} ₽/ч
                     </div>
                 {% endif %}
                 {% if admin and shift.open %}
@@ -39,7 +38,7 @@
                     <form
                         class="shift-action-form"
                         method="post"
-                        action="{{ path('admin_shift_close', {id: shift.id}) }}"
+                        action="{{ path('admin_shift_close', {page: page.pageNumber, id: shift.id}) }}"
                     >
                         <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_close') }}">
                         {% if warning %}
@@ -69,7 +68,7 @@
                         <form
                             class="shift-action-form"
                             method="post"
-                            action="{{ path('admin_shift_' ~ action, {id: shift.id}) }}"
+                            action="{{ path('admin_shift_' ~ action, {page: page.pageNumber, id: shift.id}) }}"
                         >
                             <input
                                 class="token-input"
@@ -81,7 +80,7 @@
                         </form>
                     {% endfor %}
                 {% elseif not admin and shift.status.value == 'requested' %}
-                    <form class="shift-action-form" method="post" action="{{ path('shift_withdraw', {id: shift.id}) }}">
+                    <form class="shift-action-form" method="post" action="{{ path('shift_withdraw', {page: page.pageNumber, id: shift.id}) }}">
                         <input
                             class="token-input"
                             type="hidden"

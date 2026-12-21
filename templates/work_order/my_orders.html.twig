@@ -5,12 +5,12 @@
 {% block body %}
     <h1>Мои заказы</h1>
     <ul>
-        {% for order in orders %}
+        {% for order in page.items %}
             <li>
-                <a href="{{ path('my_order_index', {id: order.id}) }}">№ {{ order.id }}</a>
+                <a href="{{ path('work-order_show', {id: order.id}) }}">№ {{ order.id }}</a>
                 · {{ order.location.name }} · {{ order.status.title }}
                 {% if order.finalPriceSnapshot is not null %}
-                    · {{ order.finalPriceSnapshot }} коп. · {{ order.paidAt ? 'Оплачен' : 'Ожидает оплаты' }}
+                    · {{ order.finalPriceSnapshot|money }} ₽ · {{ order.paidAt ? 'Оплачен' : 'Ожидает оплаты' }}
                 {% endif %}
             </li>
         {% else %}

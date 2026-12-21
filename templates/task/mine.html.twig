@@ -4,11 +4,11 @@
 
 {% block body %}
     <h1>{{ block('title') }}</h1>
-    {% for task in tasks %}
+    {% for task in page.items %}
         {% set change = latest[task.id] ?? null %}
         <section>
             <h2>№ {{ task.id }} · {{ task.name }}</h2>
-            <p>{{ task.status.title }} · {{ (task.employeePaySnapshot / 100)|number_format(2, ',', ' ') }} ₽</p>
+            <p>{{ task.status.title }} · {{ task.employeePaySnapshot|money }} ₽</p>
             {% if task.deadlineAt %}
                 <p>Дедлайн {{ task.deadlineAt|date('d.m.Y H:i') }}</p>
             {% endif %}
@@ -27,13 +27,13 @@
                             <form
                                 class="task-action-form"
                                 method="post"
-                                action="{{ path('my_task_mark', {id: task.id, action: item.checked ? 'uncheck' : 'check'}) }}"
+                                action="{{ path('task_mark', {page: page.pageNumber, id: task.id, action: item.checked ? 'uncheck' : 'check'}) }}"
                             >
                                 <input
                                     class="token-input"
                                     type="hidden"
                                     name="_token"
-                                    value="{{ csrf_token('my_task_' ~ (item.checked ? 'uncheck' : 'check')) }}"
+                                    value="{{ csrf_token('task_' ~ (item.checked ? 'uncheck' : 'check')) }}"
                                 >
                                 <input
                                     class="change-id-input"
@@ -55,13 +55,13 @@
                 <form
                     class="task-action-form"
                     method="post"
-                    action="{{ path('my_task_action', {id: task.id, action: task.status.value == 'assigned' ? 'start' : 'submit'}) }}"
+                    action="{{ path('task_action', {page: page.pageNumber, id: task.id, action: task.status.value == 'assigned' ? 'start' : 'submit'}) }}"
                 >
                     <input
                         class="token-input"
                         type="hidden"
                         name="_token"
-                        value="{{ csrf_token('my_task_' ~ (task.status.value == 'assigned' ? 'start' : 'submit')) }}"
+                        value="{{ csrf_token('task_' ~ (task.status.value == 'assigned' ? 'start' : 'submit')) }}"
                     >
                     <input class="change-id-input" type="hidden" name="lastChangeId" value="{{ change?.id ?? 0 }}">
                     <button>{{ task.status.value == 'assigned' ? 'Начать' : 'Сдать' }}</button>

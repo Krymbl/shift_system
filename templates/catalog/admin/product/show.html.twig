@@ -12,7 +12,7 @@
         <dt>Артикул</dt>
         <dd>{{ product.article ?? '—' }}</dd>
         <dt>Цена за единицу</dt>
-        <dd>{{ (product.price / 100)|number_format(2, ',', ' ') }} ₽ / {{ product.unit.title }}</dd>
+        <dd>{{ product.price|money }} ₽ / {{ product.unit.title }}</dd>
         <dt>Описание</dt>
         <dd>{{ product.description|default('—') }}</dd>
     </dl>

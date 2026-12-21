@@ -8,9 +8,9 @@
         <a href="{{ path('admin_client_create') }}">Создать</a>
     </p>
     <ul>
-        {% for client in clients %}
+        {% for client in page.items %}
             <li>
-                <a href="{{ path('admin_client_index', {id: client.id}) }}">
+                <a href="{{ path('admin_client_show', {id: client.id}) }}">
                     № {{ client.id }} · {{ client.firstName }} {{ client.lastName }}{% if client.patronymic %} {{ client.patronymic }}{% endif %}
                 </a>
             </li>

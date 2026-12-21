@@ -8,10 +8,10 @@
         <a href="{{ path('ledger-entry_create_payout') }}">Оформить выплату</a>
     </p>
     <ul>
-        {% for row in ledgers %}
+        {% for ledgerEntry in page.items %}
             <li>
-                <a href="{{ path('ledger-entry_index', {id: row.id}) }}">
-                    {{ row.createdAt|date('d.m.Y H:i') }} · {{ row.type.title }} · {{ row.type.sign() > 0 ? '+' : '−' }}{{ row.formattedAmount }} ₽
+                <a href="{{ path('ledger-entry_show', {id: ledgerEntry.id}) }}">
+                    {{ ledgerEntry.createdAt|date('d.m.Y H:i') }} · {{ ledgerEntry.type.title }} · {{ ledgerEntry.type.sign() > 0 ? '+' : '−' }}{{ ledgerEntry.amount|money }} ₽
                 </a>
             </li>
         {% else %}

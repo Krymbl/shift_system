@@ -127,36 +127,46 @@ final class ShiftRepository extends ServiceEntityRepository
 
     public function hasActiveForEmployee(Employee $employee): bool
     {
-        return $this->count(['employee' => $employee, 'status' => [ShiftStatus::REQUESTED, ShiftStatus::OPEN]]) > 0;
+        $query = $this->createQueryBuilder('s')
+            ->where('s.employee = :employee')
+            ->setParameter('employee', $employee);
+
+        return $this->hasActiveShift($query);
     }
 
     public function hasActiveForDepartment(Department $department): bool
     {
-        return $this->createQueryBuilder('s')
-            ->select('s.id')
-            ->join('s.employeeAssignment', 'ea')
+        $query = $this->createQueryBuilder('s')
+            ->innerJoin('s.employeeAssignment', 'ea')
             ->where('ea.department = :department')
-            ->andWhere('s.status IN (:statuses)')
-            ->setParameter('department', $department)
-            ->setParameter('statuses', [ShiftStatus::REQUESTED, ShiftStatus::OPEN])
-            ->setMaxResults(1)
-            ->getQuery()
-            ->getOneOrNullResult() !== null;
+            ->setParameter('department', $department);
+
+        return $this->hasActiveShift($query);
     }
 
     public function hasActiveForAssignment(EmployeeAssignment $assignment): bool
     {
-        return $this->count(['employeeAssignment' => $assignment, 'status' => [ShiftStatus::REQUESTED, ShiftStatus::OPEN]]) > 0;
+        $query = $this->createQueryBuilder('s')
+            ->where('s.employeeAssignment = :assignment')
+            ->setParameter('assignment', $assignment);
+
+        return $this->hasActiveShift($query);
     }
 
     public function hasActiveForUser(User $user): bool
     {
-        return $this->createQueryBuilder('s')
-            ->select('s.id')
+        $query = $this->createQueryBuilder('s')
             ->innerJoin('s.employee', 'e')
             ->where('e.user = :user')
+            ->setParameter('user', $user);
+
+        return $this->hasActiveShift($query);
+    }
+
+    private function hasActiveShift(QueryBuilder $query): bool
+    {
+        return $query->select('s.id')
             ->andWhere('s.status IN (:statuses)')
-            ->setParameter('user', $user)
             ->setParameter('statuses', [ShiftStatus::REQUESTED, ShiftStatus::OPEN])
             ->setMaxResults(1)
             ->getQuery()

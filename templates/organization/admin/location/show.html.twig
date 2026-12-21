@@ -23,19 +23,6 @@
         action="{{ path('admin_location_change_status', {id: location.id, action: action}) }}"
     >
         <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('location_' ~ action) }}">
-        {% if not location.closed %}
-            <label>
-                Дата закрытия
-                <input
-                    class="closed-at-input"
-                    type="date"
-                    name="closedAt"
-                    required
-                    value="{{ 'now'|date('Y-m-d') }}"
-                    max="{{ 'now'|date('Y-m-d') }}"
-                >
-            </label>
-        {% endif %}
         <button>{{ location.closed ? 'Открыть' : 'Закрыть' }}</button>
     </form>
     {% include 'common/post_action.html.twig' with {

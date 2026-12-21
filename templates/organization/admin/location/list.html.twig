@@ -10,10 +10,10 @@
         </p>
     {% endif %}
     <ul>
-        {% for row in locations %}
+        {% for location in page.items %}
             <li>
-                <a href="{{ path('admin_location_index', {id: row.id}) }}">№ {{ row.id }} · {{ row.name }}</a>
-                {% if row.closedAt %}
+                <a href="{{ path('admin_location_show', {id: location.id}) }}">№ {{ location.id }} · {{ location.name }}</a>
+                {% if location.closedAt %}
                     · Закрыта
                 {% endif %}
             </li>

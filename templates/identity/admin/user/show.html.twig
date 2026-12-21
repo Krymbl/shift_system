@@ -29,4 +29,11 @@
     {% if canLinkClient %}
         <a href="{{ path('admin_client_link', {userId: user.id}) }}">Привязать клиента</a>
     {% endif %}
+    {% if canDelete %}
+        {% include 'common/post_action.html.twig' with {
+            url: path('admin_user_delete', {id: user.id}),
+            token: 'user_delete',
+            label: 'Удалить учётную запись'
+        } only %}
+    {% endif %}
 {% endblock %}

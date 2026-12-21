@@ -17,7 +17,7 @@
     </dl>
     <a href="{{ path('admin_client_edit', {id: client.id}) }}">Редактировать</a>
     {% if canDelete %}
-        <p>Если других ролей нет и первый вход ещё не выполнен, учётная запись тоже удалится.</p>
+        <p>Учётная запись тоже удалится, если первый пароль ещё не установлен и других связанных данных нет.</p>
         {% include 'common/post_action.html.twig' with {
             url: path('admin_client_delete', {id: client.id}),
             token: 'client_delete',

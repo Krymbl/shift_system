@@ -8,9 +8,9 @@
         <a href="{{ path('admin_task_create') }}">Создать</a>
     </p>
     <ul>
-        {% for row in tasks %}
+        {% for task in page.items %}
             <li>
-                <a href="{{ path('admin_task_index', {id: row.id}) }}">№ {{ row.id }} · {{ row.name }}</a>
+                <a href="{{ path('admin_task_show', {id: task.id}) }}">№ {{ task.id }} · {{ task.name }}</a>
             </li>
         {% else %}
             <li>Записей пока нет</li>

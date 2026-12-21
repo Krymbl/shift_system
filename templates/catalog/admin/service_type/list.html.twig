@@ -8,10 +8,10 @@
         <a href="{{ path('admin_service-type_create') }}">Создать</a>
     </p>
     <ul>
-        {% for row in serviceTypes %}
+        {% for serviceType in page.items %}
             <li>
-                <a href="{{ path('admin_service-type_index', {id: row.id}) }}">№ {{ row.id }} · {{ row.name }}</a>
-                {% if row.archived %}
+                <a href="{{ path('admin_service-type_show', {id: serviceType.id}) }}">№ {{ serviceType.id }} · {{ serviceType.name }}</a>
+                {% if serviceType.archived %}
                     · В архиве
                 {% endif %}
             </li>

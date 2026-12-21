@@ -5,7 +5,6 @@
 {% block body %}
     <h1>{{ block('title') }}</h1>
     <p>{{ assignment.position.name }}</p>
-    {% set rate = '00' ~ assignment.hourlyRate %}
     <dl>
         <dt>Сотрудник</dt>
         <dd>{{ assignment.employee.user.fullName }}</dd>
@@ -14,27 +13,27 @@
         <dt>Отдел</dt>
         <dd>{{ assignment.department.name }}</dd>
         <dt>Ставка за час</dt>
-        <dd>{{ rate|slice(0, -2)|trim('0', 'left') ?: '0' }},{{ rate|slice(-2) }} руб.</dd>
+        <dd>{{ assignment.hourlyRate|money }} ₽</dd>
         <dt>Начало</dt>
         <dd>{{ assignment.startedAt|date('d.m.Y') }}</dd>
     </dl>
     {% if assignment.endedAt %}
         <p>Завершено {{ assignment.endedAt|date('d.m.Y') }}</p>
     {% else %}
-        <a href="{{ path('admin_employee_assignment_edit', {id: assignment.id}) }}">Редактировать</a>
+        <a href="{{ path('admin_employee-assignment_edit', {id: assignment.id}) }}">Редактировать</a>
     {% endif %}
     {% set action = assignment.ended ? 'reinstate' : 'end' %}
     {% include 'common/post_action.html.twig' with {
-        url: path('admin_employee_assignment_change_status', {id: assignment.id, action: action}),
+        url: path('admin_employee-assignment_change_status', {id: assignment.id, action: action}),
         token: 'employee-assignment_' ~ action,
         label: assignment.ended ? 'Восстановить' : 'Завершить'
     } only %}
     {% include 'common/post_action.html.twig' with {
-        url: path('admin_employee_assignment_delete', {id: assignment.id}),
+        url: path('admin_employee-assignment_delete', {id: assignment.id}),
         token: 'employee-assignment_delete',
         label: 'Удалить'
     } only %}
     {% if not assignment.ended %}
-        <a href="{{ path('admin_employee_assignment_transfer', {id: assignment.id}) }}">Перевести сотрудника</a>
+        <a href="{{ path('admin_employee-assignment_transfer', {id: assignment.id}) }}">Перевести сотрудника</a>
     {% endif %}
 {% endblock %}

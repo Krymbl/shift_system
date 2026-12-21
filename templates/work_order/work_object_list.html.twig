@@ -4,23 +4,31 @@
 
 {% block body %}
     <h1>Объекты работ</h1>
-    <a href="{{ path('admin_work_object_create') }}">Создать объект</a>
+    <a href="{{ path('admin_work-object_create') }}">Создать объект</a>
     <ul>
-        {% for o in objects %}
+        {% for workObject in page.items %}
             <li>
-                {{ o.identifier|default('№ ' ~ o.id) }} · {{ o.client.user.fullName }} ·
-                <a href="{{ path('admin_work_object_edit', {id: o.id}) }}">Редактировать</a>
-                {% for action, label in (o.archived ? {'unarchive':'Восстановить','delete':'Удалить'} : {'archive':'Архивировать','delete':'Удалить'}) %}
+                {{ workObject.identifier|default('№ ' ~ workObject.id) }} · {{ workObject.client.user.fullName }} ·
+                {% if workObject.archived %}
+                    {% set actions = {'reinstate': 'Восстановить'} %}
+                {% else %}
+                    <a href="{{ path('admin_work-object_edit', {id: workObject.id}) }}">Редактировать</a>
+                    {% set actions = {'archive': 'Архивировать'} %}
+                {% endif %}
+                {% if is_granted(constant('App\\WorkOrder\\Voter\\WorkObjectVoter::DELETE'), workObject) %}
+                    {% set actions = actions|merge({'delete': 'Удалить'}) %}
+                {% endif %}
+                {% for action, label in actions %}
                     <form
                         class="work-order-action-form"
                         method="post"
-                        action="{{ path('admin_work_object_action', {id: o.id, action: action}) }}"
+                        action="{{ path('admin_work-object_action', {page: page.pageNumber, id: workObject.id, action: action}) }}"
                     >
                         <input
                             class="token-input"
                             type="hidden"
                             name="_token"
-                            value="{{ csrf_token('work_object_' ~ action) }}"
+                            value="{{ csrf_token('work-object_' ~ action) }}"
                         >
                         <button>{{ label }}</button>
                     </form>

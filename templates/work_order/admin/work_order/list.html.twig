@@ -4,46 +4,46 @@
 
 {% block body %}
     <h1>Заказ-наряды</h1>
-    <a href="{{ path('admin_work_order_create') }}">Создать заказ</a>
+    <a href="{{ path('admin_work-order_create') }}">Создать заказ</a>
     ·
-    <a href="{{ path('admin_work_order_product_create') }}">Добавить товар</a>
+    <a href="{{ path('admin_work-order-product_create') }}">Добавить товар</a>
     <ul>
-        {% for o in orders %}
+        {% for workOrder in page.items %}
             <li>
-                <a href="{{ path('admin_work_order_index', {id: o.id}) }}">№ {{ o.id }}</a>
-                · {{ o.location.name }} · {{ o.status.title }}
-                {% if o.status.value == 'open' %}
-                    <a href="{{ path('admin_work_order_edit', {id: o.id}) }}">Редактировать</a>
+                <a href="{{ path('admin_work-order_show', {id: workOrder.id}) }}">№ {{ workOrder.id }}</a>
+                · {{ workOrder.location.name }} · {{ workOrder.status.title }}
+                {% if workOrder.status.value == 'open' %}
+                    <a href="{{ path('admin_work-order_edit', {id: workOrder.id}) }}">Редактировать</a>
                     {% for action, label in {'close':'Закрыть','cancel':'Отменить'} %}
                         <form
                             class="work-order-action-form"
                             method="post"
-                            action="{{ path('admin_work_order_change_status', {id: o.id, action: action}) }}"
+                            action="{{ path('admin_work-order_change_status', {page: page.pageNumber, id: workOrder.id, action: action}) }}"
                         >
                             <input
                                 class="token-input"
                                 type="hidden"
                                 name="_token"
-                                value="{{ csrf_token('work_order_' ~ action) }}"
+                                value="{{ csrf_token('work-order_' ~ action) }}"
                             >
                             <button>{{ label }}</button>
                         </form>
                     {% endfor %}
-                {% elseif o.status.value == 'closed' %}
-                    · {{ o.finalPriceSnapshot }} коп.
-                    {% if o.paidAt %}
+                {% elseif workOrder.status.value == 'closed' %}
+                    · {{ workOrder.finalPriceSnapshot|money }} ₽
+                    {% if workOrder.paidAt %}
                         · Оплачен
                     {% else %}
                         <form
                             class="work-order-action-form"
                             method="post"
-                            action="{{ path('admin_work_order_pay', {id: o.id}) }}"
+                            action="{{ path('admin_work-order_pay', {page: page.pageNumber, id: workOrder.id}) }}"
                         >
                             <input
                                 class="token-input"
                                 type="hidden"
                                 name="_token"
-                                value="{{ csrf_token('work_order_pay') }}"
+                                value="{{ csrf_token('work-order_pay') }}"
                             >
                             <label>
                                 Способ оплаты

@@ -9,7 +9,7 @@
         <dt>Дата</dt>
         <dd>{{ ledger.createdAt|date('d.m.Y H:i') }}</dd>
         <dt>Сумма</dt>
-        <dd>{{ ledger.type.sign() > 0 ? '+' : '−' }}{{ ledger.formattedAmount }} ₽</dd>
+        <dd>{{ ledger.type.sign() > 0 ? '+' : '−' }}{{ ledger.amount|money }} ₽</dd>
         <dt>Комментарий</dt>
         <dd>{{ ledger.comment|default('—') }}</dd>
     </dl>

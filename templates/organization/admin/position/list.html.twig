@@ -8,10 +8,10 @@
         <a href="{{ path('admin_position_create') }}">Создать</a>
     </p>
     <ul>
-        {% for row in positions %}
+        {% for position in page.items %}
             <li>
-                <a href="{{ path('admin_position_index', {id: row.id}) }}">№ {{ row.id }} · {{ row.name }}</a>
-                {% if row.archivedAt %}
+                <a href="{{ path('admin_position_show', {id: position.id}) }}">№ {{ position.id }} · {{ position.name }}</a>
+                {% if position.archivedAt %}
                     · В архиве
                 {% endif %}
             </li>
