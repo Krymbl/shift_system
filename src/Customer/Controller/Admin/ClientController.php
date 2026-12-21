@@ -102,7 +102,7 @@ final class ClientController extends AbstractController
     {
         $client = $this->service->getById($id);
         $canEditUser = $this->isGranted(UserVoter::EDIT, $client->getUser());
-        $dto = ClientSaveDto::fromClient($client);
+        $dto = ClientSaveDto::fromClient($client, $canEditUser);
 
         $form = $this->createForm(ClientSaveType::class, $dto, [
             'mode' => 'edit',
@@ -112,11 +112,7 @@ final class ClientController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                if ($canEditUser) {
-                    $this->service->update($id, $dto, $user);
-                } else {
-                    $this->service->updateNote($client->getId(), $dto->note);
-                }
+                $this->service->update($id, $dto, $user);
                 $this->addFlash('success', 'Данные клиента обновлены');
 
                 return $this->redirectToRoute('admin_client_show', ['id' => $client->getId()]);

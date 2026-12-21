@@ -93,7 +93,7 @@ final class ClientRepository extends ServiceEntityRepository
                 ->where('wo.client = c')
                 ->andWhere('wo.location IN (:locationIds)');
 
-            $query->andWhere($query->expr()->exists($orders->getDQL()))
+            $query->andWhere($query->expr()->exists($orders))
                 ->setParameter('locationIds', $locationIds);
         }
 
@@ -102,13 +102,25 @@ final class ClientRepository extends ServiceEntityRepository
 
     public function hasRelatedData(Client $client): bool
     {
-        return $this->createQueryBuilder('c')
-            ->select('c.id')
+        $entityManager = $this->getEntityManager();
+        $orders = $entityManager->createQueryBuilder()
+            ->select('wo.id')
+            ->from(WorkOrder::class, 'wo')
+            ->where('wo.client = c');
+        $objects = $entityManager->createQueryBuilder()
+            ->select('wob.id')
+            ->from(WorkObject::class, 'wob')
+            ->where('wob.client = c');
+
+        $query = $this->createQueryBuilder('c');
+        $expr = $query->expr();
+
+        return $query->select('c.id')
             ->where('c.id = :id')
-            ->andWhere(
-                'EXISTS (SELECT wo.id FROM ' . WorkOrder::class . ' wo WHERE wo.client = c)
-                OR EXISTS (SELECT wob.id FROM ' . WorkObject::class . ' wob WHERE wob.client = c)'
-            )
+            ->andWhere($expr->orX(
+                $expr->exists($orders),
+                $expr->exists($objects),
+            ))
             ->setParameter('id', $client->getId())
             ->getQuery()
             ->getOneOrNullResult() !== null;

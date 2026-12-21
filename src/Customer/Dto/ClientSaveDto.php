@@ -10,7 +10,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 final class ClientSaveDto
 {
-    #[Assert\NotBlank(message: 'Пользователь обязателен')]
+    #[Assert\NotBlank(message: 'Пользователь обязателен', groups: ['create'])]
     #[Assert\Valid]
     public ?UserSaveDto $user = null;
 
@@ -20,10 +20,10 @@ final class ClientSaveDto
     )]
     public ?string $note = null;
 
-    public static function fromClient(Client $client): self
+    public static function fromClient(Client $client, bool $canEditUser): self
     {
         $self = new self();
-        $self->user = UserSaveDto::fromUser($client->getUser());
+        $self->user = $canEditUser ? UserSaveDto::fromUser($client->getUser()) : null;
         $self->note = $client->getNote();
 
         return $self;

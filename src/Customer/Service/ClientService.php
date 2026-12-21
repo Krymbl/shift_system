@@ -26,7 +26,9 @@ use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 final readonly class ClientService
 {
@@ -59,31 +61,37 @@ final readonly class ClientService
 
                 return $client;
             });
-        }
-        /** @noinspection PhpRedundantCatchClauseInspection */
-        catch (UniqueConstraintViolationException $e) {
+        } catch (UniqueConstraintViolationException $e) {
             throw $this->userService->mapUniqueViolation($e);
         }
     }
 
     /**
+     * @throws AccessDeniedException
      * @throws ClientNotFoundException
      * @throws UserDeactivatedException
      * @throws UserPhoneAlreadyTakenException
      */
-    public function update(Client $client, ClientSaveDto $dto): void
+    public function update(int $id, ClientSaveDto $dto, User $actor): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($client, $dto): void {
-            $client = $this->getById($client->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
+        $this->entityManager->wrapInTransaction(function () use ($id, $dto, $actor): void {
+            $withUser = $dto->user !== null;
 
-            $user = $client->getUser();
+            $client = $this->getById(
+                $id,
+                withUser: $withUser,
+                lockMode: LockMode::PESSIMISTIC_WRITE,
+            );
+
             $client->setNote($dto->note);
-            $this->userService->update($user, $dto->user);
+
+            if ($withUser) {
+                $this->userService->update($client->getUser()->getId(), $dto->user, $actor);
+            }
         });
     }
 
     /**
-     * @noinspection PhpDocRedundantThrowsInspection
      * @throws UserNotFoundException
      * @throws ClientAlreadyExistsException
      * @throws UserDeactivatedException
@@ -107,9 +115,7 @@ final readonly class ClientService
 
                 return $client;
             });
-        }
-        /** @noinspection PhpRedundantCatchClauseInspection */
-        catch (UniqueConstraintViolationException $e) {
+        } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
     }
@@ -130,16 +136,14 @@ final readonly class ClientService
             $this->entityManager->wrapInTransaction(function () use ($id, $actor): void {
                 $client = $this->getById($id, lockMode: LockMode::PESSIMISTIC_WRITE);
                 $account = $client->getUser();
-                if (!$this->removalPolicy->canRemove($actor, $account, Role::CLIENT)) {
+                if (!$this->removalPolicy->isRemovable($account, Role::CLIENT, $actor->isSuperAdmin())) {
                     throw new ClientDeletionNotAllowedException();
                 }
 
                 $this->repository->remove($client, false);
                 $this->userService->removeProfileRole($account, Role::CLIENT);
             });
-        }
-        /** @noinspection PhpRedundantCatchClauseInspection */
-        catch (ForeignKeyConstraintViolationException $e) {
+        } catch (ForeignKeyConstraintViolationException $e) {
             throw new ClientHasRelatedDataException($e);
         }
     }
@@ -155,17 +159,15 @@ final readonly class ClientService
         ) ?? throw new ClientNotFoundException();
     }
 
-    /**
-     * @return list<ClientDto>
-     */
-    public function getAll(): array
+    public function getPage(int $page): WindowPage
     {
-        $dtos = [];
-        foreach ($this->repository->findAllWithUser() as $client) {
-            $dtos[] = ClientDto::fromClient($client);
-        }
+        $result = $this->repository->findPage($page);
 
-        return $dtos;
+        return new WindowPage(
+            array_map(ClientDto::fromClient(...), $result->getItems()),
+            $result->getTotalCount(),
+            $result->getWindow(),
+        );
     }
 
     private function mapUniqueViolation(
