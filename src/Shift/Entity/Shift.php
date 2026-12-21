@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shift\Entity;
 
-use App\Common\Trait\TimestampableTrait;
+use App\Common\Trait\Entity\TimestampableTrait;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Employee;
 use App\Organization\Entity\EmployeeAssignment;

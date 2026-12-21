@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shift\Repository;
 
-use App\Common\Trait\PaginationTrait;
+use App\Common\Trait\Repository\PaginationTrait;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Department;
 use App\Organization\Entity\Employee;

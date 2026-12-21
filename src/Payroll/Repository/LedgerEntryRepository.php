@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Payroll\Repository;
 
-use App\Common\Trait\PaginationTrait;
+use App\Common\Trait\Repository\PaginationTrait;
 use App\Organization\Entity\Employee;
 use App\Payroll\Entity\LedgerEntry;
 use App\Payroll\Enum\LedgerEntryType;
