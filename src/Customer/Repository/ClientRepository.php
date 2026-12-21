@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Customer\Repository;
 
+use App\Common\Doctrine\QueryLock;
+use App\Common\Trait\PaginationTrait;
 use App\Customer\Entity\Client;
 use App\WorkOrder\Entity\WorkObject;
 use App\WorkOrder\Entity\WorkOrder;
@@ -11,8 +13,8 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
-use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -20,6 +22,8 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class ClientRepository extends ServiceEntityRepository
 {
+    use PaginationTrait;
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Client::class);
@@ -60,22 +64,9 @@ final class ClientRepository extends ServiceEntityRepository
             ->setParameter('id', $id)
             ->getQuery();
 
-        if ($lockMode !== null) {
-            $query->setLockMode($lockMode)
-                ->setHint(Query::HINT_REFRESH, true);
-        }
+        QueryLock::apply($query, $lockMode);
 
         return $query->getOneOrNullResult();
-    }
-
-    /**
-     * @return list<Client>
-     */
-    public function findAllWithUser(): array
-    {
-        return $this->createListQueryBuilder()
-            ->getQuery()
-            ->getResult();
     }
 
     public function createListQueryBuilder(): QueryBuilder
@@ -131,5 +122,12 @@ final class ClientRepository extends ServiceEntityRepository
     public function flush(): void
     {
         $this->getEntityManager()->flush();
+    }
+
+    public function findPage(int $page): WindowPage
+    {
+        $query = $this->createListQueryBuilder();
+
+        return $this->paginate($query, $page);
     }
 }

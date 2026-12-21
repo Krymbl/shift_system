@@ -13,8 +13,8 @@ use App\Customer\Exception\ClientHasRelatedDataException;
 use App\Customer\Exception\ClientNotFoundException;
 use App\Customer\Form\ClientLinkType;
 use App\Customer\Form\ClientSaveType;
-use App\Customer\Voter\ClientVoter;
 use App\Customer\Service\ClientService;
+use App\Customer\Voter\ClientVoter;
 use App\Identity\Dto\UserDto;
 use App\Identity\Entity\User;
 use App\Identity\Exception\UserDeactivatedException;
@@ -36,7 +36,7 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 final class ClientController extends AbstractController
 {
     public function __construct(
-        private readonly ClientService $clientService,
+        private readonly ClientService $service,
         private readonly UserService $userService,
     ) {
     }
@@ -44,23 +44,23 @@ final class ClientController extends AbstractController
     /**
      * @throws ClientNotFoundException
      */
-    #[Route(path: '/{id}', name: 'index', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function index(int $id): Response
+    #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function show(int $id): Response
     {
-        $client = $this->clientService->getById($id);
+        $client = $this->service->getById($id);
 
-        return $this->render('customer/admin/client/index.html.twig', [
+        return $this->render('customer/admin/client/show.html.twig', [
             'client' => ClientDto::fromClient($client),
             'canDelete' => $this->isGranted(ClientVoter::DELETE, $client)
-                && !$this->clientService->hasRelatedData($client),
+                && !$this->service->hasRelatedData($client),
         ]);
     }
 
     #[Route(path: '/', name: 'list', methods: ['GET'])]
-    public function list(): Response
+    public function list(Request $request): Response
     {
         return $this->render('customer/admin/client/list.html.twig', [
-            'clients' => $this->clientService->getAll(),
+            'page' => $this->service->getPage($request->query->getInt('page', 1)),
         ]);
     }
 
@@ -75,17 +75,16 @@ final class ClientController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $client = $this->clientService->create($dto);
+                $client = $this->service->create($dto);
                 $this->addFlash('success', 'Клиент создан');
 
-                return $this->redirectToRoute('admin_client_index', ['id' => $client->getId()]);
+                return $this->redirectToRoute('admin_client_show', ['id' => $client->getId()]);
             } catch (UserPhoneAlreadyTakenException $e) {
                 $form->get('user')->get('phone')->addError(new FormError($e->getMessage()));
             } catch (UserEmailAlreadyTakenException) {
                 $form->get('user')->get('email')->addError(new FormError(
                     'Учётная запись с такой почтой уже есть. Обратитесь к суперадминистратору для привязки клиента'
                 ));
-                //todo может лучше json отправлять и подтверждалку через модалку
             }
         }
 
@@ -94,24 +93,33 @@ final class ClientController extends AbstractController
         ]);
     }
 
-    /** @throws ClientNotFoundException */
+    /**
+     * @throws AccessDeniedException
+     * @throws ClientNotFoundException
+     */
     #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function edit(int $id, Request $request): Response
+    public function edit(int $id, Request $request, #[CurrentUser] User $user): Response
     {
-        $client = $this->clientService->getById($id);
+        $client = $this->service->getById($id);
+        $canEditUser = $this->isGranted(UserVoter::EDIT, $client->getUser());
         $dto = ClientSaveDto::fromClient($client);
 
         $form = $this->createForm(ClientSaveType::class, $dto, [
             'mode' => 'edit',
+            'edit_user' => $canEditUser,
         ]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->clientService->update($client, $dto);
+                if ($canEditUser) {
+                    $this->service->update($id, $dto, $user);
+                } else {
+                    $this->service->updateNote($client->getId(), $dto->note);
+                }
                 $this->addFlash('success', 'Данные клиента обновлены');
 
-                return $this->redirectToRoute('admin_client_index', ['id' => $client->getId()]);
+                return $this->redirectToRoute('admin_client_show', ['id' => $client->getId()]);
             } catch (UserPhoneAlreadyTakenException $e) {
                 $form->get('user')->get('phone')->addError(new FormError($e->getMessage()));
             } catch (UserDeactivatedException $e) {
@@ -140,10 +148,10 @@ final class ClientController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $client = $this->clientService->link($dto, $userId);
+                $client = $this->service->link($dto, $userId);
                 $this->addFlash('success', 'Клиент создан');
 
-                return $this->redirectToRoute('admin_client_index', ['id' => $client->getId()]);
+                return $this->redirectToRoute('admin_client_show', ['id' => $client->getId()]);
             } catch (ClientAlreadyExistsException | UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
             }
@@ -163,10 +171,10 @@ final class ClientController extends AbstractController
     #[IsCsrfTokenValid(id: 'client_delete')]
     public function delete(int $id, #[CurrentUser] User $user): Response
     {
-        $this->denyAccessUnlessGranted(ClientVoter::DELETE, $this->clientService->getById($id));
+        $this->denyAccessUnlessGranted(ClientVoter::DELETE, $this->service->getById($id));
 
         try {
-            $this->clientService->delete($id, $user);
+            $this->service->delete($id, $user);
             $this->addFlash('success', "Успешно удален клиент с id $id");
 
             return $this->redirectToRoute('admin_client_list');
@@ -174,6 +182,6 @@ final class ClientController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_client_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_client_show', ['id' => $id]);
     }
 }
