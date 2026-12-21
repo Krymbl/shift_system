@@ -235,10 +235,7 @@ final readonly class UserService
         $result = $this->repository->findPage($page);
 
         return new WindowPage(
-            array_map(
-                static fn (User $user): UserDto => UserDto::fromUser($user),
-                $result->getItems(),
-            ),
+            array_map(UserDto::fromUser(...), $result->getItems()),
             $result->getTotalCount(),
             $result->getWindow(),
         );
