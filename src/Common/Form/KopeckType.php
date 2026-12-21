@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Common\Form;
 
+use App\Common\Util\MoneyFormatter;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\CallbackTransformer;
 use Symfony\Component\Form\Exception\TransformationFailedException;
@@ -25,7 +26,7 @@ final class KopeckType extends AbstractType
         $builder->addModelTransformer(new CallbackTransformer(
             static fn (?int $amount): string => $amount === null
                 ? ''
-                : sprintf('%d,%02d', intdiv($amount, 100), $amount % 100),
+                : MoneyFormatter::format($amount, group: false),
             static function (?string $value): ?int {
                 if ($value === null || $value === '') {
                     return null;
