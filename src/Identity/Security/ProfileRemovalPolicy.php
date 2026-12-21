@@ -11,21 +11,24 @@ final readonly class ProfileRemovalPolicy
 {
     public function canRemove(User $actor, User $account, Role $role): bool
     {
-        if (
-            $actor->isDeactivated()
-            || $actor->getId() === $account->getId()
-            || !$account->isFirstLoginPending()
-        ) {
+        $isSuperAdmin = $actor->isSuperAdmin();
+
+        return !$actor->isDeactivated()
+            && $actor->getId() !== $account->getId()
+            && ($isSuperAdmin || $actor->isAdmin())
+            && $this->isRemovable($account, $role, $isSuperAdmin);
+    }
+
+    public function isRemovable(User $account, Role $role, bool $bySuperAdmin): bool
+    {
+        if (!$account->isFirstLoginPending()) {
             return false;
         }
 
-        if ($actor->isSuperAdmin()) {
-            return true;
-        }
-
-        return $actor->isAdmin()
-            && !$account->isSuperAdmin()
+        return $bySuperAdmin || (
+            !$account->isSuperAdmin()
             && !$account->isAdmin()
-            && $account->hasRole($role);
+            && $account->hasRole($role)
+        );
     }
 }

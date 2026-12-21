@@ -101,10 +101,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
 
     public function getFullName(): string
     {
-        $result = $this->firstName . ' ' . $this->lastName;
+        $result = $this->firstName.' '.$this->lastName;
 
         if ($this->patronymic !== null) {
-            $result .= ' ' . $this->patronymic;
+            $result .= ' '.$this->patronymic;
         }
 
         return $result;
@@ -156,24 +156,6 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     public function getRoles(): array
     {
         return array_values(array_unique([...$this->roles, Role::USER->value]));
-    }
-
-    /**
-     * @param list<Role> $roles
-     */
-    public function setRoles(array $roles): void
-    {
-        $assignedRoles = array_filter(
-            $roles,
-            static fn (Role $role): bool => $role !== Role::USER,
-        );
-
-        $values = array_map(
-            static fn (Role $role): string => $role->value,
-            $assignedRoles,
-        );
-
-        $this->roles = array_values(array_unique($values));
     }
 
     public function hasRole(Role $role): bool

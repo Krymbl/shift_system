@@ -16,12 +16,12 @@ use Symfony\Component\Routing\Attribute\Route;
 final class FirstLoginController extends AbstractController
 {
     public function __construct(
-        private readonly UserService $userService,
+        private readonly UserService $service,
     ) {
     }
 
     #[Route(path: '/first-login', name: 'first_login', methods: ['GET', 'POST'])]
-    public function activate(Request $request): Response
+    public function setInitialPassword(Request $request): Response
     {
         $dto = new UserFirstLoginDto();
         $form = $this->createForm(UserFirstLoginType::class, $dto);
@@ -29,7 +29,7 @@ final class FirstLoginController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->userService->setInitialPassword($dto);
+                $this->service->setInitialPassword($dto);
                 $this->addFlash('success', 'Пароль установлен. Теперь можно войти');
 
                 return $this->redirectToRoute('login');

@@ -8,21 +8,24 @@ use App\Identity\Dto\UserDto;
 use App\Identity\Exception\FirstLoginCodeUnavailableException;
 use App\Identity\Exception\UserAlreadyActiveException;
 use App\Identity\Exception\UserAlreadyDeactivatedException;
+use App\Identity\Exception\UserDeletionNotAllowedException;
 use App\Identity\Exception\UserHasActiveEmploymentException;
+use App\Identity\Exception\UserHasRelatedDataException;
 use App\Identity\Exception\UserNotFoundException;
-use App\Identity\Voter\UserVoter;
 use App\Identity\Service\UserService;
+use App\Identity\Voter\UserVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 #[Route(path: '/admin/user', name: 'admin_user_')]
 final class UserController extends AbstractController
 {
     public function __construct(
-        private readonly UserService $userService
+        private readonly UserService $service
     ) {
     }
 
@@ -43,10 +46,10 @@ final class UserController extends AbstractController
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');
         }
-        $this->denyAccessUnlessGranted(UserVoter::ISSUE_FIRST_LOGIN_CODE, $this->userService->getById($id));
+        $this->denyAccessUnlessGranted(UserVoter::ISSUE_FIRST_LOGIN_CODE, $this->service->getById($id));
 
         try {
-            $code = $this->userService->issueFirstLoginCode($id);
+            $code = $this->service->issueFirstLoginCode($id);
             $this->addFlash(
                 'success',
                 'Передайте пользователю код первого входа лично. Код действует сутки: ' . $code
@@ -55,19 +58,20 @@ final class UserController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_user_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_user_show', ['id' => $id]);
     }
 
     /**
      * @throws UserNotFoundException
      */
-    #[Route(path: '/{id}', name: 'index', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function index(int $id): Response
+    #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function show(int $id): Response
     {
-        $user = $this->userService->getById($id);
+        $user = $this->service->getById($id);
 
-        return $this->render('identity/admin/user/index.html.twig', [
+        return $this->render('identity/admin/user/show.html.twig', [
             'user' => UserDto::fromUser($user),
+            'canDelete' => $this->isGranted(UserVoter::DELETE, $user),
             'canLinkEmployee' => $this->isGranted(UserVoter::LINK_EMPLOYEE, $user),
             'canLinkClient' => $this->isGranted(UserVoter::LINK_CLIENT, $user),
             'canIssueCode' => $this->isGranted(UserVoter::ISSUE_FIRST_LOGIN_CODE, $user),
@@ -79,10 +83,10 @@ final class UserController extends AbstractController
     }
 
     #[Route(path: '/', name: 'list', methods: ['GET'])]
-    public function list(): Response
+    public function list(Request $request): Response
     {
         return $this->render('identity/admin/user/list.html.twig', [
-            'users' => $this->userService->getAll(),
+            'page' => $this->service->getPage($request->query->getInt('page', 1)),
         ]);
     }
 
@@ -106,25 +110,48 @@ final class UserController extends AbstractController
 
         $this->denyAccessUnlessGranted(
             $action === 'activate' ? UserVoter::ACTIVATE : UserVoter::DEACTIVATE,
-            $this->userService->getById($id),
+            $this->service->getById($id),
         );
 
         try {
             if ($action === 'activate') {
-                $this->userService->activate($id);
+                $this->service->activate($id);
                 $message = 'Пользователь активирован';
             } else {
-                $this->userService->deactivate($id);
+                $this->service->deactivate($id);
                 $message = 'Пользователь деактивирован';
             }
 
             $this->addFlash('success', $message);
         } catch (
-            UserAlreadyActiveException | UserAlreadyDeactivatedException | UserHasActiveEmploymentException $e
+            UserAlreadyActiveException
+            | UserAlreadyDeactivatedException
+            | UserHasActiveEmploymentException $e
         ) {
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_user_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_user_show', ['id' => $id]);
+    }
+
+    /**
+     * @throws AccessDeniedException
+     * @throws UserNotFoundException
+     * todo возможный аякс
+     */
+    #[Route(path: '/{id}/delete', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[IsCsrfTokenValid(id: 'user_delete')]
+    public function delete(int $id): Response
+    {
+        $this->denyAccessUnlessGranted(UserVoter::DELETE, $this->service->getById($id));
+
+        try {
+            $this->service->delete($id);
+            $this->addFlash('success', 'Учётная запись удалена');
+        } catch (UserDeletionNotAllowedException | UserHasRelatedDataException $e) {
+            $this->addFlash('error', $e->getMessage());
+        }
+
+        return $this->redirectToRoute('admin_user_list');
     }
 }

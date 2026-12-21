@@ -40,11 +40,11 @@ final class Version20261104185250 extends AbstractMigration
         $this->addSql("COMMENT ON INDEX service_type_name_lower_uniq IS 'Название услуги уникально без учёта регистра, архивация имя не освобождает'");
         $this->addSql("COMMENT ON INDEX IDX_429DE3C59DC742D6 IS 'Услуги по рекомендуемой должности. Нужен, чтобы не архивировать используемую должность'");
 
-        $this->addSql('ALTER TABLE service_type ADD CONSTRAINT service_type_client_price_check CHECK (client_price > 0)');
-        $this->addSql("COMMENT ON CONSTRAINT service_type_client_price_check ON service_type IS 'Цена для клиента строго больше нуля. Пусто у внутренних услуг'");
+        $this->addSql('ALTER TABLE service_type ADD CONSTRAINT service_type_client_price_check CHECK (client_price BETWEEN 1 AND 10000000)');
+        $this->addSql("COMMENT ON CONSTRAINT service_type_client_price_check ON service_type IS 'Цена для клиента от 1 до 10 000 000 копеек включительно. У внутренних услуг цена отсутствует'");
 
-        $this->addSql('ALTER TABLE service_type ADD CONSTRAINT service_type_employee_pay_check CHECK (employee_pay >= 0)');
-        $this->addSql("COMMENT ON CONSTRAINT service_type_employee_pay_check ON service_type IS 'Оплата исполнителю неотрицательная. Ноль допустим у внутренних услуг'");
+        $this->addSql('ALTER TABLE service_type ADD CONSTRAINT service_type_employee_pay_check CHECK (employee_pay BETWEEN 0 AND 10000000)');
+        $this->addSql("COMMENT ON CONSTRAINT service_type_employee_pay_check ON service_type IS 'Оплата исполнителю от 0 до 10 000 000 копеек включительно'");
 
         $this->addSql('ALTER TABLE service_type ADD CONSTRAINT service_type_duration_minutes_check CHECK (duration_minutes > 0)');
         $this->addSql("COMMENT ON CONSTRAINT service_type_duration_minutes_check ON service_type IS 'Норматив времени строго больше нуля. Это норматив, а не дедлайн задачи'");

@@ -17,7 +17,7 @@ final class AuthController extends AbstractController
         if ($this->getUser()) {
             $this->addFlash('error', 'Вы уже вошли');
 
-            return $this->redirectToRoute('profile_index');
+            return $this->redirectToRoute('profile_show');
         }
 
         $error = $authenticationUtils->getLastAuthenticationError();

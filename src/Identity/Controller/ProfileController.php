@@ -9,6 +9,7 @@ use App\Identity\Dto\UserSaveDto;
 use App\Identity\Dto\UserUpdateEmailDto;
 use App\Identity\Dto\UserUpdatePasswordDto;
 use App\Identity\Entity\User;
+use App\Identity\Exception\UserCredentialsChangedException;
 use App\Identity\Exception\UserDeactivatedException;
 use App\Identity\Exception\UserEmailAlreadyTakenException;
 use App\Identity\Exception\UserNotFoundException;
@@ -28,16 +29,16 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 final class ProfileController extends AbstractController
 {
     public function __construct(
-        private readonly UserService $userService,
+        private readonly UserService $service,
     ) {
     }
 
-    #[Route(path: '/', name: 'index', methods: ['GET'])]
-    public function index(#[CurrentUser] User $user): Response
+    #[Route(path: '/', name: 'show', methods: ['GET'])]
+    public function show(#[CurrentUser] User $user): Response
     {
         $dto = UserDto::fromUser($user);
 
-        return $this->render('identity/user/profile/index.html.twig', [
+        return $this->render('identity/user/profile/show.html.twig', [
             'user' => $dto,
         ]);
     }
@@ -54,10 +55,10 @@ final class ProfileController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->userService->update($user, $dto);
+                $this->service->update($user->getId(), $dto, $user);
                 $this->addFlash('success', 'Данные учетной записи обновлены');
 
-                return $this->redirectToRoute('profile_index');
+                return $this->redirectToRoute('profile_show');
             } catch (UserPhoneAlreadyTakenException $e) {
                 $form->get('phone')->addError(new FormError($e->getMessage()));
             } catch (UserDeactivatedException $e) {
@@ -82,11 +83,13 @@ final class ProfileController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->userService->updatePassword($user, $dto);
+                $this->service->updatePassword($user, $dto);
 
                 $this->addFlash('success', 'Пароль успешно обновлен');
 
-                return $this->redirectToRoute('profile_index');
+                return $this->redirectToRoute('profile_show');
+            } catch (UserCredentialsChangedException $e) {
+                $form->get('currentPassword')->addError(new FormError($e->getMessage()));
             } catch (UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
             }
@@ -108,11 +111,13 @@ final class ProfileController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->userService->updateEmail($user, $dto);
+                $this->service->updateEmail($user, $dto);
 
                 $this->addFlash('success', 'Почта успешно обновлена');
 
-                return $this->redirectToRoute('profile_index');
+                return $this->redirectToRoute('profile_show');
+            } catch (UserCredentialsChangedException $e) {
+                $form->get('currentPassword')->addError(new FormError($e->getMessage()));
             } catch (UserEmailAlreadyTakenException $e) {
                 $form->get('email')->addError(new FormError($e->getMessage()));
             } catch (UserDeactivatedException $e) {
