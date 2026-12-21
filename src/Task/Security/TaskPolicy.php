@@ -11,12 +11,12 @@ use App\Task\Service\TaskStatusChangeService;
 final readonly class TaskPolicy
 {
     public function __construct(
-        private TaskStatusChangeService $statusChangeService,
+        private TaskStatusChangeService $taskStatusChangeService,
     ) {
     }
 
     public function canDelete(Task $task): bool
     {
-        return $task->getStatus() === TaskStatus::NEW && !$this->statusChangeService->wasAssigned($task);
+        return $task->getStatus() === TaskStatus::NEW && !$this->taskStatusChangeService->wasAssigned($task);
     }
 }
