@@ -29,18 +29,23 @@ trait RepositoryQueryTrait
 
     /**
      * @param array<string, 'ASC'|'DESC'> $sort
-     * @param array<string, string> $allowedFields
+     * @param list<string> $allowedFields
      */
     private function applySort(QueryBuilder $query, array $sort, array $allowedFields): void
     {
+        $alias = $query->getRootAliases()[0];
+
         foreach ($sort as $field => $direction) {
-            if (!isset($allowedFields[$field]) || !in_array($direction, ['ASC', 'DESC'], true)) {
+            if (
+                !in_array($field, $allowedFields, true)
+                || !in_array($direction, ['ASC', 'DESC'], true)
+            ) {
                 continue;
             }
 
-            $query->addOrderBy($allowedFields[$field], $direction);
+            $query->addOrderBy($alias . '.' . $field, $direction);
         }
 
-        $query->addOrderBy($query->getRootAliases()[0] . '.id', 'ASC');
+        $query->addOrderBy($alias . '.id', 'ASC');
     }
 }

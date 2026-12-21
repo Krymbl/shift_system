@@ -10,6 +10,15 @@ final class UserFilterDto
 {
     public const int SEARCH_MAX_LENGTH = 100;
 
+    public const array SORT_FIELDS = [
+        'lastName' => 'Фамилия',
+        'firstName' => 'Имя',
+        'email' => 'Почта',
+        'phone' => 'Телефон',
+        'createdAt' => 'Дата создания',
+        'deactivatedAt' => 'Дата деактивации',
+    ];
+
     public ?int $userId = null;
 
     #[Assert\Length(max: self::SEARCH_MAX_LENGTH, maxMessage: 'Сократите запрос до {{ limit }} символов')]

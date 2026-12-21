@@ -37,15 +37,6 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
         'u.email',
     ];
 
-    private const array SORT_FIELDS = [
-        'lastName' => 'u.lastName',
-        'firstName' => 'u.firstName',
-        'email' => 'u.email',
-        'phone' => 'u.phone',
-        'createdAt' => 'u.createdAt',
-        'deactivatedAt' => 'u.deactivatedAt',
-    ];
-
     private const array DEFAULT_SORT = ['lastName' => 'ASC', 'firstName' => 'ASC'];
 
     public function __construct(ManagerRegistry $registry)
@@ -148,7 +139,11 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
             $this->applySearch($query, $search);
         }
 
-        $this->applySort($query, $filters->sort ?: self::DEFAULT_SORT, self::SORT_FIELDS);
+        $this->applySort(
+            $query,
+            $filters->sort ?: self::DEFAULT_SORT,
+            array_keys(UserFilterDto::SORT_FIELDS),
+        );
 
         return $query;
     }

@@ -42,14 +42,7 @@ final class UserFilterType extends AbstractType
                 'attr' => ['class' => 'active-input'],
             ])
             ->add('sort', SortingType::class, [
-                'fields' => [
-                    'lastName' => 'Фамилия',
-                    'firstName' => 'Имя',
-                    'email' => 'Почта',
-                    'phone' => 'Телефон',
-                    'createdAt' => 'Дата создания',
-                    'deactivatedAt' => 'Дата деактивации',
-                ],
+                'fields' => UserFilterDto::SORT_FIELDS,
             ]);
     }
 
