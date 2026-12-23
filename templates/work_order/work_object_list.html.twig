@@ -4,38 +4,43 @@
 
 {% block body %}
     <h1>Объекты работ</h1>
-    <a href="{{ path('admin_work-object_create') }}">Создать объект</a>
-    <ul>
-        {% for workObject in page.items %}
-            <li>
-                {{ workObject.identifier|default('№ ' ~ workObject.id) }} · {{ workObject.client.user.fullName }} ·
-                {% if workObject.archived %}
-                    {% set actions = {'reinstate': 'Восстановить'} %}
-                {% else %}
-                    <a href="{{ path('admin_work-object_edit', {id: workObject.id}) }}">Редактировать</a>
-                    {% set actions = {'archive': 'Архивировать'} %}
-                {% endif %}
-                {% if is_granted(constant('App\\WorkOrder\\Voter\\WorkObjectVoter::DELETE'), workObject) %}
-                    {% set actions = actions|merge({'delete': 'Удалить'}) %}
-                {% endif %}
-                {% for action, label in actions %}
-                    <form
-                        class="work-order-action-form"
-                        method="post"
-                        action="{{ path('admin_work-object_action', {page: page.pageNumber, id: workObject.id, action: action}) }}"
-                    >
-                        <input
-                            class="token-input"
-                            type="hidden"
-                            name="_token"
-                            value="{{ csrf_token('work-object_' ~ action) }}"
+    {% include 'common/filters.html.twig' %}
+
+    {% if page is defined %}
+        {% set listParams = {page: page.pageNumber, (form.vars.name): app.request.query.all(form.vars.name)} %}
+        <a href="{{ path('admin_work-object_create') }}">Создать объект</a>
+        <ul>
+            {% for workObject in page.items %}
+                <li>
+                    {{ workObject.identifier|default('№ ' ~ workObject.id) }} · {{ workObject.client.user.fullName }} ·
+                    {% if workObject.archived %}
+                        {% set actions = {'reinstate': 'Восстановить'} %}
+                    {% else %}
+                        <a href="{{ path('admin_work-object_edit', {id: workObject.id}) }}">Редактировать</a>
+                        {% set actions = {'archive': 'Архивировать'} %}
+                    {% endif %}
+                    {% if is_granted(constant('App\\WorkOrder\\Voter\\WorkObjectVoter::DELETE'), workObject) %}
+                        {% set actions = actions|merge({'delete': 'Удалить'}) %}
+                    {% endif %}
+                    {% for action, label in actions %}
+                        <form
+                            class="work-order-action-form"
+                            method="post"
+                            action="{{ path('admin_work-object_change_status', listParams|merge({id: workObject.id, action: action})) }}"
                         >
-                        <button>{{ label }}</button>
-                    </form>
-                {% endfor %}
-            </li>
-        {% else %}
-            <li>Объектов пока нет</li>
-        {% endfor %}
-    </ul>
+                            <input
+                                class="token-input"
+                                type="hidden"
+                                name="_token"
+                                value="{{ csrf_token('work-object_' ~ action) }}"
+                            >
+                            <button>{{ label }}</button>
+                        </form>
+                    {% endfor %}
+                </li>
+            {% else %}
+                <li>Объектов пока нет</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
 {% endblock %}

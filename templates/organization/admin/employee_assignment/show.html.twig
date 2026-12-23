@@ -19,21 +19,25 @@
     </dl>
     {% if assignment.endedAt %}
         <p>Завершено {{ assignment.endedAt|date('d.m.Y') }}</p>
-    {% else %}
+    {% elseif canManageAssignments %}
         <a href="{{ path('admin_employee-assignment_edit', {id: assignment.id}) }}">Редактировать</a>
     {% endif %}
-    {% set action = assignment.ended ? 'reinstate' : 'end' %}
-    {% include 'common/post_action.html.twig' with {
-        url: path('admin_employee-assignment_change_status', {id: assignment.id, action: action}),
-        token: 'employee-assignment_' ~ action,
-        label: assignment.ended ? 'Восстановить' : 'Завершить'
-    } only %}
-    {% include 'common/post_action.html.twig' with {
-        url: path('admin_employee-assignment_delete', {id: assignment.id}),
-        token: 'employee-assignment_delete',
-        label: 'Удалить'
-    } only %}
-    {% if not assignment.ended %}
+    {% if assignment.ended ? canManageAssignments : canEndAssignment %}
+        {% set action = assignment.ended ? 'reinstate' : 'end' %}
+        {% include 'common/post_action.html.twig' with {
+            url: path('admin_employee-assignment_change_status', {id: assignment.id, action: action}),
+            token: 'employee-assignment_' ~ action,
+            label: assignment.ended ? 'Восстановить' : 'Завершить'
+        } only %}
+    {% endif %}
+    {% if canManageAssignments %}
+        {% include 'common/post_action.html.twig' with {
+            url: path('admin_employee-assignment_delete', {id: assignment.id}),
+            token: 'employee-assignment_delete',
+            label: 'Удалить'
+        } only %}
+    {% endif %}
+    {% if not assignment.ended and canManageAssignments %}
         <a href="{{ path('admin_employee-assignment_transfer', {id: assignment.id}) }}">Перевести сотрудника</a>
     {% endif %}
 {% endblock %}

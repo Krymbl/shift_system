@@ -4,19 +4,23 @@
 
 {% block body %}
     <h1>{{ block('title') }}</h1>
-    <p>
-        <a href="{{ path('admin_service-type_create') }}">Создать</a>
-    </p>
-    <ul>
-        {% for serviceType in page.items %}
-            <li>
-                <a href="{{ path('admin_service-type_show', {id: serviceType.id}) }}">№ {{ serviceType.id }} · {{ serviceType.name }}</a>
-                {% if serviceType.archived %}
-                    · В архиве
-                {% endif %}
-            </li>
-        {% else %}
-            <li>Записей пока нет</li>
-        {% endfor %}
-    </ul>
+    {% include 'common/filters.html.twig' %}
+
+    {% if page is defined %}
+        <p>
+            <a href="{{ path('admin_service-type_create') }}">Создать</a>
+        </p>
+        <ul>
+            {% for serviceType in page.items %}
+                <li>
+                    <a href="{{ path('admin_service-type_show', {id: serviceType.id}) }}">№ {{ serviceType.id }} · {{ serviceType.name }}</a>
+                    {% if serviceType.archived %}
+                        · В архиве
+                    {% endif %}
+                </li>
+            {% else %}
+                <li>Записей пока нет</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
 {% endblock %}

@@ -4,62 +4,67 @@
 
 {% block body %}
     <h1>Заказ-наряды</h1>
-    <a href="{{ path('admin_work-order_create') }}">Создать заказ</a>
-    ·
-    <a href="{{ path('admin_work-order-product_create') }}">Добавить товар</a>
-    <ul>
-        {% for workOrder in page.items %}
-            <li>
-                <a href="{{ path('admin_work-order_show', {id: workOrder.id}) }}">№ {{ workOrder.id }}</a>
-                · {{ workOrder.location.name }} · {{ workOrder.status.title }}
-                {% if workOrder.status.value == 'open' %}
-                    <a href="{{ path('admin_work-order_edit', {id: workOrder.id}) }}">Редактировать</a>
-                    {% for action, label in {'close':'Закрыть','cancel':'Отменить'} %}
-                        <form
-                            class="work-order-action-form"
-                            method="post"
-                            action="{{ path('admin_work-order_change_status', {page: page.pageNumber, id: workOrder.id, action: action}) }}"
-                        >
-                            <input
-                                class="token-input"
-                                type="hidden"
-                                name="_token"
-                                value="{{ csrf_token('work-order_' ~ action) }}"
+    {% include 'common/filters.html.twig' %}
+
+    {% if page is defined %}
+        {% set listParams = {page: page.pageNumber, (form.vars.name): app.request.query.all(form.vars.name)} %}
+        <a href="{{ path('admin_work-order_create') }}">Создать заказ</a>
+        ·
+        <a href="{{ path('admin_work-order-product_create') }}">Добавить товар</a>
+        <ul>
+            {% for workOrder in page.items %}
+                <li>
+                    <a href="{{ path('admin_work-order_show', {id: workOrder.id}) }}">№ {{ workOrder.id }}</a>
+                    · {{ workOrder.location.name }} · {{ workOrder.status.title }}
+                    {% if workOrder.status.value == 'open' %}
+                        <a href="{{ path('admin_work-order_edit', {id: workOrder.id}) }}">Редактировать</a>
+                        {% for action, label in {'close':'Закрыть','cancel':'Отменить'} %}
+                            <form
+                                class="work-order-action-form"
+                                method="post"
+                                action="{{ path('admin_work-order_change_status', listParams|merge({id: workOrder.id, action: action})) }}"
                             >
-                            <button>{{ label }}</button>
-                        </form>
-                    {% endfor %}
-                {% elseif workOrder.status.value == 'closed' %}
-                    · {{ workOrder.finalPriceSnapshot|money }} ₽
-                    {% if workOrder.paidAt %}
-                        · Оплачен
-                    {% else %}
-                        <form
-                            class="work-order-action-form"
-                            method="post"
-                            action="{{ path('admin_work-order_pay', {page: page.pageNumber, id: workOrder.id}) }}"
-                        >
-                            <input
-                                class="token-input"
-                                type="hidden"
-                                name="_token"
-                                value="{{ csrf_token('work-order_pay') }}"
+                                <input
+                                    class="token-input"
+                                    type="hidden"
+                                    name="_token"
+                                    value="{{ csrf_token('work-order_' ~ action) }}"
+                                >
+                                <button>{{ label }}</button>
+                            </form>
+                        {% endfor %}
+                    {% elseif workOrder.status.value == 'closed' %}
+                        · {{ workOrder.finalPriceSnapshot|money }} ₽
+                        {% if workOrder.paidAt %}
+                            · Оплачен
+                        {% else %}
+                            <form
+                                class="work-order-action-form"
+                                method="post"
+                                action="{{ path('admin_work-order_pay', listParams|merge({id: workOrder.id})) }}"
                             >
-                            <label>
-                                Способ оплаты
-                                <select class="method-input" name="method">
-                                    <option value="cash">Наличные</option>
-                                    <option value="card">Карта</option>
-                                    <option value="transfer">Перевод</option>
-                                </select>
-                            </label>
-                            <button>Принять оплату</button>
-                        </form>
+                                <input
+                                    class="token-input"
+                                    type="hidden"
+                                    name="_token"
+                                    value="{{ csrf_token('work-order_pay') }}"
+                                >
+                                <label>
+                                    Способ оплаты
+                                    <select class="method-input" name="method">
+                                        <option value="cash">Наличные</option>
+                                        <option value="card">Карта</option>
+                                        <option value="transfer">Перевод</option>
+                                    </select>
+                                </label>
+                                <button>Принять оплату</button>
+                            </form>
+                        {% endif %}
                     {% endif %}
-                {% endif %}
-            </li>
-        {% else %}
-            <li>Заказов пока нет</li>
-        {% endfor %}
-    </ul>
+                </li>
+            {% else %}
+                <li>Заказов пока нет</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
 {% endblock %}

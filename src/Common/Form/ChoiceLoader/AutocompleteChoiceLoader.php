@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Common\Form\ChoiceLoader;
 
+use App\Common\Util\EntityId;
 use Closure;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
 use Symfony\Component\Form\ChoiceList\ArrayChoiceList;
@@ -48,7 +49,7 @@ final class AutocompleteChoiceLoader implements ChoiceLoaderInterface
         }
 
         $id = filter_var(reset($values), FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => 1, 'max_range' => 2147483647],
+            'options' => ['min_range' => 1],
         ]);
         if ($id === false || in_array($id, $this->choices, true)) {
             return;

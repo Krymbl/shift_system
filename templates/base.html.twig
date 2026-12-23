@@ -16,10 +16,8 @@
         {% if app.user %}
             <nav aria-label="Личный кабинет">
                 <a href="{{ path('profile_show') }}">Мой профиль</a>
-                {% if is_granted('ROLE_SUPER_ADMIN') %}
-                    <a href="{{ path('admin_user_list') }}">Пользователи</a>
-                {% endif %}
                 {% if is_granted('ROLE_ADMIN') or is_granted('ROLE_SUPER_ADMIN') %}
+                    <a href="{{ path('admin_user_list') }}">Пользователи</a>
                     <a href="{{ path('admin_location_list') }}">Точки</a>
                     <a href="{{ path('admin_department_list') }}">Отделы</a>
                     <a href="{{ path('admin_position_list') }}">Должности</a>
@@ -32,9 +30,9 @@
                     <a href="{{ path('admin_shift_list') }}">Смены</a>
                     <a href="{{ path('admin_work-order_list') }}">Заказы</a>
                     <a href="{{ path('admin_work-object_list') }}">Объекты работ</a>
-                    {% for mode, label in {'bonus':'Премия','penalty':'Штраф','correction':'Корректировка'} %}
-                        <a href="{{ path('admin_ledger-entry_create', {mode: mode}) }}">{{ label }}</a>
-                    {% endfor %}
+                    <a href="{{ path('admin_ledger-entry_create', {mode: 'bonus'}) }}">Премия</a>
+                    <a href="{{ path('admin_ledger-entry_create', {mode: 'penalty'}) }}">Штраф</a>
+                    <a href="{{ path('admin_ledger-entry_create_correction') }}">Корректировка</a>
                 {% endif %}
                 {% if is_granted('ROLE_CLIENT') %}
                     <a href="{{ path('work-order_mine') }}">Мои заказы</a>

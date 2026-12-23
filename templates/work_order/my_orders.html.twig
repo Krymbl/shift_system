@@ -4,17 +4,21 @@
 
 {% block body %}
     <h1>Мои заказы</h1>
-    <ul>
-        {% for order in page.items %}
-            <li>
-                <a href="{{ path('work-order_show', {id: order.id}) }}">№ {{ order.id }}</a>
-                · {{ order.location.name }} · {{ order.status.title }}
-                {% if order.finalPriceSnapshot is not null %}
-                    · {{ order.finalPriceSnapshot|money }} ₽ · {{ order.paidAt ? 'Оплачен' : 'Ожидает оплаты' }}
-                {% endif %}
-            </li>
-        {% else %}
-            <li>Заказов пока нет</li>
-        {% endfor %}
-    </ul>
+    {% include 'common/filters.html.twig' %}
+
+    {% if page is defined %}
+        <ul>
+            {% for order in page.items %}
+                <li>
+                    <a href="{{ path('work-order_show', {id: order.id}) }}">№ {{ order.id }}</a>
+                    · {{ order.location.name }} · {{ order.status.title }}
+                    {% if order.finalPriceSnapshot is not null %}
+                        · {{ order.finalPriceSnapshot|money }} ₽ · {{ order.paidAt ? 'Оплачен' : 'Ожидает оплаты' }}
+                    {% endif %}
+                </li>
+            {% else %}
+                <li>Заказов пока нет</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
 {% endblock %}

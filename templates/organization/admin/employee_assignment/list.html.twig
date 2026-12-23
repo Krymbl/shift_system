@@ -4,21 +4,25 @@
 
 {% block body %}
     <h1>{{ block('title') }}</h1>
-    <p>
-        <a href="{{ path('admin_employee-assignment_create') }}">Создать</a>
-    </p>
-    <ul>
-        {% for assignment in page.items %}
-            <li>
-                <a href="{{ path('admin_employee-assignment_show', {id: assignment.id}) }}">
-                    № {{ assignment.id }} · {{ assignment.employee.user.fullName }} · {{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}
-                </a>
-                {% if assignment.endedAt %}
-                    · Завершено
-                {% endif %}
-            </li>
-        {% else %}
-            <li>Записей пока нет</li>
-        {% endfor %}
-    </ul>
+    {% include 'common/filters.html.twig' %}
+
+    {% if page is defined %}
+        <p>
+            <a href="{{ path('admin_employee-assignment_create') }}">Создать</a>
+        </p>
+        <ul>
+            {% for assignment in page.items %}
+                <li>
+                    <a href="{{ path('admin_employee-assignment_show', {id: assignment.id}) }}">
+                        № {{ assignment.id }} · {{ assignment.employee.user.fullName }} · {{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}
+                    </a>
+                    {% if assignment.endedAt %}
+                        · Завершено
+                    {% endif %}
+                </li>
+            {% else %}
+                <li>Записей пока нет</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
 {% endblock %}

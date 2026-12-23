@@ -1,5 +1,7 @@
 {% extends 'base.html.twig' %}
 
+{% set order = details.order %}
+
 {% block title %}Заказ № {{ order.id }}{% endblock %}
 
 {% block body %}
@@ -7,7 +9,7 @@
     <p>{{ order.location.name }} · {{ order.status.title }}</p>
     <h2>Работы</h2>
     <ul>
-        {% for task in tasks %}
+        {% for task in details.tasks %}
             <li>
                 {{ task.name }} · {{ task.status.title }}
                 {% if task.clientPriceSnapshot is not null %}
@@ -23,7 +25,7 @@
     </ul>
     <h2>Товары</h2>
     <ul>
-        {% for line in lines %}
+        {% for line in details.lines %}
             <li>
                 {{ line.product.name }} · {{ line.quantity }} × {{ line.unitPrice|money }} ₽
                 {% if manage and order.status.value == 'open' %}
@@ -39,7 +41,7 @@
             <li>Товаров пока нет</li>
         {% endfor %}
     </ul>
-    {% if order.status.value != 'cancelled' %}
-        <p>Итого {{ total|money }} ₽</p>
+    {% if details.total is not null %}
+        <p>Итого {{ details.total|money }} ₽</p>
     {% endif %}
 {% endblock %}

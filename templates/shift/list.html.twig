@@ -4,95 +4,100 @@
 
 {% block body %}
     <h1>{{ block('title') }}</h1>
-    {% for assignment in assignments|default([]) %}
-        <form class="shift-action-form" action="{{ path('shift_request', {page: page.pageNumber, id: assignment.id}) }}" method="post">
-            <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_request') }}">
-            <button>
-                Подать заявку · {{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}
-            </button>
-        </form>
-    {% endfor %}
-    <ul>
-        {% for shift in page.items %}
-            {% set assignment = shift.employeeAssignment %}
-            <li>
-                <strong>№ {{ shift.id }} · {{ shift.status.title }}</strong>
-                {% if admin %}
-                    · {{ shift.employee.user.fullName }}
-                {% endif %}
-                <div>
-                    {{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}
-                </div>
-                <div>Заявка подана {{ shift.createdAt|date('d.m.Y H:i') }}</div>
-                {% if shift.openedAt %}
+    {% include 'common/filters.html.twig' %}
+
+    {% if page is defined %}
+        {% set listParams = {page: page.pageNumber, (form.vars.name): app.request.query.all(form.vars.name)} %}
+        {% for assignment in assignments|default([]) %}
+            <form class="shift-action-form" action="{{ path('shift_request', listParams|merge({id: assignment.id})) }}" method="post">
+                <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_request') }}">
+                <button>
+                    Подать заявку · {{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}
+                </button>
+            </form>
+        {% endfor %}
+        <ul>
+            {% for shift in page.items %}
+                {% set assignment = shift.employeeAssignment %}
+                <li>
+                    <strong>№ {{ shift.id }} · {{ shift.status.title }}</strong>
+                    {% if admin %}
+                        · {{ shift.employee.user.fullName }}
+                    {% endif %}
                     <div>
-                        Начало {{ shift.openedAt|date('d.m.Y H:i') }}
-                        {% if shift.closedAt %}
-                            · Конец {{ shift.closedAt|date('d.m.Y H:i') }}
-                        {% endif %}
-                        · {{ shift.hourlyRate|money }} ₽/ч
+                        {{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}
                     </div>
-                {% endif %}
-                {% if admin and shift.open %}
-                    {% set warning = warnings[shift.id]|default(null) %}
-                    <form
-                        class="shift-action-form"
-                        method="post"
-                        action="{{ path('admin_shift_close', {page: page.pageNumber, id: shift.id}) }}"
-                    >
-                        <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_close') }}">
-                        {% if warning %}
-                            <p>
-                                Эти задачи вернутся в статус «Новая» без оплаты за задачу. Почасовая оплата сохранится.
-                            </p>
-                            <ul>
-                                {% for task in warning.tasks %}
-                                    <li>№ {{ task.id }} · {{ task.name }} · {{ task.status.title }}</li>
-                                {% endfor %}
-                            </ul>
-                            <label>
-                                <input
-                                    class="confirmed-input"
-                                    type="checkbox"
-                                    name="confirmed"
-                                    value="{{ warning.confirmation }}"
-                                    required
-                                >
-                                Подтверждаю возврат задач
-                            </label>
-                        {% endif %}
-                        <button>{{ warning ? 'Закрыть принудительно' : 'Закрыть смену' }}</button>
-                    </form>
-                {% elseif admin and shift.status.value == 'requested' %}
-                    {% for action, label in {'approve': 'Открыть смену', 'reject': 'Отклонить заявку'} %}
+                    <div>Заявка подана {{ shift.createdAt|date('d.m.Y H:i') }}</div>
+                    {% if shift.openedAt %}
+                        <div>
+                            Начало {{ shift.openedAt|date('d.m.Y H:i') }}
+                            {% if shift.closedAt %}
+                                · Конец {{ shift.closedAt|date('d.m.Y H:i') }}
+                            {% endif %}
+                            · {{ shift.hourlyRate|money }} ₽/ч
+                        </div>
+                    {% endif %}
+                    {% if admin and shift.open %}
+                        {% set warning = warnings[shift.id]|default(null) %}
                         <form
                             class="shift-action-form"
                             method="post"
-                            action="{{ path('admin_shift_' ~ action, {page: page.pageNumber, id: shift.id}) }}"
+                            action="{{ path('admin_shift_close', listParams|merge({id: shift.id})) }}"
                         >
+                            <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_close') }}">
+                            {% if warning %}
+                                <p>
+                                    Эти задачи вернутся в статус «Новая» без оплаты за задачу. Почасовая оплата сохранится.
+                                </p>
+                                <ul>
+                                    {% for task in warning.tasks %}
+                                        <li>№ {{ task.id }} · {{ task.name }} · {{ task.status.title }}</li>
+                                    {% endfor %}
+                                </ul>
+                                <label>
+                                    <input
+                                        class="confirmed-input"
+                                        type="checkbox"
+                                        name="confirmed"
+                                        value="{{ warning.confirmation }}"
+                                        required
+                                    >
+                                    Подтверждаю возврат задач
+                                </label>
+                            {% endif %}
+                            <button>{{ warning ? 'Закрыть принудительно' : 'Закрыть смену' }}</button>
+                        </form>
+                    {% elseif admin and shift.status.value == 'requested' %}
+                        {% for action, label in {'approve': 'Открыть смену', 'reject': 'Отклонить заявку'} %}
+                            <form
+                                class="shift-action-form"
+                                method="post"
+                                action="{{ path('admin_shift_' ~ action, listParams|merge({id: shift.id})) }}"
+                            >
+                                <input
+                                    class="token-input"
+                                    type="hidden"
+                                    name="_token"
+                                    value="{{ csrf_token('shift_' ~ action) }}"
+                                >
+                                <button>{{ label }}</button>
+                            </form>
+                        {% endfor %}
+                    {% elseif not admin and shift.status.value == 'requested' %}
+                        <form class="shift-action-form" method="post" action="{{ path('shift_withdraw', listParams|merge({id: shift.id})) }}">
                             <input
                                 class="token-input"
                                 type="hidden"
                                 name="_token"
-                                value="{{ csrf_token('shift_' ~ action) }}"
+                                value="{{ csrf_token('shift_withdraw') }}"
                             >
-                            <button>{{ label }}</button>
+                            <button>Отозвать заявку</button>
                         </form>
-                    {% endfor %}
-                {% elseif not admin and shift.status.value == 'requested' %}
-                    <form class="shift-action-form" method="post" action="{{ path('shift_withdraw', {page: page.pageNumber, id: shift.id}) }}">
-                        <input
-                            class="token-input"
-                            type="hidden"
-                            name="_token"
-                            value="{{ csrf_token('shift_withdraw') }}"
-                        >
-                        <button>Отозвать заявку</button>
-                    </form>
-                {% endif %}
-            </li>
-        {% else %}
-            <li>Смен пока нет</li>
-        {% endfor %}
-    </ul>
+                    {% endif %}
+                </li>
+            {% else %}
+                <li>Смен пока нет</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
 {% endblock %}

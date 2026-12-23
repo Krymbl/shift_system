@@ -1,0 +1,18 @@
+{{ form_start(form) }}
+    {{ form_errors(form) }}
+    {% for field in form %}
+        {% if field.vars.name != 'sort' %}
+            {{ form_row(field) }}
+        {% endif %}
+    {% endfor %}
+    <details{{ form.sort.vars.data or not form.sort.vars.valid ? ' open' : '' }}>
+        <summary>Сортировка</summary>
+        {{ form_errors(form.sort) }}
+        <p>Поля применяются сверху вниз.</p>
+        {% for field in form.sort %}
+            {{ form_row(field) }}
+        {% endfor %}
+    </details>
+    <button type="submit">Применить</button>
+    <a href="{{ path(app.request.attributes.get('_route'), app.request.attributes.get('_route_params')) }}">Сбросить</a>
+{{ form_end(form) }}

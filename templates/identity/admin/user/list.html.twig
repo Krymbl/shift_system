@@ -2,15 +2,24 @@
 
 {% block body %}
     <h1>Пользователи</h1>
-    <ul>
-        {% for user in page.items %}
-            <li>
-                <a href="{{ path('admin_user_show', {id: user.id}) }}">
-                    {{ user.lastName }} {{ user.firstName }} · {{ user.email }}
-                </a>
-            </li>
-        {% else %}
-            <li>Пользователей пока нет</li>
-        {% endfor %}
-    </ul>
+    {% include 'common/filters.html.twig' %}
+
+    {% if page is defined %}
+        <ul>
+            {% for user in page.items %}
+                <li>
+                    <a href="{{ path('admin_user_show', {id: user.id}) }}">
+                        {{ user.lastName }} {{ user.firstName }} · {{ user.email }}
+                    </a>
+                    {% if user.deactivatedAt %}
+                        <span>Деактивирован</span>
+                    {% elseif user.firstLoginPending %}
+                        <span>Ожидает первого входа</span>
+                    {% endif %}
+                </li>
+            {% else %}
+                <li>Пользователи не найдены</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
 {% endblock %}

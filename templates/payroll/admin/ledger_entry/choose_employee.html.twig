@@ -4,18 +4,8 @@
 
 {% block body %}
     <h1>{{ block('title') }}</h1>
-    {% if employees %}
-        <form class="employee-select-form" method="get">
-            <label for="employee">Сотрудник</label>
-            <select id="employee" class="employee-input" name="employeeId" required>
-                <option value="">Выберите сотрудника</option>
-                {% for employee in employees %}
-                    <option value="{{ employee.id }}">{{ employee.user.fullName }}</option>
-                {% endfor %}
-            </select>
-            <button>Продолжить</button>
-        </form>
-    {% else %}
-        <p>Нет доступных сотрудников.</p>
-    {% endif %}
+    <form class="employee-select-form" method="get">
+        {{ form_row(form) }}
+        <button>Продолжить</button>
+    </form>
 {% endblock %}

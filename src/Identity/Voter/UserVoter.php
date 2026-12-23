@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\Voter;
 
 use App\Identity\Entity\User;
-use App\Identity\Security\UserEditPolicy;
-use App\Organization\Service\EmployeeService;
+use App\Identity\Security\UserManagementPolicy;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
@@ -23,8 +22,7 @@ final class UserVoter extends Voter
     public const string LINK_CLIENT = 'user_link_client';
 
     public function __construct(
-        private readonly UserEditPolicy $editPolicy,
-        private readonly EmployeeService $employeeService,
+        private readonly UserManagementPolicy $managementPolicy,
     ) {
     }
 
@@ -49,26 +47,14 @@ final class UserVoter extends Voter
             return false;
         }
 
-        if ($attribute === self::EDIT) {
-            return $this->editPolicy->canEdit($actor, $subject);
-        }
-
-        if ($actor->isDeactivated() || !$actor->isSuperAdmin()) {
-            return false;
-        }
-
         return match ($attribute) {
-            self::DELETE => $actor->getId() !== $subject->getId()
-                && $subject->isFirstLoginPending()
-                && !$subject->hasProfiles(),
-            self::ACTIVATE => $subject->isDeactivated(),
-            self::DEACTIVATE => !$subject->isDeactivated()
-                && $actor->getId() !== $subject->getId()
-                && !$this->employeeService->hasActiveEmployment($subject),
-            self::ISSUE_FIRST_LOGIN_CODE => !$subject->isDeactivated()
-                && $subject->isFirstLoginPending(),
-            self::LINK_EMPLOYEE => !$subject->isDeactivated() && !$subject->isEmployee(),
-            self::LINK_CLIENT => !$subject->isDeactivated() && !$subject->isClient(),
+            self::EDIT => $this->managementPolicy->canEdit($actor, $subject),
+            self::DELETE => $this->managementPolicy->canDeleteAccount($actor, $subject),
+            self::ACTIVATE => $this->managementPolicy->canActivate($actor, $subject),
+            self::DEACTIVATE => $this->managementPolicy->canDeactivate($actor, $subject),
+            self::ISSUE_FIRST_LOGIN_CODE => $this->managementPolicy->canIssueFirstLoginCode($actor, $subject),
+            self::LINK_EMPLOYEE => $this->managementPolicy->canLinkEmployee($actor, $subject),
+            self::LINK_CLIENT => $this->managementPolicy->canLinkClient($actor, $subject),
             default => false,
         };
     }

@@ -5,6 +5,7 @@
 {% block body %}
     <h1>{{ block('title') }}</h1>
     <p>{{ employee.lastName }}</p>
+    <a href="{{ path('admin_user_show', {id: userId}) }}">Учётная запись</a>
     <dl>
         <dt>Имя</dt>
         <dd>{{ employee.firstName|default('—') }}</dd>
@@ -20,7 +21,7 @@
     {% elseif canEdit %}
         <a href="{{ path('admin_employee_edit', {id: employee.id}) }}">Редактировать</a>
     {% endif %}
-    {% if employee.firedAt or canFire %}
+    {% if canReinstate or canFire %}
         {% set action = employee.firedAt ? 'reinstate' : 'fire' %}
         {% include 'common/post_action.html.twig' with {
             url: path('admin_employee_change_status', {id: employee.id, action: action}),
@@ -37,8 +38,11 @@
         } only %}
     {% endif %}
     {% if is_granted('ROLE_SUPER_ADMIN') and not employee.firedAt %}
+        {% if not employee.administrator and firstLoginPending %}
+            <p>После назначения администратором потребуется выдать новый код первого входа.</p>
+        {% endif %}
         {% include 'common/post_action.html.twig' with {
-            url: path('admin_employee_administrator', {id: employee.id, action: employee.administrator ? 'revoke' : 'grant'}),
+            url: path('admin_employee_set_administrator', {id: employee.id, action: employee.administrator ? 'revoke' : 'grant'}),
             token: 'employee_administrator_' ~ (employee.administrator ? 'revoke' : 'grant'),
             label: employee.administrator ? 'Снять права администратора' : 'Назначить администратором'
         } only %}

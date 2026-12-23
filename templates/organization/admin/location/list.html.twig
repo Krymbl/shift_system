@@ -4,21 +4,25 @@
 
 {% block body %}
     <h1>{{ block('title') }}</h1>
-    {% if is_granted('ROLE_SUPER_ADMIN') %}
-        <p>
-            <a href="{{ path('admin_location_create') }}">Создать</a>
-        </p>
+    {% include 'common/filters.html.twig' %}
+
+    {% if page is defined %}
+        {% if is_granted('ROLE_SUPER_ADMIN') %}
+            <p>
+                <a href="{{ path('admin_location_create') }}">Создать</a>
+            </p>
+        {% endif %}
+        <ul>
+            {% for location in page.items %}
+                <li>
+                    <a href="{{ path('admin_location_show', {id: location.id}) }}">№ {{ location.id }} · {{ location.name }}</a>
+                    {% if location.closedAt %}
+                        · Закрыта
+                    {% endif %}
+                </li>
+            {% else %}
+                <li>Записей пока нет</li>
+            {% endfor %}
+        </ul>
     {% endif %}
-    <ul>
-        {% for location in page.items %}
-            <li>
-                <a href="{{ path('admin_location_show', {id: location.id}) }}">№ {{ location.id }} · {{ location.name }}</a>
-                {% if location.closedAt %}
-                    · Закрыта
-                {% endif %}
-            </li>
-        {% else %}
-            <li>Записей пока нет</li>
-        {% endfor %}
-    </ul>
 {% endblock %}

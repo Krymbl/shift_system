@@ -4,21 +4,25 @@
 
 {% block body %}
     <h1>{{ block('title') }}</h1>
-    <p>
-        <a href="{{ path('admin_department_create') }}">Создать</a>
-    </p>
-    <ul>
-        {% for department in page.items %}
-            <li>
-                <a href="{{ path('admin_department_show', {id: department.id}) }}">
-                    № {{ department.id }} · {{ department.location.name }} · {{ department.name }}
-                </a>
-                {% if department.closedAt %}
-                    · Закрыт
-                {% endif %}
-            </li>
-        {% else %}
-            <li>Записей пока нет</li>
-        {% endfor %}
-    </ul>
+    {% include 'common/filters.html.twig' %}
+
+    {% if page is defined %}
+        <p>
+            <a href="{{ path('admin_department_create') }}">Создать</a>
+        </p>
+        <ul>
+            {% for department in page.items %}
+                <li>
+                    <a href="{{ path('admin_department_show', {id: department.id}) }}">
+                        № {{ department.id }} · {{ department.location.name }} · {{ department.name }}
+                    </a>
+                    {% if department.closedAt %}
+                        · Закрыт
+                    {% endif %}
+                </li>
+            {% else %}
+                <li>Записей пока нет</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
 {% endblock %}

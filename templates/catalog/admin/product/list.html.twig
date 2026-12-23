@@ -4,25 +4,29 @@
 
 {% block body %}
     <h1>{{ block('title') }}</h1>
-    <p>
-        <a href="{{ path('admin_product_create') }}">Создать</a>
-    </p>
-    <ul>
-        {% for product in page.items %}
-            <li>
-                <a href="{{ path('admin_product_show', {id: product.id}) }}">
-                    № {{ product.id }} · {{ product.name }}
-                    {% if product.article is not null %}
-                        · {{ product.article }}
+    {% include 'common/filters.html.twig' %}
+
+    {% if page is defined %}
+        <p>
+            <a href="{{ path('admin_product_create') }}">Создать</a>
+        </p>
+        <ul>
+            {% for product in page.items %}
+                <li>
+                    <a href="{{ path('admin_product_show', {id: product.id}) }}">
+                        № {{ product.id }} · {{ product.name }}
+                        {% if product.article is not null %}
+                            · {{ product.article }}
+                        {% endif %}
+                        · {{ product.unit.title }}
+                    </a>
+                    {% if product.archived %}
+                        · В архиве
                     {% endif %}
-                    · {{ product.unit.title }}
-                </a>
-                {% if product.archived %}
-                    · В архиве
-                {% endif %}
-            </li>
-        {% else %}
-            <li>Записей пока нет</li>
-        {% endfor %}
-    </ul>
+                </li>
+            {% else %}
+                <li>Записей пока нет</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
 {% endblock %}

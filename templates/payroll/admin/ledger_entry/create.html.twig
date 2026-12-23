@@ -14,7 +14,7 @@
         {% else %}
             <p>Без привязки к записи</p>
         {% endif %}
-        <a href="{{ path('admin_ledger-entry_create', {mode: mode, employeeId: employee.id}) }}">Выбрать другую запись</a>
+        <a href="{{ path('admin_ledger-entry_create_correction', {employeeId: employee.id}) }}">Выбрать другую запись</a>
     {% endif %}
     {{ form_start(form) }}
     {{ form_widget(form) }}

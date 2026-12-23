@@ -46,28 +46,18 @@
         'cancelled': {'reopen': 'Открыть снова'}
     } %}
     {% for action, label in actions[task.status.value]|default({}) %}
-        {% if action == 'assign' and shifts is empty %}
+        {% if action == 'assign' and shiftForm is null %}
             <p>На точке нет открытых смен.</p>
         {% else %}
             <form
                 class="task-action-form"
                 method="post"
-                action="{{ path('admin_task_action', {id: task.id, action: action}) }}"
+                action="{{ path('admin_task_change_status', {id: task.id, action: action}) }}"
             >
                 <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('admin_task_' ~ action) }}">
                 <input class="change-id-input" type="hidden" name="lastChangeId" value="{{ (changes|last).id ?? 0 }}">
                 {% if action == 'assign' %}
-                    <label>
-                        Открытая смена
-                        <select class="shift-input" name="shift" required>
-                            <option value="">Выберите смену</option>
-                            {% for shift in shifts %}
-                                <option value="{{ shift.id }}">
-                                    № {{ shift.id }} · {{ shift.employee.user.fullName }} · {{ shift.employeeAssignment.position.name }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </label>
+                    {{ form_row(shiftForm) }}
                     <label>
                         <input class="confirmed-input" type="checkbox" name="confirmed" value="1">
                         Разрешить другую должность

@@ -5,6 +5,7 @@
 {% block body %}
     <h1>{{ block('title') }}</h1>
     <p>{{ client.lastName }}</p>
+    <a href="{{ path('admin_user_show', {id: userId}) }}">Учётная запись</a>
     <dl>
         <dt>Имя</dt>
         <dd>{{ client.firstName|default('—') }}</dd>
