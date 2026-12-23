@@ -27,11 +27,12 @@ final class AutocompleteType extends AbstractType
             ->setAllowedValues('multiple', [false]);
 
         $resolver->setDefaults([
+            'route_parameters' => [],
             'choice_loader' => static fn (Options $options): AutocompleteChoiceLoader =>
                 new AutocompleteChoiceLoader($options['label_loader']),
             'autocomplete_url' => fn (Options $options): string =>
-                $this->urlGenerator->generate($options['autocomplete_route']),
-            'min_characters' => 2,
+                $this->urlGenerator->generate($options['autocomplete_route'], $options['route_parameters']),
+            'min_characters' => 1,
             'preload' => false,
             'choice_translation_domain' => false,
             'invalid_message' => 'Выберите значение из списка',

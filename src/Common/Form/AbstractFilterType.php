@@ -45,4 +45,12 @@ abstract class AbstractFilterType extends AbstractType
             'attr' => ['class' => 'active-input'],
         ]);
     }
+
+    /** @param array<string, string> $fields */
+    protected function addSorting(FormBuilderInterface $builder, array $fields): void
+    {
+        $builder->add('sort', SortingType::class, [
+            'fields' => $fields,
+        ]);
+    }
 }

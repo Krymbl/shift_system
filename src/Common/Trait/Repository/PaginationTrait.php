@@ -25,7 +25,7 @@ trait PaginationTrait
 
     private function paginate(QueryBuilder $query, int $page, bool $fetchJoinCollection = false): WindowPage
     {
-        $page = max(1, $page);
+        $page = max(1, min($page, intdiv(PHP_INT_MAX, $this->pageSize)));
         $window = Window::fromPageNumberAndSize($page, $this->pageSize);
         $paginator = new OffsetPaginator(fetchJoinCollection: $fetchJoinCollection);
         $result = $paginator->paginate($query, $window);
