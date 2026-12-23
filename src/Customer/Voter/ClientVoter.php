@@ -6,8 +6,7 @@ namespace App\Customer\Voter;
 
 use App\Customer\Entity\Client;
 use App\Identity\Entity\User;
-use App\Identity\Enum\Role;
-use App\Identity\Security\ProfileRemovalPolicy;
+use App\Identity\Security\UserManagementPolicy;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
@@ -18,7 +17,7 @@ final class ClientVoter extends Voter
     public const string DELETE = 'client_delete';
 
     public function __construct(
-        private readonly ProfileRemovalPolicy $removalPolicy,
+        private readonly UserManagementPolicy $managementPolicy,
     ) {
     }
 
@@ -34,6 +33,6 @@ final class ClientVoter extends Voter
             return false;
         }
 
-        return $this->removalPolicy->canRemove($actor, $subject->getUser(), Role::CLIENT);
+        return $this->managementPolicy->canDeleteProfile($actor, $subject->getUser());
     }
 }

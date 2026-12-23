@@ -41,9 +41,14 @@ trait RepositoryQueryTrait
     /**
      * @param array<string, 'ASC'|'DESC'> $sort
      * @param array<string, string> $allowedFields
+     * @param array<string, string> $fieldAliases
      */
-    private function applySort(QueryBuilder $query, array $sort, array $allowedFields): void
-    {
+    private function applySort(
+        QueryBuilder $query,
+        array $sort,
+        array $allowedFields,
+        array $fieldAliases = [],
+    ): void {
         if ($sort === []) {
             return;
         }
@@ -59,10 +64,8 @@ trait RepositoryQueryTrait
                 continue;
             }
 
-            $query->addOrderBy($alias . '.' . $field, $direction);
-            if ($field === 'id') {
-                return;
-            }
+            $fieldAlias = $fieldAliases[$field] ?? $alias;
+            $query->addOrderBy($fieldAlias . '.' . $field, $direction);
         }
 
         $query->addOrderBy($alias . '.id', 'ASC');

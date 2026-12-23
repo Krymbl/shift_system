@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Customer\Repository;
 
-use App\Common\Doctrine\Repository\QueryLock;
+use App\Common\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
+use App\Common\Trait\Repository\RepositoryQueryTrait;
+use App\Customer\Dto\ClientFilterDto;
 use App\Customer\Entity\Client;
 use App\WorkOrder\Entity\WorkObject;
 use App\WorkOrder\Entity\WorkOrder;
@@ -23,6 +25,14 @@ use Doctrine\Persistence\ManagerRegistry;
 final class ClientRepository extends ServiceEntityRepository
 {
     use PaginationTrait;
+    use RepositoryQueryTrait;
+
+    private const array SORT_ALIASES = [
+        'lastName' => 'u',
+        'firstName' => 'u',
+    ];
+    private const array SEARCH_FIELDS = ['u.lastName', 'u.firstName', 'u.patronymic'];
+    private const array AUTOCOMPLETE_FIELDS = ['c.id', 'u.lastName', 'u.firstName', 'u.patronymic'];
 
     public function __construct(ManagerRegistry $registry)
     {
@@ -64,12 +74,12 @@ final class ClientRepository extends ServiceEntityRepository
             ->setParameter('id', $id)
             ->getQuery();
 
-        QueryLock::apply($query, $lockMode);
+        $this->applyLock($query, $lockMode);
 
         return $query->getOneOrNullResult();
     }
 
-    public function createListQueryBuilder(): QueryBuilder
+    private function createListQueryBuilder(): QueryBuilder
     {
         return $this->createQueryBuilder('c')
             ->innerJoin('c.user', 'u')
@@ -105,21 +115,58 @@ final class ClientRepository extends ServiceEntityRepository
             ->getOneOrNullResult() !== null;
     }
 
-    /**
-     * @noinspection PhpDocRedundantThrowsInspection
-     * @throws ForeignKeyConstraintViolationException
-     * @throws UniqueConstraintViolationException
-     */
-    public function flush(): void
-    {
-        $this->getEntityManager()->flush();
-    }
-
     //todo добавить фильтрацию
-    public function findPage(int $page): WindowPage
+    public function findPage(int $page, ClientFilterDto $filters): WindowPage
     {
         $query = $this->createListQueryBuilder();
 
+        $this->applyFilters($query, $filters);
+
         return $this->paginate($query, $page);
+    }
+
+    private function applyFilters(QueryBuilder $query, ClientFilterDto $filters): void
+    {
+        if ($filters->clientId !== null) {
+            $query->andWhere('c.id = :clientId')
+                ->setParameter('clientId', $filters->clientId);
+        }
+
+        if ($filters->active !== null) {
+            $query->andWhere($filters->active ? 'u.deactivatedAt IS NULL' : 'u.deactivatedAt IS NOT NULL');
+        }
+
+        $this->applySearch($query, $filters->search, self::SEARCH_FIELDS);
+        $this->applySort(
+            $query,
+            $filters->sort,
+            ClientFilterDto::SORT_FIELDS,
+            self::SORT_ALIASES,
+        );
+    }
+
+    private function createAutocompleteQueryBuilder(): QueryBuilder
+    {
+        $query = $this->createListQueryBuilder();
+
+        return $query->select(...self::AUTOCOMPLETE_FIELDS);
+    }
+
+    public function findForAutocompleteById(int $id): ?array
+    {
+        return $this->createAutocompleteQueryBuilder()
+            ->andWhere('c.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function findForAutocomplete(AutocompleteQueryDto $criteria): array
+    {
+        $query = $this->createAutocompleteQueryBuilder();
+        $this->applySearch($query, $criteria->search, self::SEARCH_FIELDS);
+
+        return $this->autocompleteResults($query, $criteria);
     }
 }

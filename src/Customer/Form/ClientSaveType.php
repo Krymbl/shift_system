@@ -44,6 +44,6 @@ final class ClientSaveType extends AbstractType
                 'class' => 'client-save-form',
             ],
         ])->setAllowedValues('mode', ['create', 'edit'])
-            ->setAllowedTypes('edit_user', 'bool');;
+            ->setAllowedTypes('edit_user', 'bool');
     }
 }

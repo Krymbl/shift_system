@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Customer\Service;
+
+use App\Common\Dto\AutocompleteQueryDto;
+use App\Customer\Repository\ClientRepository;
+
+final readonly class ClientAutocompleteService
+{
+    public function __construct(
+        private ClientRepository $repository,
+    ) {
+    }
+
+    /** @return list<array{value: string, text: string}> */
+    public function search(AutocompleteQueryDto $criteria): array
+    {
+        if (!$criteria->isValid(AutocompleteQueryDto::NAME_MIN_LENGTH)) {
+            return [];
+        }
+
+        $rows = $this->repository->findForAutocomplete($criteria);
+
+        return array_map($this->formatChoice(...), $rows);
+    }
+
+    public function getChoiceLabel(int $id): ?string
+    {
+        $row = $this->repository->findForAutocompleteById($id);
+
+        return $row === null ? null : $this->formatChoice($row)['text'];
+    }
+
+    /** @return array{value: string, text: string} */
+    private function formatChoice(array $row): array
+    {
+        $name = trim($row['lastName'] . ' ' . $row['firstName'] . ' ' . $row['patronymic']);
+
+        return [
+            'value' => (string) $row['id'],
+            'text' => $name . ' · № ' . $row['id'],
+        ];
+    }
+}
