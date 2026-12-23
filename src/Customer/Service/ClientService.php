@@ -6,12 +6,14 @@ namespace App\Customer\Service;
 
 use App\Common\Util\UniqueViolationMapper;
 use App\Customer\Dto\ClientDto;
+use App\Customer\Dto\ClientFilterDto;
 use App\Customer\Dto\ClientLinkDto;
 use App\Customer\Dto\ClientSaveDto;
 use App\Customer\Entity\Client;
 use App\Customer\Exception\ClientAlreadyExistsException;
 use App\Customer\Exception\ClientDeletionNotAllowedException;
 use App\Customer\Exception\ClientHasRelatedDataException;
+use App\Customer\Exception\ClientLinkNotAllowedException;
 use App\Customer\Exception\ClientNotFoundException;
 use App\Customer\Repository\ClientRepository;
 use App\Identity\Entity\User;
@@ -20,7 +22,7 @@ use App\Identity\Exception\UserDeactivatedException;
 use App\Identity\Exception\UserEmailAlreadyTakenException;
 use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Exception\UserPhoneAlreadyTakenException;
-use App\Identity\Security\ProfileRemovalPolicy;
+use App\Identity\Security\UserManagementPolicy;
 use App\Identity\Service\UserService;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -40,7 +42,7 @@ final readonly class ClientService
         private ClientRepository $repository,
         private UserService $userService,
         #[Autowire(lazy: true)]
-        private ProfileRemovalPolicy $removalPolicy,
+        private UserManagementPolicy $managementPolicy,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -75,38 +77,28 @@ final readonly class ClientService
     public function update(int $id, ClientSaveDto $dto, User $actor): void
     {
         $this->entityManager->wrapInTransaction(function () use ($id, $dto, $actor): void {
-            $withUser = $dto->user !== null;
-
-            $client = $this->getById(
-                $id,
-                withUser: $withUser,
-                lockMode: LockMode::PESSIMISTIC_WRITE,
-            );
-
+            $client = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
             $client->setNote($dto->note);
 
-            if ($withUser) {
+            if ($dto->user !== null) {
                 $this->userService->update($client->getUser()->getId(), $dto->user, $actor);
             }
         });
     }
 
     /**
-     * @throws UserNotFoundException
      * @throws ClientAlreadyExistsException
-     * @throws UserDeactivatedException
+     * @throws ClientLinkNotAllowedException
+     * @throws UserNotFoundException
      */
-    public function link(ClientLinkDto $dto, int $userId): Client
+    public function link(ClientLinkDto $dto, int $userId, User $actor): Client
     {
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($dto, $userId): Client {
+            return $this->entityManager->wrapInTransaction(function () use ($dto, $userId, $actor): Client {
                 $user = $this->userService->getById($userId, LockMode::PESSIMISTIC_WRITE);
-
-                if ($this->repository->findOneBy(['user' => $user]) !== null) {
-                    throw new ClientAlreadyExistsException();
+                if (!$this->managementPolicy->canLinkClient($actor, $user)) {
+                    throw new ClientLinkNotAllowedException();
                 }
-
-                $this->userService->ensureActive($user);
 
                 $client = new Client(user: $user, note: $dto->note);
                 $user->addRole(Role::CLIENT);
@@ -134,9 +126,9 @@ final readonly class ClientService
     {
         try {
             $this->entityManager->wrapInTransaction(function () use ($id, $actor): void {
-                $client = $this->getById($id, lockMode: LockMode::PESSIMISTIC_WRITE);
+                $client = $this->getById($id, LockMode::PESSIMISTIC_WRITE, withUser: true);
                 $account = $client->getUser();
-                if (!$this->removalPolicy->isRemovable($account, Role::CLIENT, $actor->isSuperAdmin())) {
+                if (!$this->managementPolicy->canDeleteProfile($actor, $account)) {
                     throw new ClientDeletionNotAllowedException();
                 }
 
@@ -151,7 +143,7 @@ final readonly class ClientService
     /**
      * @throws ClientNotFoundException
      */
-    public function getById(int $id, bool $withUser = true, ?LockMode $lockMode = null): Client
+    public function getById(int $id, ?LockMode $lockMode = null, bool $withUser = false): Client
     {
         return ($withUser
             ? $this->repository->findByIdWithUser($id, $lockMode)
@@ -159,9 +151,9 @@ final readonly class ClientService
         ) ?? throw new ClientNotFoundException();
     }
 
-    public function getPage(int $page): WindowPage
+    public function getPage(int $page, ClientFilterDto $filters): WindowPage
     {
-        $result = $this->repository->findPage($page);
+        $result = $this->repository->findPage($page, $filters);
 
         return new WindowPage(
             array_map(ClientDto::fromClient(...), $result->getItems()),

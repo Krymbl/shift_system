@@ -12,7 +12,6 @@ use App\Organization\Entity\EmployeeAssignment;
 use App\Organization\Entity\Location;
 use App\Organization\Exception\Department\DepartmentClosedException;
 use App\Organization\Exception\Department\DepartmentNotFoundException;
-use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentDateException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentEndedException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentNotFoundException;
 use App\Organization\Exception\Employee\EmployeeFiredException;
@@ -22,6 +21,7 @@ use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Service\EmployeeAssignmentService;
+use App\Shift\Dto\ShiftFilterDto;
 use App\Shift\Entity\Shift;
 use App\Shift\Enum\ShiftStatus;
 use App\Shift\Exception\ShiftAlreadyExistsException;
@@ -49,7 +49,6 @@ final readonly class ShiftService
     }
 
     /**
-     * @throws EmployeeAssignmentDateException
      * @throws DepartmentClosedException
      * @throws DepartmentNotFoundException
      * @throws EmployeeAssignmentEndedException
@@ -79,7 +78,6 @@ final readonly class ShiftService
     }
 
     /**
-     * @throws EmployeeAssignmentDateException
      * @throws DepartmentClosedException
      * @throws EmployeeAssignmentEndedException
      * @throws EmployeeFiredException
@@ -133,21 +131,20 @@ final readonly class ShiftService
         return $this->repository->find($id, $lockMode) ?? throw new ShiftNotFoundException();
     }
 
-    public function getPageByUser(User $user, int $page): WindowPage
+    public function getPageByUser(User $user, int $page, ShiftFilterDto $filters): WindowPage
     {
-        return $this->repository->findPageByUser($user, $page);
+        return $this->repository->findPageByUser($user, $page, $filters);
     }
 
     /** @param list<int>|null $locationIds */
-    public function getPageByLocationIds(?array $locationIds, int $page): WindowPage
+    public function getPageByLocationIds(?array $locationIds, int $page, ShiftFilterDto $filters): WindowPage
     {
-        return $this->repository->findPageByLocationIds($locationIds, $page);
+        return $this->repository->findPageByLocationIds($locationIds, $page, $filters);
     }
 
-    /** @return list<Shift> */
-    public function getOpenByLocation(Location $location): array
+    public function hasOpenAtLocation(Location $location): bool
     {
-        return $this->repository->findOpenByLocation($location);
+        return $this->repository->hasOpenAtLocation($location);
     }
 
     /** @throws ShiftStateException */
@@ -163,9 +160,10 @@ final readonly class ShiftService
         return $this->repository->hasActiveForEmployee($employee);
     }
 
-    public function hasActiveForDepartment(Department $department): bool
+    /** @param non-empty-list<Department> $departments */
+    public function hasActiveForDepartments(array $departments): bool
     {
-        return $this->repository->hasActiveForDepartment($department);
+        return $this->repository->hasActiveForDepartments($departments);
     }
 
     public function hasActiveForAssignment(EmployeeAssignment $assignment): bool

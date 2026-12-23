@@ -13,7 +13,6 @@ use App\Shift\Exception\ShiftNotFoundException;
 use App\Shift\Exception\ShiftStateException;
 use App\Task\Entity\Task;
 use App\Task\Entity\TaskStatusChange;
-use App\Task\Exception\TaskStatusChange\TaskStatusChangeValidationException;
 use App\Task\Exception\Task\TaskTransitionNotAllowedException;
 use App\Task\Service\TaskService;
 use App\Task\Service\TaskStatusChangeService;
@@ -59,7 +58,6 @@ final readonly class ShiftClosingService
      * @throws LedgerEntryShiftAlreadyRecordedException
      * @throws ShiftNotFoundException
      * @throws ShiftStateException
-     * @throws TaskStatusChangeValidationException
      * @throws TaskTransitionNotAllowedException
      */
     public function close(int $id, User $actor, string $confirmation = ''): void

@@ -6,27 +6,21 @@ namespace App\Shift\Controller\Admin;
 
 use App\Identity\Entity\User;
 use App\Organization\Exception\Department\DepartmentClosedException;
-use App\Organization\Exception\Department\DepartmentNotFoundException;
-use App\Organization\Exception\Employee\EmployeeFiredException;
-use App\Organization\Exception\Employee\EmployeeNotFoundException;
-use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentDateException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentEndedException;
-use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentNotFoundException;
+use App\Organization\Exception\Employee\EmployeeFiredException;
 use App\Organization\Exception\Location\LocationClosedException;
-use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Exception\Position\PositionArchivedException;
-use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Service\EmployeeAssignmentService;
 use App\Payroll\Exception\LedgerEntryInvalidException;
 use App\Payroll\Exception\LedgerEntryShiftAlreadyRecordedException;
-use App\Shift\Exception\ShiftAlreadyExistsException;
+use App\Shift\Dto\ShiftFilterDto;
 use App\Shift\Exception\ShiftNotFoundException;
 use App\Shift\Exception\ShiftStateException;
+use App\Shift\Form\ShiftFilterType;
 use App\Shift\Service\ShiftClosingService;
 use App\Shift\Service\ShiftService;
 use App\Shift\Voter\ShiftVoter;
 use App\Task\Exception\Task\TaskTransitionNotAllowedException;
-use App\Task\Exception\TaskStatusChange\TaskStatusChangeValidationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -53,13 +47,22 @@ final class ShiftController extends AbstractController
         ShiftClosingService $shiftClosingService,
     ): Response {
         $locationIds = $this->employeeAssignmentService->getAccessibleLocationIds($user);
-        $page = $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1));
 
-        return $this->render('shift/list.html.twig', [
-            'page' => $page,
-            'warnings' => $shiftClosingService->getClosingWarnings($page->getItems()),
+        $filters = new ShiftFilterDto();
+        $form = $this->createForm(ShiftFilterType::class, $filters, [
             'admin' => true,
+            'location_ids' => $locationIds,
         ]);
+        $form->handleRequest($request);
+
+        $parameters = ['form' => $form, 'admin' => true];
+        if (!$form->isSubmitted() || $form->isValid()) {
+            $page = $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1), $filters);
+            $parameters['page'] = $page;
+            $parameters['warnings'] = $shiftClosingService->getClosingWarnings($page->getItems());
+        }
+
+        return $this->render('shift/list.html.twig', $parameters);
     }
 
     /**
@@ -75,8 +78,8 @@ final class ShiftController extends AbstractController
     #[IsCsrfTokenValid(id: 'shift_approve')]
     public function approve(int $id, #[CurrentUser] User $user, Request $request): Response
     {
-        $shift = $this->service->getById($id);
-        $this->denyAccessUnlessGranted(ShiftVoter::MANAGE, $shift);
+        $parameters = $this->getListParameters($request);
+        $this->denyAccessUnlessGranted(ShiftVoter::MANAGE, $this->service->getById($id));
 
         try {
             $this->service->approve($id, $user);
@@ -84,7 +87,6 @@ final class ShiftController extends AbstractController
         } catch (
             ShiftStateException
             | EmployeeAssignmentEndedException
-            | EmployeeAssignmentDateException
             | LocationClosedException
             | DepartmentClosedException
             | PositionArchivedException
@@ -93,7 +95,7 @@ final class ShiftController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_shift_list', ['page' => max(1, $request->query->getInt('page', 1))]);
+        return $this->redirectToRoute('admin_shift_list', $parameters);
     }
 
     /**
@@ -109,8 +111,8 @@ final class ShiftController extends AbstractController
     #[IsCsrfTokenValid(id: 'shift_reject')]
     public function reject(int $id, #[CurrentUser] User $user, Request $request): Response
     {
-        $shift = $this->service->getById($id);
-        $this->denyAccessUnlessGranted(ShiftVoter::MANAGE, $shift);
+        $parameters = $this->getListParameters($request);
+        $this->denyAccessUnlessGranted(ShiftVoter::MANAGE, $this->service->getById($id));
 
         try {
             $this->service->reject($id, $user);
@@ -119,7 +121,7 @@ final class ShiftController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_shift_list', ['page' => max(1, $request->query->getInt('page', 1))]);
+        return $this->redirectToRoute('admin_shift_list', $parameters);
     }
 
     /**
@@ -139,8 +141,8 @@ final class ShiftController extends AbstractController
         Request $request,
         ShiftClosingService $shiftClosingService,
     ): Response {
-        $shift = $this->service->getById($id);
-        $this->denyAccessUnlessGranted(ShiftVoter::MANAGE, $shift);
+        $parameters = $this->getListParameters($request);
+        $this->denyAccessUnlessGranted(ShiftVoter::MANAGE, $this->service->getById($id));
 
         try {
             $shiftClosingService->close($id, $user, $request->request->getString('confirmed'));
@@ -149,12 +151,19 @@ final class ShiftController extends AbstractController
             ShiftStateException
             | LedgerEntryInvalidException
             | LedgerEntryShiftAlreadyRecordedException
-            | TaskStatusChangeValidationException
             | TaskTransitionNotAllowedException $e
         ) {
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_shift_list', ['page' => max(1, $request->query->getInt('page', 1))]);
+        return $this->redirectToRoute('admin_shift_list', $parameters);
+    }
+
+    private function getListParameters(Request $request): array
+    {
+        return [
+            'page' => max(1, $request->query->getInt('page', 1)),
+            'shift_filter' => $request->query->all('shift_filter'),
+        ];
     }
 }
