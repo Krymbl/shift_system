@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Repository;
 
+use App\Common\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
 use App\Identity\Dto\UserFilterDto;
@@ -29,6 +30,7 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
     use PaginationTrait;
     use RepositoryQueryTrait;
 
+    private const array SEARCH_FIELDS = ['u.lastName', 'u.firstName', 'u.patronymic'];
     private const array AUTOCOMPLETE_FIELDS = [
         'u.id',
         'u.lastName',
@@ -70,16 +72,6 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
         }
     }
 
-    /**
-     * @noinspection PhpDocRedundantThrowsInspection
-     * @throws ForeignKeyConstraintViolationException
-     * @throws UniqueConstraintViolationException
-     */
-    public function flush(): void
-    {
-        $this->getEntityManager()->flush();
-    }
-
     public function findByEmail(string $email, ?LockMode $lockMode = null): ?User
     {
         $query = $this->createQueryBuilder('u')
@@ -93,21 +85,21 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
     }
 
 
-    public function findPage(int $page, ?UserFilterDto $filters = null): WindowPage
+    public function findPage(int $page, UserFilterDto $filters): WindowPage
     {
-        $query = $this->createFilteredQueryBuilder($filters ?? new UserFilterDto());
+        $query = $this->createFilteredQueryBuilder($filters);
 
         return $this->paginate($query, $page);
     }
 
     /** @return list<array{id: int, lastName: string, firstName: string, patronymic: ?string, email: string}> */
-    public function findForAutocomplete(UserFilterDto $filters): array
+    public function findForAutocomplete(AutocompleteQueryDto $criteria): array
     {
-        return $this->createFilteredQueryBuilder($filters)
-            ->select(...self::AUTOCOMPLETE_FIELDS)
-            ->setMaxResults(15)
-            ->getQuery()
-            ->getArrayResult();
+        $query = $this->createQueryBuilder('u')->select(...self::AUTOCOMPLETE_FIELDS);
+        $this->applySearch($query, $criteria->search, self::SEARCH_FIELDS);
+        $this->applySort($query, self::DEFAULT_SORT, UserFilterDto::SORT_FIELDS);
+
+        return $this->autocompleteResults($query, $criteria);
     }
 
     /** @return array{id: int, lastName: string, firstName: string, patronymic: ?string, email: string}|null */
@@ -134,31 +126,15 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
             $query->andWhere($filters->active ? 'u.deactivatedAt IS NULL' : 'u.deactivatedAt IS NOT NULL');
         }
 
-        $search = trim($filters->search ?? '');
-        if ($search !== '') {
-            $this->applySearch($query, $search);
-        }
+        $this->applySearch($query, $filters->search, self::SEARCH_FIELDS);
 
         $this->applySort(
             $query,
             $filters->sort ?: self::DEFAULT_SORT,
-            array_keys(UserFilterDto::SORT_FIELDS),
+            UserFilterDto::SORT_FIELDS,
         );
 
         return $query;
-    }
-
-    private function applySearch(QueryBuilder $query, string $search): void
-    {
-        foreach (preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) as $index => $word) {
-            $parameter = 'word' . $index;
-            $value = $this->escapeLike(mb_strtolower($word));
-            $query->andWhere($query->expr()->orX(
-                "LOWER(u.lastName) LIKE :$parameter ESCAPE '!'",
-                "LOWER(u.firstName) LIKE :$parameter ESCAPE '!'",
-                "LOWER(u.patronymic) LIKE :$parameter ESCAPE '!'",
-            ))->setParameter($parameter, '%' . $value . '%');
-        }
     }
 
     public function loadUserByIdentifier(string $identifier): ?User
