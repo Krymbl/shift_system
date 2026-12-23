@@ -12,6 +12,7 @@ use App\Shift\Entity\Shift;
 use App\Task\Entity\Task;
 use Doctrine\ORM\Mapping as ORM;
 
+#[ORM\HasLifecycleCallbacks]
 #[ORM\Entity(repositoryClass: LedgerEntryRepository::class)]
 #[ORM\Table(options: ['comment' => 'Журнал начислений сотрудникам. Неизменяемый: ошибки правятся корректировками'])]
 #[ORM\UniqueConstraint(name: 'ledger_entry_shift_uniq', columns: ['shift_id'])]
@@ -107,19 +108,28 @@ class LedgerEntry
         $this->shift = $shift;
         $this->task = $task;
         $this->correctedEntry = $correctedEntry;
+    }
+
+    #[ORM\PrePersist]
+    public function initCreatedAt(): void
+    {
         $this->createdAt = new \DateTimeImmutable();
+    }
+
+    public static function generateOperationId(): string
+    {
+        return bin2hex(random_bytes(16));
     }
 
     public static function byShift(
         Shift $shift,
         int $amount,
-        string $operationId,
     ): self {
         return new self(
             amount: $amount,
             type: LedgerEntryType::SHIFT,
             employee: $shift->getEmployee(),
-            operationId: $operationId,
+            operationId: self::generateOperationId(),
             comment: "Оплата за смену номер {$shift->getId()}",
             shift: $shift
         );
@@ -129,34 +139,14 @@ class LedgerEntry
         Task $task,
         int $amount,
         Employee $employee,
-        string $operationId,
     ): self {
         return new self(
             amount: $amount,
             type: LedgerEntryType::TASK,
             employee: $employee,
-            operationId: $operationId,
+            operationId: self::generateOperationId(),
             comment: "Оплата за задачу номер {$task->getId()}",
             task: $task,
-        );
-    }
-
-    public static function byCorrection(
-        LedgerEntry $correctedEntry,
-        LedgerEntryType $type,
-        int $amount,
-        string $comment,
-        string $operationId,
-        ?User $createdBy = null,
-    ): self {
-        return new self(
-            amount: $amount,
-            type: $type,
-            employee: $correctedEntry->getEmployee(),
-            operationId: $operationId,
-            createdBy: $createdBy,
-            comment: $comment,
-            correctedEntry: $correctedEntry,
         );
     }
 
@@ -166,7 +156,8 @@ class LedgerEntry
         int $amount,
         string $comment,
         string $operationId,
-        ?User $createdBy = null,
+        User $createdBy,
+        ?LedgerEntry $correctedEntry = null,
     ): self {
         return new self(
             amount: $amount,
@@ -175,6 +166,7 @@ class LedgerEntry
             operationId: $operationId,
             createdBy: $createdBy,
             comment: $comment,
+            correctedEntry: $correctedEntry,
         );
     }
 

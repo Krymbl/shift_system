@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Payroll\Form;
 
 use App\Common\Form\KopeckType;
-use App\Organization\Entity\Employee;
+use App\Identity\Entity\User;
+use App\Organization\Enum\EmployeeSearchScope;
+use App\Organization\Form\Autocomplete\EmployeeAutocompleteType;
 use App\Payroll\Dto\LedgerEntrySaveDto;
 use App\Payroll\Enum\LedgerEntryType;
-use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
@@ -34,14 +35,10 @@ final class LedgerEntrySaveType extends AbstractType
         }
 
         if (in_array($options['mode'], ['bonus', 'penalty'], true)) {
-            $builder->add('employee', EntityType::class, [
-                'class' => Employee::class,
-                'choices' => $options['employees'],
-                'choice_label' => static fn (Employee $employee): string => $employee->getUser()->getFullName(),
-                'label' => 'Сотрудник',
-                'attr' => [
-                    'class' => 'employee-input'
-                ],
+            $builder->add('employeeId', EmployeeAutocompleteType::class, [
+                'actor' => $options['actor'],
+                'location_ids' => $options['location_ids'],
+                'scope' => EmployeeSearchScope::PAYROLL,
             ]);
         }
 
@@ -65,14 +62,17 @@ final class LedgerEntrySaveType extends AbstractType
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
+            'actor' => null,
             'data_class' => LedgerEntrySaveDto::class,
             'mode' => 'payout',
-            'employees' => [],
+            'location_ids' => [],
             'attr' => [
                 'class' => 'ledger-entry-save-form'
             ],
 
         ]);
+        $resolver->setAllowedTypes('actor', ['null', User::class]);
+        $resolver->setAllowedTypes('location_ids', ['null', 'int[]']);
         $resolver->setAllowedValues('mode', ['payout', 'bonus', 'penalty', 'correction']);
     }
 }

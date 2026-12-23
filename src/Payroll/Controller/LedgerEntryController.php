@@ -7,11 +7,12 @@ namespace App\Payroll\Controller;
 use App\Identity\Entity\User;
 use App\Organization\Exception\Employee\EmployeeNotFoundException;
 use App\Organization\Service\EmployeeService;
+use App\Payroll\Dto\LedgerEntryFilterDto;
 use App\Payroll\Dto\LedgerEntrySaveDto;
 use App\Payroll\Enum\LedgerEntryType;
 use App\Payroll\Exception\LedgerEntryInvalidException;
 use App\Payroll\Exception\LedgerEntryNotFoundException;
-use App\Payroll\Exception\LedgerEntryOperationAlreadyRecordedException;
+use App\Payroll\Form\LedgerEntryFilterType;
 use App\Payroll\Form\LedgerEntrySaveType;
 use App\Payroll\Service\LedgerEntryService;
 use App\Payroll\Voter\LedgerEntryVoter;
@@ -34,7 +35,6 @@ final class LedgerEntryController extends AbstractController
 
     /**
      * @throws LedgerEntryNotFoundException
-     * @throws EmployeeNotFoundException
      */
     #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function show(int $id, #[CurrentUser] User $user): Response
@@ -46,15 +46,19 @@ final class LedgerEntryController extends AbstractController
         ]);
     }
 
-    /**
-     * @throws EmployeeNotFoundException
-     */
     #[Route(path: '/mine', name: 'mine', methods: ['GET'])]
     public function mine(Request $request, #[CurrentUser] User $user): Response
     {
-        return $this->render('payroll/ledger_entry/list.html.twig', [
-            'page' => $this->service->getPageByUser($user, $request->query->getInt('page', 1)),
-        ]);
+        $filters = new LedgerEntryFilterDto();
+        $form = $this->createForm(LedgerEntryFilterType::class, $filters);
+        $form->handleRequest($request);
+
+        $parameters = ['form' => $form];
+        if (!$form->isSubmitted() || $form->isValid()) {
+            $parameters['page'] = $this->service->getPageByUser($user, $request->query->getInt('page', 1), $filters);
+        }
+
+        return $this->render('payroll/ledger_entry/list.html.twig', $parameters);
     }
 
     /**
@@ -64,10 +68,10 @@ final class LedgerEntryController extends AbstractController
     #[Route(path: '/create/payout', name: 'create_payout', methods: ['GET', 'POST'])]
     public function createPayout(Request $request, #[CurrentUser] User $user): Response
     {
-        $this->denyAccessUnlessGranted(LedgerEntryVoter::CREATE, LedgerEntryType::PAYOUT);
+        $this->denyAccessUnlessGranted(LedgerEntryVoter::CREATE_PAYOUT);
         $dto = new LedgerEntrySaveDto();
         $dto->type = LedgerEntryType::PAYOUT;
-        $dto->employee = $this->employeeService->getByUser($user);
+        $dto->employeeId = $this->employeeService->getByUser($user)->getId();
 
         $form = $this->createForm(LedgerEntrySaveType::class, $dto);
         $form->handleRequest($request);
@@ -75,11 +79,11 @@ final class LedgerEntryController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 /** @noinspection PhpUnhandledExceptionInspection */
-                $this->service->create($dto, $user);
+                $this->service->createManual($dto, $user);
                 $this->addFlash('success', 'Выплата создана');
 
                 return $this->redirectToRoute('ledger-entry_create_payout');
-            } catch (LedgerEntryInvalidException | LedgerEntryOperationAlreadyRecordedException $e) {
+            } catch (LedgerEntryInvalidException $e) {
                 $form->addError(new FormError($e->getMessage()));
             }
         }

@@ -6,6 +6,7 @@ namespace App\Payroll\Security;
 
 use App\Identity\Entity\User;
 use App\Organization\Entity\Employee;
+use App\Organization\Security\EmployeeOwnershipPolicy;
 use App\Organization\Service\EmployeeAssignmentService;
 use App\Payroll\Enum\LedgerEntryType;
 
@@ -13,6 +14,7 @@ final readonly class LedgerEntryPolicy
 {
     public function __construct(
         private EmployeeAssignmentService $employeeAssignmentService,
+        private EmployeeOwnershipPolicy $ownership,
     ) {
     }
 
@@ -22,24 +24,30 @@ final readonly class LedgerEntryPolicy
             && ($actor->isAdmin() || $actor->isSuperAdmin());
     }
 
-    public function canCreateForEmployee(User $actor, Employee $employee): bool
+    public function canManageEmployeeLedger(User $actor, Employee $employee): bool
     {
-        $locationIds = $this->employeeAssignmentService->getAccessibleLocationIds($actor);
-
-        return $locationIds === null || $this->employeeAssignmentService->hasEmployeeAtLocations($employee, $locationIds);
-    }
-
-    public function canCreate(?User $actor, LedgerEntryType $type): bool
-    {
-        if ($actor === null) {
-            return in_array($type, [LedgerEntryType::SHIFT, LedgerEntryType::TASK], true);
+        if (!$this->canManage($actor)) {
+            return false;
         }
 
+        return $actor->isSuperAdmin() || (
+            $actor->getId() !== $employee->getUser()->getId()
+            && $this->employeeAssignmentService->sharesActiveLocation($actor, $employee)
+        );
+    }
+
+    public function canCreatePayout(User $actor): bool
+    {
+        return !$actor->isDeactivated() && $actor->isEmployee();
+    }
+
+    public function canCreate(User $actor, LedgerEntryType $type, Employee $employee): bool
+    {
         return match ($type) {
-            LedgerEntryType::PAYOUT => !$actor->isDeactivated()
-                && $actor->isEmployee(),
+            LedgerEntryType::PAYOUT => $this->ownership->isOwner($actor, $employee),
             LedgerEntryType::BONUS, LedgerEntryType::PENALTY,
-            LedgerEntryType::CORRECTION_PLUS, LedgerEntryType::CORRECTION_MINUS => $this->canManage($actor),
+            LedgerEntryType::CORRECTION_PLUS, LedgerEntryType::CORRECTION_MINUS =>
+                $this->canManageEmployeeLedger($actor, $employee),
             LedgerEntryType::SHIFT, LedgerEntryType::TASK => false,
         };
     }

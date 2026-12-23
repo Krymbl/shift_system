@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace App\Payroll\Repository;
 
 use App\Common\Trait\Repository\PaginationTrait;
+use App\Common\Trait\Repository\RepositoryQueryTrait;
+use App\Identity\Entity\User;
 use App\Organization\Entity\Employee;
+use App\Payroll\Dto\LedgerEntryFilterDto;
 use App\Payroll\Entity\LedgerEntry;
 use App\Payroll\Enum\LedgerEntryType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
@@ -22,6 +26,7 @@ use Doctrine\Persistence\ManagerRegistry;
 final class LedgerEntryRepository extends ServiceEntityRepository
 {
     use PaginationTrait;
+    use RepositoryQueryTrait;
 
     public function __construct(ManagerRegistry $registry)
     {
@@ -40,16 +45,6 @@ final class LedgerEntryRepository extends ServiceEntityRepository
         if ($flush) {
             $this->getEntityManager()->flush();
         }
-    }
-
-    /**
-     * @noinspection PhpDocRedundantThrowsInspection
-     * @throws ForeignKeyConstraintViolationException
-     * @throws UniqueConstraintViolationException
-     */
-    public function flush(): void
-    {
-        $this->getEntityManager()->flush();
     }
 
     /**
@@ -98,7 +93,34 @@ final class LedgerEntryRepository extends ServiceEntityRepository
         return (int) $result === 1;
     }
 
-    //todo добавить фильтрацию
+    public function findByIdForUser(int $id, User $user): ?LedgerEntry
+    {
+        return $this->createUserQueryBuilder($user)
+            ->andWhere('le.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    public function findPageByUser(User $user, int $page, LedgerEntryFilterDto $filters): WindowPage
+    {
+        $query = $this->createUserQueryBuilder($user)
+            ->orderBy('le.createdAt', 'DESC')
+            ->addOrderBy('le.id', 'DESC');
+
+        $this->applyFilters($query, $filters);
+
+        return $this->paginate($query, $page);
+    }
+
+    private function createUserQueryBuilder(User $user): QueryBuilder
+    {
+        return $this->createQueryBuilder('le')
+            ->innerJoin('le.employee', 'e')
+            ->where('e.user = :user')
+            ->setParameter('user', $user);
+    }
+
     public function findPageByEmployee(
         Employee $employee,
         int $page,
@@ -123,5 +145,23 @@ final class LedgerEntryRepository extends ServiceEntityRepository
         }
 
         return $this->paginate($query, $page);
+    }
+
+    private function applyFilters(QueryBuilder $query, LedgerEntryFilterDto $filters): void
+    {
+        if ($filters->type !== null) {
+            $query->andWhere('le.type = :type')
+                ->setParameter('type', $filters->type);
+        }
+
+        $search = mb_trim($filters->search ?? '');
+        if (ctype_digit($search)) {
+            $query->andWhere('le.id = :searchId')
+                ->setParameter('searchId', (int) $search);
+        } else {
+            $this->applySearch($query, $search, ['le.comment']);
+        }
+
+        $this->applySort($query, $filters->sort, LedgerEntryFilterDto::SORT_FIELDS);
     }
 }

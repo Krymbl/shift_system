@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Payroll\Dto;
+
+use App\Common\Dto\AbstractFilterDto;
+use App\Payroll\Enum\LedgerEntryType;
+
+final class LedgerEntryFilterDto extends AbstractFilterDto
+{
+    public const array SORT_FIELDS = [
+        'createdAt' => 'Дата создания',
+        'amount' => 'Сумма',
+        'type' => 'Тип записи',
+    ];
+
+    public ?LedgerEntryType $type = null;
+}
