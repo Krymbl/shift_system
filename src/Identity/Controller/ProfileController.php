@@ -23,6 +23,7 @@ use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 #[Route(path: '/profile', name: 'profile_')]
@@ -44,6 +45,7 @@ final class ProfileController extends AbstractController
     }
 
     /**
+     * @throws AccessDeniedException
      * @throws UserNotFoundException
      */
     #[Route(path: '/edit', name: 'edit', methods: ['GET', 'POST'])]

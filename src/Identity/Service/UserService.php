@@ -15,25 +15,22 @@ use App\Identity\Entity\User;
 use App\Identity\Enum\Role;
 use App\Identity\Exception\FirstLoginCodeUnavailableException;
 use App\Identity\Exception\InvalidFirstLoginCodeException;
-use App\Identity\Exception\UserAlreadyActiveException;
-use App\Identity\Exception\UserAlreadyDeactivatedException;
+use App\Identity\Exception\UserActivationNotAllowedException;
+use App\Identity\Exception\UserDeactivationNotAllowedException;
 use App\Identity\Exception\UserCredentialsChangedException;
 use App\Identity\Exception\UserDeactivatedException;
 use App\Identity\Exception\UserDeletionNotAllowedException;
 use App\Identity\Exception\UserEmailAlreadyTakenException;
-use App\Identity\Exception\UserHasActiveEmploymentException;
 use App\Identity\Exception\UserHasRelatedDataException;
 use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Exception\UserPhoneAlreadyTakenException;
 use App\Identity\Repository\UserRepository;
-use App\Identity\Security\UserEditPolicy;
-use App\Organization\Service\EmployeeService;
+use App\Identity\Security\UserManagementPolicy;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\Pagination\WindowPage;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -45,10 +42,8 @@ final readonly class UserService
     ];
 
     public function __construct(
-        private UserEditPolicy $editPolicy,
+        private UserManagementPolicy $managementPolicy,
         private UserRepository $repository,
-        #[Autowire(lazy: true)]
-        private EmployeeService $employeeService,
         private UserPasswordHasherInterface $passwordHasher,
         private EntityManagerInterface $entityManager,
     ) {
@@ -75,8 +70,8 @@ final readonly class UserService
 
     /**
      * @throws AccessDeniedException
-     * @throws UserPhoneAlreadyTakenException
      * @throws UserDeactivatedException
+     * @throws UserPhoneAlreadyTakenException
      * @throws UserNotFoundException
      */
     public function update(int $id, UserSaveDto $dto, User $actor): void
@@ -87,7 +82,7 @@ final readonly class UserService
 
                 $this->ensureActive($user);
 
-                if (!$this->editPolicy->canEdit($actor, $user)) {
+                if (!$this->managementPolicy->canEdit($actor, $user)) {
                     throw new AccessDeniedException();
                 }
 
@@ -114,11 +109,12 @@ final readonly class UserService
     {
         try {
             $this->entityManager->wrapInTransaction(function () use ($user, $emailDto): void {
+                $email = $user->getEmail();
                 $passwordHash = $user->getPassword();
                 $lockedUser = $this->getById($user->getId(), LockMode::PESSIMISTIC_WRITE);
                 $this->ensureActive($lockedUser);
 
-                if (!hash_equals($passwordHash, $lockedUser->getPassword())) {
+                if ($email !== $lockedUser->getEmail() || !hash_equals($passwordHash, $lockedUser->getPassword())) {
                     throw new UserCredentialsChangedException();
                 }
 
@@ -151,38 +147,36 @@ final readonly class UserService
     }
 
     /**
-     * @throws UserAlreadyDeactivatedException
-     * @throws UserHasActiveEmploymentException
+     * @throws UserDeactivationNotAllowedException
      * @throws UserNotFoundException
      */
-    public function deactivate(int $id): void
+    public function deactivate(int $id, User $actor): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id): void {
+        $this->entityManager->wrapInTransaction(function () use ($id, $actor): void {
             $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
-            if ($user->isDeactivated()) {
-                throw new UserAlreadyDeactivatedException();
+            if (!$this->managementPolicy->canDeactivate($actor, $user)) {
+                throw new UserDeactivationNotAllowedException();
             }
 
-            if ($this->employeeService->hasActiveEmployment($user)) {
-                throw new UserHasActiveEmploymentException();
+            if ($user->isFirstLoginPending()) {
+                $user->setPassword(User::FIRST_LOGIN_PENDING);
             }
-
             $user->setDeactivatedAt(new \DateTimeImmutable());
         });
     }
 
     /**
-     * @throws UserAlreadyActiveException
+     * @throws UserActivationNotAllowedException
      * @throws UserNotFoundException
      */
-    public function activate(int $id): void
+    public function activate(int $id, User $actor): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id): void {
+        $this->entityManager->wrapInTransaction(function () use ($id, $actor): void {
             $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
-            if (!$user->isDeactivated()) {
-                throw new UserAlreadyActiveException();
+            if (!$this->managementPolicy->canActivate($actor, $user)) {
+                throw new UserActivationNotAllowedException();
             }
 
             $user->setDeactivatedAt(null);
@@ -207,12 +201,12 @@ final readonly class UserService
      * @throws UserDeletionNotAllowedException
      * @throws UserHasRelatedDataException
      */
-    public function delete(int $id): void
+    public function delete(int $id, User $actor): void
     {
         try {
-            $this->entityManager->wrapInTransaction(function () use ($id): void {
+            $this->entityManager->wrapInTransaction(function () use ($id, $actor): void {
                 $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
-                if (!$user->isFirstLoginPending()) {
+                if (!$this->managementPolicy->canDeleteAccount($actor, $user)) {
                     throw new UserDeletionNotAllowedException();
                 }
 
@@ -231,7 +225,7 @@ final readonly class UserService
         return $this->repository->find($id, $lockMode) ?? throw new UserNotFoundException();
     }
 
-    public function getPage(int $page, ?UserFilterDto $filters = null): WindowPage
+    public function getPage(int $page, UserFilterDto $filters): WindowPage
     {
         $result = $this->repository->findPage($page, $filters);
 
@@ -246,19 +240,24 @@ final readonly class UserService
      * @throws FirstLoginCodeUnavailableException
      * @throws UserNotFoundException
      */
-    public function issueFirstLoginCode(int $id): string
+    public function issueFirstLoginCode(int $id, User $actor): string
     {
-        return $this->entityManager->wrapInTransaction(function () use ($id): string {
+        return $this->entityManager->wrapInTransaction(function () use ($id, $actor): string {
             $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
-            if ($user->isDeactivated() || !$user->isFirstLoginPending()) {
+            if (!$this->managementPolicy->canIssueFirstLoginCode($actor, $user)) {
                 throw new FirstLoginCodeUnavailableException();
             }
 
-            $code = bin2hex(random_bytes(24));
-            $user->setPassword(User::FIRST_LOGIN_PENDING . ':' . (time() + 86400) . ':' . hash('sha256', $code));
-
-            return $code;
+            return $this->generateFirstLoginCode($user);
         });
+    }
+
+    private function generateFirstLoginCode(User $user): string
+    {
+        $code = bin2hex(random_bytes(24));
+        $user->setPassword(User::FIRST_LOGIN_PENDING . ':' . (time() + 86400) . ':' . hash('sha256', $code));
+
+        return $code;
     }
 
     /**
@@ -286,7 +285,7 @@ final readonly class UserService
     /**
      * @throws UserDeactivatedException
      */
-    public function ensureActive(User $user): void
+    private function ensureActive(User $user): void
     {
         if ($user->isDeactivated()) {
             throw new UserDeactivatedException();
@@ -303,6 +302,9 @@ final readonly class UserService
             $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
             if ($enabled) {
                 $this->ensureActive($user);
+                if (!$user->isAdmin() && $user->isFirstLoginPending()) {
+                    $user->setPassword(User::FIRST_LOGIN_PENDING);
+                }
                 $user->addRole(Role::ADMIN);
             } else {
                 $user->removeRole(Role::ADMIN);
@@ -318,10 +320,7 @@ final readonly class UserService
     {
         try {
             return $this->entityManager->wrapInTransaction(function () use ($dto): string {
-                $user = $this->create($dto, Role::SUPER_ADMIN);
-                $this->repository->flush();
-
-                return $this->issueFirstLoginCode($user->getId());
+                return $this->generateFirstLoginCode($this->create($dto, Role::SUPER_ADMIN));
             });
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);

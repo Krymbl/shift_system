@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Service;
 
-use App\Identity\Dto\UserFilterDto;
+use App\Common\Dto\AutocompleteQueryDto;
 use App\Identity\Repository\UserRepository;
 
 final readonly class UserAutocompleteService
@@ -15,17 +15,15 @@ final readonly class UserAutocompleteService
     }
 
     /** @return list<array{value: string, text: string}> */
-    public function getForAutocomplete(string $search): array
+    public function search(AutocompleteQueryDto $criteria): array
     {
-        $search = trim($search);
-        if (mb_strlen($search) < 2 || mb_strlen($search) > UserFilterDto::SEARCH_MAX_LENGTH) {
+        if (!$criteria->isValid(AutocompleteQueryDto::NAME_MIN_LENGTH)) {
             return [];
         }
 
-        $filters = new UserFilterDto();
-        $filters->search = $search;
+        $rows = $this->repository->findForAutocomplete($criteria);
 
-        return array_map($this->formatChoice(...), $this->repository->findForAutocomplete($filters));
+        return array_map($this->formatChoice(...), $rows);
     }
 
     public function getChoiceLabel(int $id): ?string
