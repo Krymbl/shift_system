@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Common\Form\ChoiceLoader;
 
-use App\Common\Util\EntityId;
 use Closure;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
 use Symfony\Component\Form\ChoiceList\ArrayChoiceList;

@@ -41,4 +41,15 @@ final class Normalizer
 
         return $article === '' ? null : $article;
     }
+
+    public static function normalizeIdentifier(?string $identifier): ?string
+    {
+        $identifier = self::normalizeArticle($identifier);
+
+        return $identifier === null ? null : strtr($identifier, [
+            'А' => 'A', 'В' => 'B', 'Е' => 'E', 'К' => 'K',
+            'М' => 'M', 'Н' => 'H', 'О' => 'O', 'Р' => 'P',
+            'С' => 'C', 'Т' => 'T', 'У' => 'Y', 'Х' => 'X',
+        ]);
+    }
 }
