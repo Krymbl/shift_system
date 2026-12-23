@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Controller\Api;
 
+use App\Common\Http\AutocompleteHttpHelper;
 use App\Identity\Service\UserAutocompleteService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,10 +19,10 @@ final readonly class UserController
     }
 
     #[Route(path: '/autocomplete', name: 'autocomplete', methods: ['GET'])]
-    public function autocomplete(Request $request): JsonResponse
+    public function autocomplete(Request $request, AutocompleteHttpHelper $api): JsonResponse
     {
-        return new JsonResponse([
-            'results' => $this->service->getForAutocomplete($request->query->getString('query')),
-        ], headers: ['Cache-Control' => 'no-store']);
+        $results = $this->service->search($api->query($request));
+
+        return $api->response($request, $results);
     }
 }
