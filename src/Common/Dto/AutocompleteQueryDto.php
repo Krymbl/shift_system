@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Common\Dto;
 
-final readonly class AutocompleteQuery
+final readonly class AutocompleteQueryDto
 {
     public const int NAME_MIN_LENGTH = 2;
 

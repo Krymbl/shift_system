@@ -14,14 +14,24 @@ use App\Common\Exception\AbstractBusinessException;
 trait ChecklistSynchronizationTrait
 {
     /**
+     * @param array<int, TDto> $items
+     * @return list<TDto>
+     */
+    private function sortByPosition(array $items): array
+    {
+        usort($items, static fn ($left, $right): int => $left->position <=> $right->position);
+
+        return $items;
+    }
+
+    /**
      * @param TParent $parent
-     * @param list<TDto> $checklistItems
+     * @param array<int, TDto> $checklistItems
      */
     private function createChecklistItems(object $parent, array $checklistItems): void
     {
-        $position = 1;
-        foreach ($checklistItems as $itemDto) {
-            $this->create($parent, $itemDto, $position++);
+        foreach ($this->sortByPosition($checklistItems) as $index => $itemDto) {
+            $this->create($parent, $itemDto, $index + 1);
         }
     }
 
@@ -29,7 +39,7 @@ trait ChecklistSynchronizationTrait
      * @template TConflict of AbstractBusinessException
      * @param TParent $parent
      * @param iterable<TItem> $existingItems
-     * @param list<TDto> $checklistItems
+     * @param array<int, TDto> $checklistItems
      * @param list<string> $removedChecklistItemIds
      * @param class-string<TConflict> $conflictException
      * @throws TConflict
@@ -46,17 +56,16 @@ trait ChecklistSynchronizationTrait
             $remaining[$item->getId()] = $item;
         }
 
-        $position = 1;
-        foreach ($checklistItems as $itemDto) {
+        foreach ($this->sortByPosition($checklistItems) as $index => $itemDto) {
             if ($itemDto->id === null) {
-                $this->create($parent, $itemDto, $position++);
+                $this->create($parent, $itemDto, $index + 1);
                 continue;
             }
 
             $item = $remaining[$itemDto->id] ?? throw new $conflictException();
             unset($remaining[$itemDto->id]);
 
-            $this->update($item, $itemDto, $position++);
+            $this->update($item, $itemDto, $index + 1);
         }
 
         foreach ($removedChecklistItemIds as $id) {
