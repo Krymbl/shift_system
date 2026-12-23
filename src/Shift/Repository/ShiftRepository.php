@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Shift\Repository;
 
+use App\Common\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
+use App\Common\Trait\Repository\RepositoryQueryTrait;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Department;
 use App\Organization\Entity\Employee;
 use App\Organization\Entity\EmployeeAssignment;
 use App\Organization\Entity\Location;
+use App\Shift\Dto\ShiftFilterDto;
 use App\Shift\Entity\Shift;
 use App\Shift\Enum\ShiftStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -25,6 +28,15 @@ use Doctrine\Persistence\ManagerRegistry;
 final class ShiftRepository extends ServiceEntityRepository
 {
     use PaginationTrait;
+    use RepositoryQueryTrait;
+
+    private const array AUTOCOMPLETE_FIELDS = [
+        's.id',
+        'u.lastName',
+        'u.firstName',
+        'u.patronymic',
+        'p.name AS positionName'
+    ];
 
     public function __construct(ManagerRegistry $registry)
     {
@@ -57,72 +69,68 @@ final class ShiftRepository extends ServiceEntityRepository
         }
     }
 
-    /**
-     * @noinspection PhpDocRedundantThrowsInspection
-     * @throws ForeignKeyConstraintViolationException
-     * @throws UniqueConstraintViolationException
-     */
-    public function flush(): void
-    {
-        $this->getEntityManager()->flush();
-    }
-
-    public function findPageByUser(User $user, int $page): WindowPage
+    public function findPageByUser(User $user, int $page, ShiftFilterDto $filters): WindowPage
     {
         $query = $this->createListQueryBuilder()
             ->where('e.user = :user')
             ->setParameter('user', $user);
 
+        $this->applyFilters($query, $filters);
+
         return $this->paginate($query, $page);
     }
 
     /** @param list<int>|null $locationIds */
-    public function findPageByLocationIds(?array $locationIds, int $page): WindowPage
+    public function findPageByLocationIds(?array $locationIds, int $page, ShiftFilterDto $filters): WindowPage
     {
         if ($locationIds === []) {
             return $this->emptyPage();
         }
 
-        $query = $this->createListQueryBuilder();
+        $query = $this->createListQueryBuilder()
+            ->innerJoin('e.user', 'u')
+            ->addSelect('e', 'u');
+
         if ($locationIds !== null) {
             $query->andWhere('l.id IN (:locationIds)')
                 ->setParameter('locationIds', $locationIds);
         }
 
+        $this->applyFilters($query, $filters);
+
         return $this->paginate($query, $page);
+    }
+
+    private function createShiftQueryBuilder(): QueryBuilder
+    {
+        return $this->createQueryBuilder('s')
+            ->innerJoin('s.employeeAssignment', 'ea')
+            ->innerJoin('ea.department', 'd')
+            ->innerJoin('ea.position', 'p')
+            ->innerJoin('s.employee', 'e')
+            ->orderBy('s.id', 'DESC');
     }
 
     private function createListQueryBuilder(): QueryBuilder
     {
-        return $this->createQueryBuilder('s')
-            ->addSelect('ea', 'd', 'l', 'p', 'e', 'u')
-            ->innerJoin('s.employeeAssignment', 'ea')
-            ->innerJoin('ea.department', 'd')
+        return $this->createShiftQueryBuilder()
             ->innerJoin('d.location', 'l')
-            ->innerJoin('ea.position', 'p')
-            ->innerJoin('s.employee', 'e')
-            ->innerJoin('e.user', 'u')
-            ->orderBy('s.id', 'DESC');
+            ->addSelect('ea', 'd', 'l', 'p');
     }
 
-    /** @return list<Shift> */
-    public function findOpenByLocation(Location $location): array
+    public function hasOpenAtLocation(Location $location): bool
     {
         return $this->createQueryBuilder('s')
-            ->addSelect('ea', 'p', 'e', 'u')
+            ->select('s.id')
             ->join('s.employeeAssignment', 'ea')
             ->join('ea.department', 'd')
-            ->join('ea.position', 'p')
-            ->join('s.employee', 'e')
-            ->join('e.user', 'u')
             ->where('d.location = :location')
             ->andWhere('s.status = :status')
             ->setParameter('location', $location)
             ->setParameter('status', ShiftStatus::OPEN)
-            ->orderBy('u.lastName')
-            ->addOrderBy('s.id')
+            ->setMaxResults(1)
             ->getQuery()
-            ->getResult();
+            ->getOneOrNullResult() !== null;
     }
 
     public function hasActiveForEmployee(Employee $employee): bool
@@ -134,12 +142,13 @@ final class ShiftRepository extends ServiceEntityRepository
         return $this->hasActiveShift($query);
     }
 
-    public function hasActiveForDepartment(Department $department): bool
+    /** @param non-empty-list<Department> $departments */
+    public function hasActiveForDepartments(array $departments): bool
     {
         $query = $this->createQueryBuilder('s')
             ->innerJoin('s.employeeAssignment', 'ea')
-            ->where('ea.department = :department')
-            ->setParameter('department', $department);
+            ->where('ea.department IN (:departments)')
+            ->setParameter('departments', $departments);
 
         return $this->hasActiveShift($query);
     }
@@ -171,5 +180,65 @@ final class ShiftRepository extends ServiceEntityRepository
             ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult() !== null;
+    }
+
+    /** @param list<string> $fields */
+    private function applyShiftSearch(QueryBuilder $query, ?string $search, array $fields): void
+    {
+        $search = mb_trim($search ?? '');
+        if (ctype_digit($search)) {
+            $query->andWhere('s.id = :searchId')
+                ->setParameter('searchId', (int) $search);
+
+            return;
+        }
+
+        $this->applySearch($query, $search, $fields);
+    }
+
+    private function applyFilters(QueryBuilder $query, ShiftFilterDto $filters): void
+    {
+        if ($filters->employeeId !== null) {
+            $query->andWhere('s.employee = :employeeId')
+                ->setParameter('employeeId', $filters->employeeId);
+        }
+
+        if ($filters->status !== null) {
+            $query->andWhere('s.status = :status')
+                ->setParameter('status', $filters->status);
+        }
+
+        $this->applyShiftSearch($query, $filters->search, ['l.name', 'd.name', 'p.name']);
+        $this->applySort($query, $filters->sort, ShiftFilterDto::SORT_FIELDS);
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function findForAutocomplete(AutocompleteQueryDto $criteria, int $locationId): array
+    {
+        $query = $this->createAutocompleteQueryBuilder($locationId);
+        $this->applyShiftSearch($query, $criteria->search, ['u.lastName', 'u.firstName', 'u.patronymic', 'p.name']);
+
+        return $this->autocompleteResults($query, $criteria);
+    }
+
+    /** @return array<string, mixed>|null */
+    public function findForAutocompleteById(int $id, int $locationId): ?array
+    {
+        return $this->createAutocompleteQueryBuilder($locationId)
+            ->andWhere('s.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    private function createAutocompleteQueryBuilder(int $locationId): QueryBuilder
+    {
+        return $this->createShiftQueryBuilder()
+            ->innerJoin('e.user', 'u')
+            ->select(...self::AUTOCOMPLETE_FIELDS)
+            ->andWhere('d.location = :locationId')
+            ->andWhere('s.status = :status')
+            ->setParameter('locationId', $locationId)
+            ->setParameter('status', ShiftStatus::OPEN);
     }
 }

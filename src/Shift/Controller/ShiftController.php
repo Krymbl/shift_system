@@ -7,7 +7,6 @@ namespace App\Shift\Controller;
 use App\Identity\Entity\User;
 use App\Organization\Exception\Department\DepartmentClosedException;
 use App\Organization\Exception\Department\DepartmentNotFoundException;
-use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentDateException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentEndedException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentNotFoundException;
 use App\Organization\Exception\Employee\EmployeeFiredException;
@@ -17,17 +16,14 @@ use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Service\EmployeeAssignmentService;
-use App\Payroll\Exception\LedgerEntryInvalidException;
-use App\Payroll\Exception\LedgerEntryShiftAlreadyRecordedException;
+use App\Shift\Dto\ShiftFilterDto;
 use App\Shift\Entity\Shift;
 use App\Shift\Exception\ShiftAlreadyExistsException;
 use App\Shift\Exception\ShiftNotFoundException;
 use App\Shift\Exception\ShiftStateException;
-use App\Shift\Service\ShiftClosingService;
+use App\Shift\Form\ShiftFilterType;
 use App\Shift\Service\ShiftService;
 use App\Shift\Voter\ShiftVoter;
-use App\Task\Exception\TaskStatusChange\TaskStatusChangeValidationException;
-use App\Task\Exception\Task\TaskTransitionNotAllowedException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -48,13 +44,19 @@ final class ShiftController extends AbstractController
     #[Route(path: '/mine', name: 'mine', methods: ['GET'])]
     public function mine(Request $request, #[CurrentUser] User $user): Response
     {
-        return $this->render('shift/list.html.twig', [
-            'page' => $this->service->getPageByUser($user, $request->query->getInt('page', 1)),
-            'assignments' => $this->service->hasActiveForUser($user)
+        $filters = new ShiftFilterDto();
+        $form = $this->createForm(ShiftFilterType::class, $filters);
+        $form->handleRequest($request);
+
+        $parameters = ['form' => $form, 'admin' => false];
+        if (!$form->isSubmitted() || $form->isValid()) {
+            $parameters['page'] = $this->service->getPageByUser($user, $request->query->getInt('page', 1), $filters);
+            $parameters['assignments'] = $this->service->hasActiveForUser($user)
                 ? []
-                : $this->employeeAssignmentService->getActiveByUser($user),
-            'admin' => false,
-        ]);
+                : $this->employeeAssignmentService->getActiveByUser($user);
+        }
+
+        return $this->render('shift/list.html.twig', $parameters);
     }
 
     /**
@@ -74,7 +76,9 @@ final class ShiftController extends AbstractController
     #[IsCsrfTokenValid(id: 'shift_request')]
     public function requestShift(int $id, Request $request): Response
     {
-        $assignment = $this->employeeAssignmentService->getById($id, false);
+        $page = max(1, $request->query->getInt('page', 1));
+        $filters = $request->query->all('shift_filter');
+        $assignment = $this->employeeAssignmentService->getById($id);
         $this->denyAccessUnlessGranted(ShiftVoter::REQUEST, $assignment);
 
         try {
@@ -83,7 +87,6 @@ final class ShiftController extends AbstractController
         } catch (
             ShiftAlreadyExistsException
             | EmployeeAssignmentEndedException
-            | EmployeeAssignmentDateException
             | LocationClosedException
             | DepartmentClosedException
             | PositionArchivedException
@@ -92,7 +95,10 @@ final class ShiftController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('shift_mine', ['page' => max(1, $request->query->getInt('page', 1))]);
+        return $this->redirectToRoute('shift_mine', [
+            'page' => $page,
+            'shift_filter' => $filters,
+        ]);
     }
 
     /**
@@ -103,6 +109,9 @@ final class ShiftController extends AbstractController
     #[IsCsrfTokenValid(id: 'withdraw')]
     public function withdraw(int $id, Request $request): Response
     {
+        $page = max(1, $request->query->getInt('page', 1));
+        $filters = $request->query->all('shift_filter');
+
         try {
             $shift = $this->service->getById($id);
             $this->denyAccessUnlessGranted(ShiftVoter::WITHDRAW, $shift);
@@ -112,7 +121,10 @@ final class ShiftController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('shift_mine', ['page' => max(1, $request->query->getInt('page', 1))]);
+        return $this->redirectToRoute('shift_mine', [
+            'page' => $page,
+            'shift_filter' => $filters,
+        ]);
     }
 
     //todo добавить возможность закрыть заявку сотруднику на смену
