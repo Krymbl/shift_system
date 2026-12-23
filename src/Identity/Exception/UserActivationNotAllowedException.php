@@ -7,12 +7,12 @@ namespace App\Identity\Exception;
 use App\Common\Exception\AbstractBusinessException;
 use Symfony\Component\HttpFoundation\Response;
 
-final class UserAlreadyDeactivatedException extends AbstractBusinessException
+final class UserActivationNotAllowedException extends AbstractBusinessException
 {
     protected const int STATUS_CODE = Response::HTTP_CONFLICT;
 
-    public function __construct(?\Throwable $previous = null)
+    public function __construct()
     {
-        parent::__construct('Пользователь уже деактивирован', $previous);
+        parent::__construct('Нельзя активировать эту учётную запись');
     }
 }

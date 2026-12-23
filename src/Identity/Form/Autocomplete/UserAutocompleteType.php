@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Form\Autocomplete;
 
+use App\Common\Dto\AutocompleteQuery;
 use App\Common\Form\AutocompleteType;
 use App\Identity\Service\UserAutocompleteService;
 use Symfony\Component\Form\AbstractType;
@@ -19,6 +20,7 @@ final class UserAutocompleteType extends AbstractType
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
+            'min_characters' => AutocompleteQuery::NAME_MIN_LENGTH,
             'autocomplete_route' => 'api_user_autocomplete',
             'label_loader' => $this->service->getChoiceLabel(...),
             'label' => 'Пользователь',
