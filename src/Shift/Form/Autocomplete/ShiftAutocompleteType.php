@@ -19,15 +19,16 @@ final class ShiftAutocompleteType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults([
-            'route_parameters' => static fn (Options $options): array => ['locationId' => $options['location_id']],
-            'autocomplete_route' => 'api_shift_autocomplete',
-            'label_loader' => fn (Options $options): \Closure =>
-                fn (int $id): ?string => $this->service->getChoiceLabel($id, $options['location_id']),
-            'label' => 'Открытая смена',
-            'placeholder' => 'Номер смены, ФИО или должность',
-            'attr' => ['class' => 'shift-input'],
-        ])->setRequired('location_id')
+        $resolver
+            ->setDefaults([
+                'route_parameters' => static fn (Options $options): array => ['locationId' => $options['location_id']],
+                'autocomplete_route' => 'api_shift_autocomplete',
+                'label_loader' => fn (Options $options): \Closure =>
+                    fn (int $id): ?string => $this->service->getChoiceLabel($id, $options['location_id']),
+                'label' => 'Открытая смена',
+                'placeholder' => 'Номер смены, ФИО или должность',
+                'attr' => ['class' => 'shift-input'],
+            ])->setRequired('location_id')
             ->setAllowedTypes('location_id', 'int');
     }
 

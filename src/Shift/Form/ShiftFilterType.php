@@ -40,12 +40,14 @@ final class ShiftFilterType extends AbstractFilterType
     public function configureOptions(OptionsResolver $resolver): void
     {
         parent::configureOptions($resolver);
-        $resolver->setDefaults([
-            'data_class' => ShiftFilterDto::class,
-            'attr' => ['class' => 'shift-filter-form'],
-            'admin' => false,
-            'location_ids' => [],
-        ])->setAllowedTypes('admin', 'bool')
+        $resolver
+            ->setDefaults([
+                'data_class' => ShiftFilterDto::class,
+                'attr' => ['class' => 'shift-filter-form'],
+                'admin' => false,
+                'location_ids' => [],
+            ])
+            ->setAllowedTypes('admin', 'bool')
             ->setAllowedTypes('location_ids', ['null', 'int[]']);
     }
 }

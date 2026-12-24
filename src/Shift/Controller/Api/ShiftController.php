@@ -18,29 +18,29 @@ final readonly class ShiftController
 {
     public function __construct(
         private EmployeeAssignmentService $assignments,
+        private AutocompleteHttpHelper $autocompleteHttpHelper,
         private ShiftAutocompleteService $autocompleteService,
-    )
-    {
-
+    ) {
     }
+
     #[Route(path: '/autocomplete', name: 'autocomplete', methods: ['GET'])]
-    public function autocomplete(
-        Request $request,
-        AutocompleteHttpHelper $api,
-        #[CurrentUser] User $user,
-    ): JsonResponse {
+    public function autocomplete(Request $request, #[CurrentUser] User $user): JsonResponse
+    {
         $locationId = $request->query->getInt('locationId');
         if ($locationId <= 0) {
-            return $api->response($request, []);
+            return $this->autocompleteHttpHelper->response($request, []);
         }
 
         $locationIds = $this->assignments->getAccessibleLocationIds($user);
         if ($locationIds !== null && !in_array($locationId, $locationIds, true)) {
-            return $api->response($request, []);
+            return $this->autocompleteHttpHelper->response($request, []);
         }
 
-        $results = $this->autocompleteService->search($api->query($request), $locationId);
+        $results = $this->autocompleteService->search(
+            $this->autocompleteHttpHelper->query($request),
+            $locationId,
+        );
 
-        return $api->response($request, $results);
+        return $this->autocompleteHttpHelper->response($request, $results);
     }
 }

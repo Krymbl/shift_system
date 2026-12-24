@@ -61,18 +61,19 @@ final class LedgerEntrySaveType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults([
-            'actor' => null,
-            'data_class' => LedgerEntrySaveDto::class,
-            'mode' => 'payout',
-            'location_ids' => [],
-            'attr' => [
-                'class' => 'ledger-entry-save-form'
-            ],
+        $resolver
+            ->setDefaults([
+                'actor' => null,
+                'data_class' => LedgerEntrySaveDto::class,
+                'mode' => 'payout',
+                'location_ids' => [],
+                'attr' => [
+                    'class' => 'ledger-entry-save-form'
+                ],
 
-        ]);
-        $resolver->setAllowedTypes('actor', ['null', User::class]);
-        $resolver->setAllowedTypes('location_ids', ['null', 'int[]']);
-        $resolver->setAllowedValues('mode', ['payout', 'bonus', 'penalty', 'correction']);
+            ])
+            ->setAllowedTypes('actor', ['null', User::class])
+            ->setAllowedTypes('location_ids', ['null', 'int[]'])
+            ->setAllowedValues('mode', ['payout', 'bonus', 'penalty', 'correction']);
     }
 }
