@@ -14,16 +14,16 @@ use Symfony\Component\Routing\Attribute\Route;
 final readonly class ClientController
 {
     public function __construct(
-        private ClientAutocompleteService $service
-    )
-    {
-
+        private AutocompleteHttpHelper $autocompleteHttpHelper,
+        private ClientAutocompleteService $autocompleteService,
+    ) {
     }
-    #[Route(path: '/autocomplete', name: 'autocomplete', methods: ['GET'])]
-    public function autocomplete(Request $request,AutocompleteHttpHelper $api): JsonResponse
-    {
-        $results = $this->service->search($api->query($request));
 
-        return $api->response($request, $results);
+    #[Route(path: '/autocomplete', name: 'autocomplete', methods: ['GET'])]
+    public function autocomplete(Request $request): JsonResponse
+    {
+        $results = $this->autocompleteService->search($this->autocompleteHttpHelper->query($request));
+
+        return $this->autocompleteHttpHelper->response($request, $results);
     }
 }

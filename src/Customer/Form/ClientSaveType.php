@@ -32,18 +32,20 @@ final class ClientSaveType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults([
-            'data_class' => ClientSaveDto::class,
-            'mode' => 'edit',
-            'edit_user' => true,
-            'validation_groups' => static fn (Options $options): array =>
-                $options['mode'] === 'create'
-                    ? ['Default', 'create']
-                    : ['Default'],
-            'attr' => [
-                'class' => 'client-save-form',
-            ],
-        ])->setAllowedValues('mode', ['create', 'edit'])
+        $resolver
+            ->setDefaults([
+                'data_class' => ClientSaveDto::class,
+                'mode' => 'edit',
+                'edit_user' => true,
+                'validation_groups' => static fn (Options $options): array =>
+                    $options['mode'] === 'create'
+                        ? ['Default', 'create']
+                        : ['Default'],
+                'attr' => [
+                    'class' => 'client-save-form',
+                ],
+            ])
+            ->setAllowedValues('mode', ['create', 'edit'])
             ->setAllowedTypes('edit_user', 'bool');
     }
 }

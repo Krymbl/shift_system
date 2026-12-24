@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Controller\Admin;
 
+use App\Catalog\Dto\ServiceTypeFilterDto;
 use App\Catalog\Dto\ServiceTypeSaveDto;
 use App\Catalog\Exception\ServiceType\ServiceChecklistConflictException;
 use App\Catalog\Exception\ServiceType\ServiceTypeAlreadyArchivedException;
@@ -12,6 +13,7 @@ use App\Catalog\Exception\ServiceType\ServiceTypeHasRelatedDataException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNameAlreadyTakenException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
+use App\Catalog\Form\ServiceTypeFilterType;
 use App\Catalog\Form\ServiceTypeSaveType;
 use App\Catalog\Service\ServiceTypeService;
 use App\Organization\Exception\Position\PositionArchivedException;
@@ -38,7 +40,7 @@ final class ServiceTypeController extends AbstractController
     #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function show(int $id): Response
     {
-        $serviceType = $this->service->getById($id);
+        $serviceType = $this->service->getById($id, withChecklistItems: true);
 
         return $this->render('catalog/admin/service_type/show.html.twig', [
             'serviceType' => $serviceType,
@@ -48,9 +50,16 @@ final class ServiceTypeController extends AbstractController
     #[Route(path: '/', name: 'list', methods: ['GET'])]
     public function list(Request $request): Response
     {
-        return $this->render('catalog/admin/service_type/list.html.twig', [
-            'page' => $this->service->getPage($request->query->getInt('page', 1)),
-        ]);
+        $filters = new ServiceTypeFilterDto();
+        $form = $this->createForm(ServiceTypeFilterType::class, $filters);
+        $form->handleRequest($request);
+
+        $parameters = ['form' => $form];
+        if (!$form->isSubmitted() || $form->isValid()) {
+            $parameters['page'] = $this->service->getPage($request->query->getInt('page', 1), $filters);
+        }
+
+        return $this->render('catalog/admin/service_type/list.html.twig', $parameters);
     }
 
     /** @throws PositionNotFoundException */
@@ -70,7 +79,7 @@ final class ServiceTypeController extends AbstractController
             } catch (ServiceTypeNameAlreadyTakenException $e) {
                 $form->get('name')->addError(new FormError($e->getMessage()));
             } catch (PositionArchivedException $e) {
-                $form->get('requiredPosition')->addError(new FormError($e->getMessage()));
+                $form->get('requiredPositionId')->addError(new FormError($e->getMessage()));
             }
         }
 
@@ -86,11 +95,15 @@ final class ServiceTypeController extends AbstractController
     #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
-        $serviceType = $this->service->getById($id);
+        $serviceType = $this->service->getById($id, withChecklistItems: true);
         if ($serviceType->isArchived()) {
             $this->addFlash('error', new ServiceTypeArchivedException()->getMessage());
 
             return $this->redirectToRoute('admin_service-type_show', ['id' => $id]);
+        }
+
+        if ($request->isMethod('GET') && $serviceType->getRequiredPosition()?->isArchived()) {
+            $this->addFlash('warning', 'Должность в архиве. Выберите другую или очистите поле');
         }
 
         $dto = ServiceTypeSaveDto::fromServiceType($serviceType);
@@ -109,7 +122,7 @@ final class ServiceTypeController extends AbstractController
             } catch (ServiceTypeNameAlreadyTakenException $e) {
                 $form->get('name')->addError(new FormError($e->getMessage()));
             } catch (PositionArchivedException $e) {
-                $form->get('requiredPosition')->addError(new FormError($e->getMessage()));
+                $form->get('requiredPositionId')->addError(new FormError($e->getMessage()));
             } catch (ServiceTypeArchivedException $e) {
                 $this->addFlash('error', $e->getMessage());
 

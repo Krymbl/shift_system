@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Catalog\Repository;
 
+use App\Common\Dto\AutocompleteQueryDto;
+use App\Catalog\Dto\ProductFilterDto;
 use App\Catalog\Entity\Product;
 use App\Common\Trait\Repository\PaginationTrait;
+use App\Common\Trait\Repository\RepositoryQueryTrait;
 use App\WorkOrder\Entity\WorkOrderProduct;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
@@ -20,6 +23,10 @@ use Doctrine\Persistence\ManagerRegistry;
 final class ProductRepository extends ServiceEntityRepository
 {
     use PaginationTrait;
+    use RepositoryQueryTrait;
+
+    private const array SEARCH_FIELDS = ['p.name', 'p.article'];
+    private const array AUTOCOMPLETE_FIELDS = ['p.id', 'p.name', 'p.article', 'p.unit'];
 
     public function __construct(ManagerRegistry $registry)
     {
@@ -64,33 +71,62 @@ final class ProductRepository extends ServiceEntityRepository
             ->getQuery()
             ->getOneOrNullResult() !== null;
     }
-
-    /**
-     * @noinspection PhpDocRedundantThrowsInspection
-     * @throws ForeignKeyConstraintViolationException
-     * @throws UniqueConstraintViolationException
-     */
-    public function flush(): void
-    {
-        $this->getEntityManager()->flush();
-    }
-
-    public function createActiveListQueryBuilder(): QueryBuilder
-    {
-        return $this->createQueryBuilder('p')
-            ->where('p.archivedAt IS NULL')
-            ->orderBy('p.name', 'ASC')
-            ->addOrderBy('p.id', 'ASC');
-    }
-
-    //todo добавить фильтрацию Цена, единица измерения, включать архивированные или нет, только архивированные,
-    // артикль(полное совпадение, отдельный метод?) подстрока в названии??
-    public function findPage(int $page): WindowPage
+    public function findPage(int $page, ProductFilterDto $filters): WindowPage
     {
         $query = $this->createQueryBuilder('p')
             ->orderBy('p.name', 'ASC')
             ->addOrderBy('p.id', 'ASC');
 
+        $this->applyFilters($query, $filters);
+
         return $this->paginate($query, $page);
+    }
+
+    private function applyFilters(QueryBuilder $query, ProductFilterDto $filters): void
+    {
+        if ($filters->productId !== null) {
+            $query->andWhere('p.id = :productId')
+                ->setParameter('productId', $filters->productId);
+        }
+
+        if ($filters->active !== null) {
+            $query->andWhere($filters->active ? 'p.archivedAt IS NULL' : 'p.archivedAt IS NOT NULL');
+        }
+
+        if ($filters->unit !== null) {
+            $query->andWhere('p.unit = :unit')
+                ->setParameter('unit', $filters->unit);
+        }
+
+        $this->applySearch($query, $filters->search, self::SEARCH_FIELDS);
+        $this->applySort($query, $filters->sort, ProductFilterDto::SORT_FIELDS);
+    }
+
+    private function createAutocompleteQueryBuilder(bool $includeInactive): QueryBuilder
+    {
+        $query = $this->createQueryBuilder('p')->orderBy('p.name')->addOrderBy('p.id');
+        if (!$includeInactive) {
+            $query->andWhere('p.archivedAt IS NULL');
+        }
+
+        return $query->select(...self::AUTOCOMPLETE_FIELDS);
+    }
+
+    public function findForAutocompleteById(int $id, bool $includeInactive): ?array
+    {
+        return $this->createAutocompleteQueryBuilder($includeInactive)
+            ->andWhere('p.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function findForAutocomplete(AutocompleteQueryDto $criteria, bool $includeInactive): array
+    {
+        $query = $this->createAutocompleteQueryBuilder($includeInactive);
+        $this->applySearch($query, $criteria->search, self::SEARCH_FIELDS);
+
+        return $this->autocompleteResults($query, $criteria);
     }
 }

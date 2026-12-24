@@ -19,17 +19,19 @@ final class ProductAutocompleteType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults([
-            'include_inactive' => false,
-            'route_parameters' => static fn (Options $options): array =>
-                ['includeInactive' => (int) $options['include_inactive']],
-            'autocomplete_route' => 'api_product_autocomplete',
-            'label_loader' => fn (Options $options): \Closure =>
-                fn (int $id): ?string => $this->service->getChoiceLabel($id, $options['include_inactive']),
-            'label' => 'Товар',
-            'placeholder' => 'Название или артикул',
-            'attr' => ['class' => 'product-input'],
-        ])->setAllowedTypes('include_inactive', 'bool');
+        $resolver
+            ->setDefaults([
+                'include_inactive' => false,
+                'route_parameters' => static fn (Options $options): array =>
+                    ['includeInactive' => (int) $options['include_inactive']],
+                'autocomplete_route' => 'api_product_autocomplete',
+                'label_loader' => fn (Options $options): \Closure =>
+                    fn (int $id): ?string => $this->service->getChoiceLabel($id, $options['include_inactive']),
+                'label' => 'Товар',
+                'placeholder' => 'Название или артикул',
+                'attr' => ['class' => 'product-input'],
+            ])
+            ->setAllowedTypes('include_inactive', 'bool');
     }
 
     public function getParent(): string

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Controller\Admin;
 
+use App\Catalog\Dto\ProductFilterDto;
 use App\Catalog\Dto\ProductSaveDto;
 use App\Catalog\Exception\Product\ProductAlreadyArchivedException;
 use App\Catalog\Exception\Product\ProductArchivedException;
@@ -12,6 +13,7 @@ use App\Catalog\Exception\Product\ProductHasRelatedDataException;
 use App\Catalog\Exception\Product\ProductNotArchivedException;
 use App\Catalog\Exception\Product\ProductNotFoundException;
 use App\Catalog\Exception\Product\ProductUnitChangeNotAllowedException;
+use App\Catalog\Form\ProductFilterType;
 use App\Catalog\Form\ProductSaveType;
 use App\Catalog\Service\ProductService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -46,9 +48,16 @@ final class ProductController extends AbstractController
     #[Route(path: '/', name: 'list', methods: ['GET'])]
     public function list(Request $request): Response
     {
-        return $this->render('catalog/admin/product/list.html.twig', [
-            'page' => $this->service->getPage($request->query->getInt('page', 1)),
-        ]);
+        $filters = new ProductFilterDto();
+        $form = $this->createForm(ProductFilterType::class, $filters);
+        $form->handleRequest($request);
+
+        $parameters = ['form' => $form];
+        if (!$form->isSubmitted() || $form->isValid()) {
+            $parameters['page'] = $this->service->getPage($request->query->getInt('page', 1), $filters);
+        }
+
+        return $this->render('catalog/admin/product/list.html.twig', $parameters);
     }
 
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]

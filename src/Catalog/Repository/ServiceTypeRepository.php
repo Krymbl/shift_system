@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Catalog\Repository;
 
+use App\Common\Dto\AutocompleteQueryDto;
+use App\Catalog\Dto\ServiceTypeFilterDto;
 use App\Catalog\Entity\ServiceType;
-use App\Common\Trait\PaginationTrait;
+use App\Common\Trait\Repository\PaginationTrait;
+use App\Common\Trait\Repository\RepositoryQueryTrait;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\Query;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -19,6 +23,10 @@ use Doctrine\Persistence\ManagerRegistry;
 final class ServiceTypeRepository extends ServiceEntityRepository
 {
     use PaginationTrait;
+    use RepositoryQueryTrait;
+
+    private const array SEARCH_FIELDS = ['st.name', 'st.description'];
+    private const array AUTOCOMPLETE_FIELDS = ['st.id', 'st.name'];
 
     public function __construct(ManagerRegistry $registry)
     {
@@ -67,37 +75,57 @@ final class ServiceTypeRepository extends ServiceEntityRepository
             ->getOneOrNullResult();
     }
 
-    /** @return array<int, string> */
-    public function findActiveNamesById(): array
-    {
-        $rows = $this->createQueryBuilder('st')
-            ->select('st.id', 'st.name')
-            ->where('st.archivedAt IS NULL')
-            ->orderBy('st.name', 'ASC')
-            ->addOrderBy('st.id', 'ASC')
-            ->getQuery()
-            ->getArrayResult();
-
-        return array_column($rows, 'name', 'id');
-    }
-
-    /**
-     * @noinspection PhpDocRedundantThrowsInspection
-     * @throws ForeignKeyConstraintViolationException
-     * @throws UniqueConstraintViolationException
-     */
-    public function flush(): void
-    {
-        $this->getEntityManager()->flush();
-    }
-
-    //todo добавить фильтрацию
-    public function findPage(int $page): WindowPage
+    public function findPage(int $page, ServiceTypeFilterDto $filters): WindowPage
     {
         $query = $this->createQueryBuilder('st')
             ->orderBy('st.name', 'ASC')
             ->addOrderBy('st.id', 'ASC');
 
+        $this->applyFilters($query, $filters);
+
         return $this->paginate($query, $page);
+    }
+
+    private function applyFilters(QueryBuilder $query, ServiceTypeFilterDto $filters): void
+    {
+        if ($filters->serviceTypeId !== null) {
+            $query->andWhere('st.id = :serviceTypeId')
+                ->setParameter('serviceTypeId', $filters->serviceTypeId);
+        }
+
+        if ($filters->active !== null) {
+            $query->andWhere($filters->active ? 'st.archivedAt IS NULL' : 'st.archivedAt IS NOT NULL');
+        }
+
+        $this->applySearch($query, $filters->search, self::SEARCH_FIELDS);
+        $this->applySort($query, $filters->sort, ServiceTypeFilterDto::SORT_FIELDS);
+    }
+
+    private function createAutocompleteQueryBuilder(bool $includeInactive): QueryBuilder
+    {
+        $query = $this->createQueryBuilder('st')->orderBy('st.name')->addOrderBy('st.id');
+        if (!$includeInactive) {
+            $query->andWhere('st.archivedAt IS NULL');
+        }
+
+        return $query->select(...self::AUTOCOMPLETE_FIELDS);
+    }
+
+    public function findForAutocompleteById(int $id, bool $includeInactive): ?array
+    {
+        return $this->createAutocompleteQueryBuilder($includeInactive)
+            ->andWhere('st.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function findForAutocomplete(AutocompleteQueryDto $criteria, bool $includeInactive): array
+    {
+        $query = $this->createAutocompleteQueryBuilder($includeInactive);
+        $this->applySearch($query, $criteria->search, self::SEARCH_FIELDS);
+
+        return $this->autocompleteResults($query, $criteria);
     }
 }

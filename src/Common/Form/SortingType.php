@@ -36,14 +36,14 @@ final class SortingType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setRequired('fields')
-            ->setAllowedTypes('fields', 'string[]');
-
-        $resolver->setDefaults([
-            'label' => 'Сортировка в порядке приоритета',
-            'required' => false,
-            'empty_data' => [],
-            'attr' => ['class' => 'sort-fields'],
-        ]);
+        $resolver
+            ->setRequired('fields')
+            ->setAllowedTypes('fields', 'string[]')
+            ->setDefaults([
+                'label' => 'Сортировка в порядке приоритета',
+                'required' => false,
+                'empty_data' => [],
+                'attr' => ['class' => 'sort-fields'],
+            ]);
     }
 }

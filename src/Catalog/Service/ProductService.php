@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Service;
 
+use App\Catalog\Dto\ProductFilterDto;
 use App\Catalog\Dto\ProductSaveDto;
 use App\Catalog\Entity\Product;
 use App\Catalog\Exception\Product\ProductAlreadyArchivedException;
@@ -142,9 +143,9 @@ final readonly class ProductService
         return $this->repository->find($id, $lockMode) ?? throw new ProductNotFoundException();
     }
 
-    public function getPage(int $page): WindowPage
+    public function getPage(int $page, ProductFilterDto $filters): WindowPage
     {
-        return $this->repository->findPage($page);
+        return $this->repository->findPage($page, $filters);
     }
 
     /**

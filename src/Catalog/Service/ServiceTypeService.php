@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Catalog\Service;
 
 use App\Catalog\Dto\ServiceTypeDetailsDto;
+use App\Catalog\Dto\ServiceTypeFilterDto;
 use App\Catalog\Dto\ServiceTypeSaveDto;
 use App\Catalog\Entity\ServiceType;
 use App\Catalog\Exception\ServiceType\ServiceChecklistConflictException;
@@ -16,6 +17,7 @@ use App\Catalog\Exception\ServiceType\ServiceTypeNotArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
 use App\Catalog\Repository\ServiceTypeRepository;
 use App\Common\Util\UniqueViolationMapper;
+use App\Organization\Entity\Position;
 use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Service\PositionService;
@@ -48,11 +50,7 @@ final readonly class ServiceTypeService
     {
         try {
             return $this->entityManager->wrapInTransaction(function () use ($dto): ServiceType {
-                $position = $dto->requiredPosition;
-                if ($position !== null) {
-                    $position = $this->positionService->getById($position->getId(), LockMode::PESSIMISTIC_READ);
-                    $this->positionService->ensureNotArchived($position);
-                }
+                $position = $this->loadRequiredPosition($dto->requiredPositionId);
 
                 $serviceType = $dto->internal
                     ? ServiceType::internal(
@@ -73,7 +71,7 @@ final readonly class ServiceTypeService
 
                 $this->repository->save($serviceType, false);
 
-                $this->serviceChecklistItemService->createAll($serviceType, $dto->getChecklistItemsInPositionOrder());
+                $this->serviceChecklistItemService->createAll($serviceType, $dto->checklistItems);
 
                 return $serviceType;
             });
@@ -94,18 +92,14 @@ final readonly class ServiceTypeService
     {
         try {
             $this->entityManager->wrapInTransaction(function () use ($id, $dto): void {
-                $serviceType = $this->getById($id, lockMode: LockMode::PESSIMISTIC_WRITE);
+                $serviceType = $this->getById($id, LockMode::PESSIMISTIC_WRITE, withChecklistItems: true);
                 $this->ensureNotArchived($serviceType);
 
-                $position = $dto->requiredPosition;
-                if ($position !== null) {
-                    $position = $this->positionService->getById($position->getId(), LockMode::PESSIMISTIC_READ);
-                    $this->positionService->ensureNotArchived($position);
-                }
+                $position = $this->loadRequiredPosition($dto->requiredPositionId);
 
                 $this->serviceChecklistItemService->synchronize(
                     $serviceType,
-                    $dto->getChecklistItemsInPositionOrder(),
+                    $dto->checklistItems,
                     $dto->removedChecklistItemIds,
                 );
 
@@ -135,7 +129,7 @@ final readonly class ServiceTypeService
     {
         try {
             $this->entityManager->wrapInTransaction(function () use ($id): void {
-                $serviceType = $this->getById($id, false, LockMode::PESSIMISTIC_WRITE);
+                $serviceType = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
                 $this->repository->remove($serviceType, flush: false);
             });
         } catch (ForeignKeyConstraintViolationException $e) {
@@ -150,7 +144,7 @@ final readonly class ServiceTypeService
     public function archive(int $id): void
     {
         $this->entityManager->wrapInTransaction(function () use ($id): void {
-            $serviceType = $this->getById($id, false, LockMode::PESSIMISTIC_WRITE);
+            $serviceType = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
             if ($serviceType->isArchived()) {
                 throw new ServiceTypeAlreadyArchivedException();
@@ -168,7 +162,7 @@ final readonly class ServiceTypeService
     public function reinstate(int $id, ?int $removeArchivedPositionId = null): void
     {
         $this->entityManager->wrapInTransaction(function () use ($id, $removeArchivedPositionId): void {
-            $serviceType = $this->getById($id, false, lockMode: LockMode::PESSIMISTIC_WRITE);
+            $serviceType = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
             if (!$serviceType->isArchived()) {
                 throw new ServiceTypeNotArchivedException();
@@ -191,7 +185,7 @@ final readonly class ServiceTypeService
     /**
      * @throws ServiceTypeNotFoundException
      */
-    public function getById(int $id, bool $withChecklistItems = true, ?LockMode $lockMode = null): ServiceType
+    public function getById(int $id, ?LockMode $lockMode = null, bool $withChecklistItems = false): ServiceType
     {
         if (!$withChecklistItems || $lockMode !== null) {
             $serviceType = $this->repository->find($id, $lockMode) ?? throw new ServiceTypeNotFoundException();
@@ -209,21 +203,15 @@ final readonly class ServiceTypeService
      */
     public function getDetails(int $id): ServiceTypeDetailsDto
     {
-        $serviceType = $this->getById($id);
+        $serviceType = $this->getById($id, withChecklistItems: true);
         $this->ensureNotArchived($serviceType);
 
         return ServiceTypeDetailsDto::fromServiceType($serviceType);
     }
 
-    /** @return array<int, string> */
-    public function getActiveNamesById(): array
+    public function getPage(int $page, ServiceTypeFilterDto $filters): WindowPage
     {
-        return $this->repository->findActiveNamesById();
-    }
-
-    public function getPage(int $page): WindowPage
-    {
-        return $this->repository->findPage($page);
+        return $this->repository->findPage($page, $filters);
     }
 
     /**
@@ -234,6 +222,22 @@ final readonly class ServiceTypeService
         if ($serviceType->isArchived()) {
             throw new ServiceTypeArchivedException();
         }
+    }
+
+    /**
+     * @throws PositionNotFoundException
+     * @throws PositionArchivedException
+     */
+    private function loadRequiredPosition(?int $id): ?Position
+    {
+        if ($id === null) {
+            return null;
+        }
+
+        $position = $this->positionService->getById($id, LockMode::PESSIMISTIC_READ);
+        $this->positionService->ensureNotArchived($position);
+
+        return $position;
     }
 
     private function mapUniqueViolation(

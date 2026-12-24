@@ -83,16 +83,18 @@ final class UserSaveType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults([
-            'data_class' => UserSaveDto::class,
-            'mode' => 'edit',
-            'validation_groups' => static fn (Options $options): array =>
-                $options['mode'] === 'create'
-                    ? ['Default', 'create']
-                    : ['Default'],
-            'attr' => [
-                'class' => 'user-save-form',
-            ],
-        ])->setAllowedValues('mode', ['create', 'edit']);
+        $resolver
+            ->setDefaults([
+                'data_class' => UserSaveDto::class,
+                'mode' => 'edit',
+                'validation_groups' => static fn (Options $options): array =>
+                    $options['mode'] === 'create'
+                        ? ['Default', 'create']
+                        : ['Default'],
+                'attr' => [
+                    'class' => 'user-save-form',
+                ],
+            ])
+            ->setAllowedValues('mode', ['create', 'edit']);
     }
 }

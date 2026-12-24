@@ -19,17 +19,19 @@ final class ServiceTypeAutocompleteType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults([
-            'include_inactive' => false,
-            'route_parameters' => static fn (Options $options): array =>
-                ['includeInactive' => (int) $options['include_inactive']],
-            'autocomplete_route' => 'api_service-type_autocomplete',
-            'label_loader' => fn (Options $options): \Closure =>
-                fn (int $id): ?string => $this->service->getChoiceLabel($id, $options['include_inactive']),
-            'label' => 'Услуга',
-            'placeholder' => 'Название услуги',
-            'attr' => ['class' => 'service-type-input'],
-        ])->setAllowedTypes('include_inactive', 'bool');
+        $resolver
+            ->setDefaults([
+                'include_inactive' => false,
+                'route_parameters' => static fn (Options $options): array =>
+                    ['includeInactive' => (int) $options['include_inactive']],
+                'autocomplete_route' => 'api_service-type_autocomplete',
+                'label_loader' => fn (Options $options): \Closure =>
+                    fn (int $id): ?string => $this->service->getChoiceLabel($id, $options['include_inactive']),
+                'label' => 'Услуга',
+                'placeholder' => 'Название услуги',
+                'attr' => ['class' => 'service-type-input'],
+            ])
+            ->setAllowedTypes('include_inactive', 'bool');
     }
 
     public function getParent(): string
