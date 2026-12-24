@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Catalog\Dto;
 
 use App\Catalog\Entity\ServiceType;
-use App\Organization\Entity\Position;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final class ServiceTypeSaveDto
@@ -45,9 +44,9 @@ final class ServiceTypeSaveDto
     #[Assert\LessThanOrEqual(600, message: 'Длительность не должна превышать {{ compared_value }} минут')]
     public ?int $durationMinutes = null;
 
-    public ?Position $requiredPosition = null;
+    public ?int $requiredPositionId = null;
 
-    /** @var ServiceChecklistItemSaveDto[] */
+    /** @var array<int, ServiceChecklistItemSaveDto> */
     #[Assert\Valid]
     #[Assert\Unique(
         message: 'Позиции пунктов чек-листа не должны повторяться',
@@ -64,19 +63,6 @@ final class ServiceTypeSaveDto
         return $item->position;
     }
 
-    /** @return list<ServiceChecklistItemSaveDto> */
-    public function getChecklistItemsInPositionOrder(): array
-    {
-        $items = $this->checklistItems;
-        usort(
-            $items,
-            static fn (ServiceChecklistItemSaveDto $left, ServiceChecklistItemSaveDto $right): int =>
-                $left->position <=> $right->position
-        );
-
-        return $items;
-    }
-
     public static function fromServiceType(ServiceType $serviceType): self
     {
         $dto = new self();
@@ -86,7 +72,7 @@ final class ServiceTypeSaveDto
         $dto->clientPrice = $serviceType->getClientPrice();
         $dto->employeePay = $serviceType->getEmployeePay();
         $dto->durationMinutes = $serviceType->getDurationMinutes();
-        $dto->requiredPosition = $serviceType->getRequiredPosition();
+        $dto->requiredPositionId = $serviceType->getRequiredPosition()?->getId();
 
         foreach ($serviceType->getServiceChecklistItems() as $item) {
             $dto->checklistItems[] = ServiceChecklistItemSaveDto::fromServiceChecklistItem($item);

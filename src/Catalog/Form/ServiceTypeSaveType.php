@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace App\Catalog\Form;
 
+use App\Catalog\Dto\ServiceChecklistItemSaveDto;
 use App\Catalog\Dto\ServiceTypeSaveDto;
+use App\Common\Form\ChecklistItemSaveType;
 use App\Common\Form\KopeckType;
-use App\Organization\Entity\Position;
-use App\Organization\Repository\PositionRepository;
-use Doctrine\ORM\QueryBuilder;
-use Symfony\Bridge\Doctrine\Form\Type\EntityType;
+use App\Organization\Form\Autocomplete\PositionAutocompleteType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
@@ -24,8 +23,6 @@ final class ServiceTypeSaveType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $currentPosition = ($options['data'] ?? null)?->requiredPosition;
-
         $builder
             ->add('name', TextType::class, [
                 'label' => 'Название',
@@ -81,16 +78,10 @@ final class ServiceTypeSaveType extends AbstractType
                     'step' => 1,
                 ],
             ])
-            ->add('requiredPosition', EntityType::class, [
-                'attr' => ['class' => 'required-position-input'],
+            ->add('requiredPositionId', PositionAutocompleteType::class, [
+                'current_id' => ($options['data'] ?? null)?->requiredPositionId,
                 'label' => 'Рекомендуемая должность',
-                'class' => Position::class,
-                'query_builder' => static fn (PositionRepository $repository): QueryBuilder =>
-                    $repository->createActiveListQueryBuilder($currentPosition),
-                'choice_label' => static fn (Position $position): string => $position->isArchived()
-                    ? $position->getName() . ' (в архиве — снимите или замените)'
-                    : $position->getName(),
-                'placeholder' => '- Не выбрана -',
+                'attr' => ['class' => 'required-position-input'],
                 'required' => false,
             ])
             ->add('removedChecklistItemIds', CollectionType::class, [
@@ -111,14 +102,14 @@ final class ServiceTypeSaveType extends AbstractType
             ])
             ->add('checklistItems', CollectionType::class, [
                 'label' => 'Чек-лист',
-                'entry_type' => ServiceChecklistItemSaveType::class,
+                'entry_type' => ChecklistItemSaveType::class,
                 'allow_add' => true,
                 'allow_delete' => true,
                 'entry_options' => [
+                    'data_class' => ServiceChecklistItemSaveDto::class,
                     'label' => false,
-                    'row_attr' => [
-                        'data-checklist-row' => ''
-                    ],
+                    'attr' => ['class' => 'service-checklist-item-save-form'],
+                    'row_attr' => ['data-checklist-row' => ''],
                 ],
                 'attr' => [
                     'class' => 'checklist-items-input',

@@ -12,7 +12,8 @@ final class ServiceTypeDetailsDto
     public ?string $description;
     public int $employeePay;
     public ?int $clientPrice;
-    public ?int $requiredPosition;
+    public ?int $requiredPositionId;
+    public ?string $requiredPositionName;
     public bool $positionArchived;
 
     /** @var list<string> */
@@ -27,7 +28,8 @@ final class ServiceTypeDetailsDto
         $dto->description = $serviceType->getDescription();
         $dto->employeePay = $serviceType->getEmployeePay();
         $dto->clientPrice = $serviceType->getClientPrice();
-        $dto->requiredPosition = $position?->getId();
+        $dto->requiredPositionId = $position?->getId();
+        $dto->requiredPositionName = $position?->getName();
         $dto->positionArchived = $position?->isArchived() ?? false;
 
         foreach ($serviceType->getServiceChecklistItems() as $item) {
