@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Common\Dto;
+namespace App\Common\Autocomplete\Dto;
+
+use App\Common\Dto\Filter\AbstractFilterDto;
 
 final readonly class AutocompleteQueryDto
 {

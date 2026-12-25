@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Common\Form;
+namespace App\Common\Form\Filter;
 
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\CallbackTransformer;

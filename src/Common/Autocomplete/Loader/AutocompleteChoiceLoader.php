@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Common\Form\ChoiceLoader;
+namespace App\Common\Autocomplete\Loader;
 
 use Closure;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;

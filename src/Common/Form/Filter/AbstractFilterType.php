@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Common\Form;
+namespace App\Common\Form\Filter;
 
-use App\Common\Dto\AbstractFilterDto;
+use App\Common\Dto\Filter\AbstractFilterDto;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\SearchType;

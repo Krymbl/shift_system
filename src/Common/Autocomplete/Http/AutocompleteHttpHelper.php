@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
-namespace App\Common\Http;
+namespace App\Common\Autocomplete\Http;
 
-use App\Common\Dto\AutocompleteQueryDto;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
 final readonly class AutocompleteHttpHelper
 {
+    //todo вынести все с autocomplete из common в common/autocomplete
     public function __construct(
         #[Autowire('%app.autocomplete.page_size%')]
         private int $pageSize,

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Common\Trait\Repository;
 
-use App\Common\Dto\AutocompleteQueryDto;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\Query;
-use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Query\Expr\Andx;
+use Doctrine\ORM\QueryBuilder;
 
 trait RepositoryQueryTrait
 {
@@ -74,8 +74,7 @@ trait RepositoryQueryTrait
     /** @param list<string> $fields */
     private function applySearch(QueryBuilder $query, ?string $search, array $fields): void
     {
-        $search = mb_trim($search ?? '');
-        if ($search === '') {
+        if ($search === null || $search === '') {
             return;
         }
 

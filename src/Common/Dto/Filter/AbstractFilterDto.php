@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Common\Dto;
+namespace App\Common\Dto\Filter;
 
 use Symfony\Component\Validator\Constraints as Assert;
 

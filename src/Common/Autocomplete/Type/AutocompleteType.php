@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Common\Form;
+namespace App\Common\Autocomplete\Type;
 
-use App\Common\Form\ChoiceLoader\AutocompleteChoiceLoader;
+use App\Common\Autocomplete\Loader\AutocompleteChoiceLoader;
 use Closure;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\OptionsResolver\Options;
