@@ -7,11 +7,12 @@ namespace App\Task\Controller;
 use App\Identity\Entity\User;
 use App\Shift\Exception\ShiftNotFoundException;
 use App\Shift\Exception\ShiftStateException;
-use App\Task\Entity\Task;
+use App\Task\Dto\TaskFilterDto;
 use App\Task\Exception\TaskChecklistItem\TaskChecklistItemNotFoundException;
 use App\Task\Exception\TaskChecklistItem\TaskChecklistItemUpdateNotAllowedException;
 use App\Task\Exception\Task\TaskNotFoundException;
 use App\Task\Exception\Task\TaskTransitionNotAllowedException;
+use App\Task\Form\TaskFilterType;
 use App\Task\Service\TaskService;
 use App\Task\Service\TaskStatusChangeService;
 use App\Task\Service\TaskTransitionService;
@@ -35,12 +36,18 @@ final class TaskController extends AbstractController
     #[Route(path: '/task/mine', name: 'task_mine', methods: ['GET'])]
     public function mine(Request $request, #[CurrentUser] User $user): Response
     {
-        $page = $this->service->getPageByUser($user, $request->query->getInt('page', 1));
+        $filters = new TaskFilterDto();
+        $form = $this->createForm(TaskFilterType::class, $filters);
+        $form->handleRequest($request);
 
-        return $this->render('task/mine.html.twig', [
-            'page' => $page,
-            'latest' => $this->taskStatusChangeService->getLatestByTasks($page->getItems()),
-        ]);
+        $parameters = ['form' => $form];
+        if (!$form->isSubmitted() || $form->isValid()) {
+            $page = $this->service->getPageByUser($user, $request->query->getInt('page', 1), $filters);
+            $parameters['page'] = $page;
+            $parameters['latest'] = $this->taskStatusChangeService->getLatestByTasks($page->getItems());
+        }
+
+        return $this->render('task/mine.html.twig', $parameters);
     }
 
     /**
@@ -50,18 +57,21 @@ final class TaskController extends AbstractController
      */
     #[Route(
         path: '/task/{id}/{action}',
-        name: 'task_action',
+        name: 'task_change_status',
         requirements: ['id' => '\d+', 'action' => 'start|submit'],
         methods: ['POST'],
     )]
-    public function changeStatus(Task $task, string $action, #[CurrentUser] User $user, Request $request): Response
+    public function changeStatus(int $id, string $action, #[CurrentUser] User $user, Request $request): Response
     {
+        $page = max(1, $request->query->getInt('page', 1));
+        $filters = $request->query->all('task_filter');
         $tokenId = 'task_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');
         }
 
+        $task = $this->service->getById($id);
         $this->denyAccessUnlessGranted(TaskVoter::EXECUTE, $task);
         $lastChangeId = $request->request->getInt('lastChangeId');
 
@@ -75,7 +85,10 @@ final class TaskController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('task_mine', ['page' => max(1, $request->query->getInt('page', 1))]);
+        return $this->redirectToRoute('task_mine', [
+            'page' => $page,
+            'task_filter' => $filters,
+        ]);
     }
 
     /**
@@ -92,6 +105,8 @@ final class TaskController extends AbstractController
     )]
     public function markChecklistItem(int $id, string $action, #[CurrentUser] User $user, Request $request): Response
     {
+        $page = max(1, $request->query->getInt('page', 1));
+        $filters = $request->query->all('task_filter');
         $tokenId = 'task_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
@@ -117,6 +132,9 @@ final class TaskController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('task_mine', ['page' => max(1, $request->query->getInt('page', 1))]);
+        return $this->redirectToRoute('task_mine', [
+            'page' => $page,
+            'task_filter' => $filters,
+        ]);
     }
 }
