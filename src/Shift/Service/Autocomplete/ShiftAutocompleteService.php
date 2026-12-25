@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Shift\Service;
+namespace App\Shift\Service\Autocomplete;
 
-use App\Common\Dto\AutocompleteQueryDto;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Shift\Repository\ShiftRepository;
 
 final readonly class ShiftAutocompleteService

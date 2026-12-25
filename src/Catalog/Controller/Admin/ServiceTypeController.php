@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Controller\Admin;
 
-use App\Catalog\Dto\ServiceTypeFilterDto;
+use App\Catalog\Dto\Filter\ServiceTypeFilterDto;
 use App\Catalog\Dto\ServiceTypeSaveDto;
 use App\Catalog\Exception\ServiceType\ServiceChecklistConflictException;
 use App\Catalog\Exception\ServiceType\ServiceTypeAlreadyArchivedException;
@@ -13,7 +13,7 @@ use App\Catalog\Exception\ServiceType\ServiceTypeHasRelatedDataException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNameAlreadyTakenException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
-use App\Catalog\Form\ServiceTypeFilterType;
+use App\Catalog\Form\Filter\ServiceTypeFilterType;
 use App\Catalog\Form\ServiceTypeSaveType;
 use App\Catalog\Service\ServiceTypeService;
 use App\Organization\Exception\Position\PositionArchivedException;

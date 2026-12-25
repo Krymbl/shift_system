@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Catalog\Service;
 
+use App\Catalog\Dto\Filter\ServiceTypeFilterDto;
 use App\Catalog\Dto\ServiceTypeDetailsDto;
-use App\Catalog\Dto\ServiceTypeFilterDto;
 use App\Catalog\Dto\ServiceTypeSaveDto;
 use App\Catalog\Entity\ServiceType;
 use App\Catalog\Exception\ServiceType\ServiceChecklistConflictException;

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Task\Service;
+namespace App\Task\Service\Autocomplete;
 
-use App\Common\Dto\AutocompleteQueryDto;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Task\Repository\TaskRepository;
 
 final readonly class TaskAutocompleteService

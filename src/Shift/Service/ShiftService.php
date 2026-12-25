@@ -21,7 +21,7 @@ use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Service\EmployeeAssignmentService;
-use App\Shift\Dto\ShiftFilterDto;
+use App\Shift\Dto\Filter\ShiftFilterDto;
 use App\Shift\Entity\Shift;
 use App\Shift\Enum\ShiftStatus;
 use App\Shift\Exception\ShiftAlreadyExistsException;

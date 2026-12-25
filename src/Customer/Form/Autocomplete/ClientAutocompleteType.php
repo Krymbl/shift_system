@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Customer\Form\Autocomplete;
 
-use App\Common\Dto\AutocompleteQueryDto;
-use App\Common\Form\AutocompleteType;
-use App\Customer\Service\ClientAutocompleteService;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
+use App\Common\Autocomplete\Type\AutocompleteType;
+use App\Customer\Service\Autocomplete\ClientAutocompleteService;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 

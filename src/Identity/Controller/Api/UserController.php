@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Identity\Controller\Api;
 
-use App\Common\Http\AutocompleteHttpHelper;
-use App\Identity\Service\UserAutocompleteService;
+use App\Common\Autocomplete\Http\AutocompleteHttpHelper;
+use App\Identity\Service\Autocomplete\UserAutocompleteService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;

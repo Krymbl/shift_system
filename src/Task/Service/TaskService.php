@@ -17,7 +17,7 @@ use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Service\LocationService;
 use App\Organization\Service\PositionService;
 use App\Shift\Entity\Shift;
-use App\Task\Dto\TaskFilterDto;
+use App\Task\Dto\Filter\TaskFilterDto;
 use App\Task\Dto\TaskSaveDto;
 use App\Task\Entity\Task;
 use App\Task\Enum\TaskStatus;

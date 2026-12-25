@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Identity\Form;
+namespace App\Identity\Form\Filter;
 
-use App\Common\Form\AbstractFilterType;
-use App\Identity\Dto\UserFilterDto;
+use App\Common\Form\Filter\AbstractFilterType;
+use App\Identity\Dto\Filter\UserFilterDto;
 use App\Identity\Form\Autocomplete\UserAutocompleteType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Identity\Controller\Admin;
 
+use App\Identity\Dto\Filter\UserFilterDto;
 use App\Identity\Dto\UserDto;
-use App\Identity\Dto\UserFilterDto;
 use App\Identity\Entity\User;
 use App\Identity\Exception\FirstLoginCodeUnavailableException;
 use App\Identity\Exception\UserActivationNotAllowedException;
@@ -13,7 +13,7 @@ use App\Identity\Exception\UserDeactivationNotAllowedException;
 use App\Identity\Exception\UserDeletionNotAllowedException;
 use App\Identity\Exception\UserHasRelatedDataException;
 use App\Identity\Exception\UserNotFoundException;
-use App\Identity\Form\UserFilterType;
+use App\Identity\Form\Filter\UserFilterType;
 use App\Identity\Security\UserManagementPolicy;
 use App\Identity\Service\UserService;
 use App\Identity\Voter\UserVoter;

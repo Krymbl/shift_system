@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Catalog\Form;
+namespace App\Catalog\Form\Filter;
 
-use App\Catalog\Dto\ProductFilterDto;
+use App\Catalog\Dto\Filter\ProductFilterDto;
 use App\Catalog\Enum\ProductUnit;
 use App\Catalog\Form\Autocomplete\ProductAutocompleteType;
-use App\Common\Form\AbstractFilterType;
+use App\Common\Form\Filter\AbstractFilterType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;

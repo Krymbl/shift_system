@@ -6,9 +6,9 @@ namespace App\Customer\Service;
 
 use App\Common\Util\UniqueViolationMapper;
 use App\Customer\Dto\ClientDto;
-use App\Customer\Dto\ClientFilterDto;
 use App\Customer\Dto\ClientLinkDto;
 use App\Customer\Dto\ClientSaveDto;
+use App\Customer\Dto\Filter\ClientFilterDto;
 use App\Customer\Entity\Client;
 use App\Customer\Exception\ClientAlreadyExistsException;
 use App\Customer\Exception\ClientDeletionNotAllowedException;

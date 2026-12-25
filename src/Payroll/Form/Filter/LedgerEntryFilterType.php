@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Payroll\Form;
+namespace App\Payroll\Form\Filter;
 
-use App\Common\Form\AbstractFilterType;
-use App\Payroll\Dto\LedgerEntryFilterDto;
+use App\Common\Form\Filter\AbstractFilterType;
+use App\Payroll\Dto\Filter\LedgerEntryFilterDto;
 use App\Payroll\Enum\LedgerEntryType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\FormBuilderInterface;

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Catalog\Controller\Api;
 
-use App\Common\Http\AutocompleteHttpHelper;
 use App\Catalog\Exception\ServiceType\ServiceTypeArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
-use App\Catalog\Service\ServiceTypeAutocompleteService;
+use App\Catalog\Service\Autocomplete\ServiceTypeAutocompleteService;
 use App\Catalog\Service\ServiceTypeService;
+use App\Common\Autocomplete\Http\AutocompleteHttpHelper;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;

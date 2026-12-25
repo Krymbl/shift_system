@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Catalog\Dto;
+namespace App\Catalog\Dto\Filter;
 
 use App\Catalog\Enum\ProductUnit;
-use App\Common\Dto\AbstractFilterDto;
+use App\Common\Dto\Filter\AbstractFilterDto;
 
 final class ProductFilterDto extends AbstractFilterDto
 {

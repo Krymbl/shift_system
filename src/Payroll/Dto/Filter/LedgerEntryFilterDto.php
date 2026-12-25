@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Payroll\Dto;
+namespace App\Payroll\Dto\Filter;
 
-use App\Common\Dto\AbstractFilterDto;
+use App\Common\Dto\Filter\AbstractFilterDto;
 use App\Payroll\Enum\LedgerEntryType;
 
 final class LedgerEntryFilterDto extends AbstractFilterDto

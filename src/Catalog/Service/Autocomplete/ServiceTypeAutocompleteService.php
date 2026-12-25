@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Catalog\Service;
+namespace App\Catalog\Service\Autocomplete;
 
 use App\Catalog\Repository\ServiceTypeRepository;
-use App\Common\Dto\AutocompleteQueryDto;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 
 final readonly class ServiceTypeAutocompleteService
 {

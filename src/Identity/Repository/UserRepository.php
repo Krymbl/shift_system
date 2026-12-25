@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Identity\Repository;
 
-use App\Common\Dto\AutocompleteQueryDto;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
-use App\Identity\Dto\UserFilterDto;
+use App\Identity\Dto\Filter\UserFilterDto;
 use App\Identity\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;

@@ -2,38 +2,39 @@
 
 declare(strict_types=1);
 
-namespace App\Task\Form;
+namespace App\Shift\Form\Filter;
 
-use App\Common\Form\AbstractFilterType;
-use App\Task\Dto\TaskFilterDto;
-use App\Task\Enum\TaskStatus;
-use App\Task\Form\Autocomplete\TaskAutocompleteType;
+use App\Common\Form\Filter\AbstractFilterType;
+use App\Organization\Enum\Autocomplete\EmployeeSearchScope;
+use App\Organization\Form\Autocomplete\EmployeeAutocompleteType;
+use App\Shift\Dto\Filter\ShiftFilterDto;
+use App\Shift\Enum\ShiftStatus;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
-final class TaskFilterType extends AbstractFilterType
+final class ShiftFilterType extends AbstractFilterType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         if ($options['admin']) {
-            $builder->add('taskId', TaskAutocompleteType::class, [
+            $builder->add('employeeId', EmployeeAutocompleteType::class, [
                 'required' => false,
+                'scope' => EmployeeSearchScope::SHIFTS,
                 'location_ids' => $options['location_ids'],
             ]);
         }
-
-        $this->addSearch($builder, 'Номер, название или описание', 'Номер или текст задачи');
+        $this->addSearch($builder, 'Номер, точка, отдел или должность', 'Номер смены или название');
         $builder->add('status', EnumType::class, [
-            'class' => TaskStatus::class,
-            'choice_label' => static fn (TaskStatus $choice): string => $choice->getTitle(),
+            'class' => ShiftStatus::class,
+            'choice_label' => static fn (ShiftStatus $choice): string => $choice->getTitle(),
             'label' => 'Статус',
             'placeholder' => 'Все',
             'required' => false,
             'invalid_message' => 'Выберите значение из списка',
             'attr' => ['class' => 'status-input'],
         ]);
-        $this->addSorting($builder, TaskFilterDto::SORT_FIELDS);
+        $this->addSorting($builder, ShiftFilterDto::SORT_FIELDS);
     }
 
     public function configureOptions(OptionsResolver $resolver): void
@@ -41,10 +42,10 @@ final class TaskFilterType extends AbstractFilterType
         parent::configureOptions($resolver);
         $resolver
             ->setDefaults([
+                'data_class' => ShiftFilterDto::class,
+                'attr' => ['class' => 'shift-filter-form'],
                 'admin' => false,
                 'location_ids' => [],
-                'data_class' => TaskFilterDto::class,
-                'attr' => ['class' => 'task-filter-form'],
             ])
             ->setAllowedTypes('admin', 'bool')
             ->setAllowedTypes('location_ids', ['null', 'int[]']);

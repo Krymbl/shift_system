@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Task\Repository;
 
-use App\Common\Dto\AutocompleteQueryDto;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Location;
 use App\Shift\Entity\Shift;
-use App\Task\Dto\TaskFilterDto;
+use App\Task\Dto\Filter\TaskFilterDto;
 use App\Task\Entity\Task;
 use App\Task\Enum\TaskStatus;
 use App\WorkOrder\Entity\WorkOrder;

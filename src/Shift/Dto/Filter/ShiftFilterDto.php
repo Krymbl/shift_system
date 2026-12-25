@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Shift\Dto;
+namespace App\Shift\Dto\Filter;
 
-use App\Common\Dto\AbstractFilterDto;
+use App\Common\Dto\Filter\AbstractFilterDto;
 use App\Shift\Enum\ShiftStatus;
 
 final class ShiftFilterDto extends AbstractFilterDto

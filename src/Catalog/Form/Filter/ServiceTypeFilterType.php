@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Catalog\Form;
+namespace App\Catalog\Form\Filter;
 
-use App\Catalog\Dto\ServiceTypeFilterDto;
+use App\Catalog\Dto\Filter\ServiceTypeFilterDto;
 use App\Catalog\Form\Autocomplete\ServiceTypeAutocompleteType;
-use App\Common\Form\AbstractFilterType;
+use App\Common\Form\Filter\AbstractFilterType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Service;
 
-use App\Catalog\Dto\ProductFilterDto;
+use App\Catalog\Dto\Filter\ProductFilterDto;
 use App\Catalog\Dto\ProductSaveDto;
 use App\Catalog\Entity\Product;
 use App\Catalog\Exception\Product\ProductAlreadyArchivedException;

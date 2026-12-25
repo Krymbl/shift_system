@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Catalog\Repository;
 
-use App\Common\Dto\AutocompleteQueryDto;
-use App\Catalog\Dto\ServiceTypeFilterDto;
+use App\Catalog\Dto\Filter\ServiceTypeFilterDto;
 use App\Catalog\Entity\ServiceType;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Customer\Dto;
+namespace App\Customer\Dto\Filter;
 
-use App\Common\Dto\AbstractFilterDto;
+use App\Common\Dto\Filter\AbstractFilterDto;
 
 final class ClientFilterDto extends AbstractFilterDto
 {

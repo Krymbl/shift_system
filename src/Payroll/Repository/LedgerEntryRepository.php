@@ -8,7 +8,7 @@ use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Employee;
-use App\Payroll\Dto\LedgerEntryFilterDto;
+use App\Payroll\Dto\Filter\LedgerEntryFilterDto;
 use App\Payroll\Entity\LedgerEntry;
 use App\Payroll\Enum\LedgerEntryType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;

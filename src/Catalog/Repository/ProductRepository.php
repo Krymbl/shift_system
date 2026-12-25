@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Catalog\Repository;
 
-use App\Common\Dto\AutocompleteQueryDto;
-use App\Catalog\Dto\ProductFilterDto;
+use App\Catalog\Dto\Filter\ProductFilterDto;
 use App\Catalog\Entity\Product;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
 use App\WorkOrder\Entity\WorkOrderProduct;

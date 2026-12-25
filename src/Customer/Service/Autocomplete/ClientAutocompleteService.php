@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace App\Identity\Service;
+namespace App\Customer\Service\Autocomplete;
 
-use App\Common\Dto\AutocompleteQueryDto;
-use App\Identity\Repository\UserRepository;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
+use App\Customer\Repository\ClientRepository;
 
-final readonly class UserAutocompleteService
+final readonly class ClientAutocompleteService
 {
     public function __construct(
-        private UserRepository $repository,
+        private ClientRepository $repository,
     ) {
     }
 
@@ -33,17 +33,14 @@ final readonly class UserAutocompleteService
         return $row === null ? null : $this->formatChoice($row)['text'];
     }
 
-    /**
-     * @param array{id: int, lastName: string, firstName: string, patronymic: ?string, email: string} $row
-     * @return array{value: string, text: string}
-     */
+    /** @return array{value: string, text: string} */
     private function formatChoice(array $row): array
     {
         $name = trim($row['lastName'] . ' ' . $row['firstName'] . ' ' . $row['patronymic']);
 
         return [
             'value' => (string) $row['id'],
-            'text' => sprintf('%s (%s)', $name, $row['email']),
+            'text' => $name . ' · № ' . $row['id'],
         ];
     }
 }

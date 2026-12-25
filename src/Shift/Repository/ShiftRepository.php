@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shift\Repository;
 
-use App\Common\Dto\AutocompleteQueryDto;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
 use App\Identity\Entity\User;
@@ -12,7 +12,7 @@ use App\Organization\Entity\Department;
 use App\Organization\Entity\Employee;
 use App\Organization\Entity\EmployeeAssignment;
 use App\Organization\Entity\Location;
-use App\Shift\Dto\ShiftFilterDto;
+use App\Shift\Dto\Filter\ShiftFilterDto;
 use App\Shift\Entity\Shift;
 use App\Shift\Enum\ShiftStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;

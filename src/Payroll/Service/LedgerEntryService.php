@@ -9,7 +9,7 @@ use App\Identity\Entity\User;
 use App\Organization\Entity\Employee;
 use App\Organization\Exception\Employee\EmployeeNotFoundException;
 use App\Organization\Service\EmployeeService;
-use App\Payroll\Dto\LedgerEntryFilterDto;
+use App\Payroll\Dto\Filter\LedgerEntryFilterDto;
 use App\Payroll\Dto\LedgerEntrySaveDto;
 use App\Payroll\Entity\LedgerEntry;
 use App\Payroll\Enum\LedgerEntryType;

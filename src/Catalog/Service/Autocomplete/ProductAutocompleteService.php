@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Catalog\Service;
+namespace App\Catalog\Service\Autocomplete;
 
 use App\Catalog\Repository\ProductRepository;
-use App\Common\Dto\AutocompleteQueryDto;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 
 //TODO перенести AutocompleteService в абстрактный с обязательный реализацией или в интерфейс
 final readonly class ProductAutocompleteService

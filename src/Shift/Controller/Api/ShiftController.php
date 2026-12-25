@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Shift\Controller\Api;
 
-use App\Common\Http\AutocompleteHttpHelper;
+use App\Common\Autocomplete\Http\AutocompleteHttpHelper;
 use App\Identity\Entity\User;
 use App\Organization\Service\EmployeeAssignmentService;
-use App\Shift\Service\ShiftAutocompleteService;
+use App\Shift\Service\Autocomplete\ShiftAutocompleteService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;

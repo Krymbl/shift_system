@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Controller\Admin;
 
-use App\Catalog\Dto\ProductFilterDto;
+use App\Catalog\Dto\Filter\ProductFilterDto;
 use App\Catalog\Dto\ProductSaveDto;
 use App\Catalog\Exception\Product\ProductAlreadyArchivedException;
 use App\Catalog\Exception\Product\ProductArchivedException;
@@ -13,7 +13,7 @@ use App\Catalog\Exception\Product\ProductHasRelatedDataException;
 use App\Catalog\Exception\Product\ProductNotArchivedException;
 use App\Catalog\Exception\Product\ProductNotFoundException;
 use App\Catalog\Exception\Product\ProductUnitChangeNotAllowedException;
-use App\Catalog\Form\ProductFilterType;
+use App\Catalog\Form\Filter\ProductFilterType;
 use App\Catalog\Form\ProductSaveType;
 use App\Catalog\Service\ProductService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;

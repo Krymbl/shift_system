@@ -6,7 +6,7 @@ namespace App\Payroll\Form;
 
 use App\Common\Form\KopeckType;
 use App\Identity\Entity\User;
-use App\Organization\Enum\EmployeeSearchScope;
+use App\Organization\Enum\Autocomplete\EmployeeSearchScope;
 use App\Organization\Form\Autocomplete\EmployeeAutocompleteType;
 use App\Payroll\Dto\LedgerEntrySaveDto;
 use App\Payroll\Enum\LedgerEntryType;

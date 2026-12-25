@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Task\Dto;
+namespace App\Task\Dto\Filter;
 
-use App\Common\Dto\AbstractFilterDto;
+use App\Common\Dto\Filter\AbstractFilterDto;
 use App\Task\Enum\TaskStatus;
 
 final class TaskFilterDto extends AbstractFilterDto

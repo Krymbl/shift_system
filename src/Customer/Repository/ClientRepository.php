@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Customer\Repository;
 
-use App\Common\Dto\AutocompleteQueryDto;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
-use App\Customer\Dto\ClientFilterDto;
+use App\Customer\Dto\Filter\ClientFilterDto;
 use App\Customer\Entity\Client;
 use App\WorkOrder\Entity\WorkObject;
 use App\WorkOrder\Entity\WorkOrder;

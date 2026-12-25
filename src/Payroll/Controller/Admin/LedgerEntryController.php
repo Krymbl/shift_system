@@ -6,7 +6,7 @@ namespace App\Payroll\Controller\Admin;
 
 use App\Identity\Entity\User;
 use App\Organization\Entity\Employee;
-use App\Organization\Enum\EmployeeSearchScope;
+use App\Organization\Enum\Autocomplete\EmployeeSearchScope;
 use App\Organization\Exception\Employee\EmployeeNotFoundException;
 use App\Organization\Form\Autocomplete\EmployeeAutocompleteType;
 use App\Organization\Service\EmployeeAssignmentService;
