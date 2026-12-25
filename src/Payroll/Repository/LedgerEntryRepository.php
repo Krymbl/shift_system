@@ -154,8 +154,8 @@ final class LedgerEntryRepository extends ServiceEntityRepository
                 ->setParameter('type', $filters->type);
         }
 
-        $search = mb_trim($filters->search ?? '');
-        if (ctype_digit($search)) {
+        $search = $filters->search;
+        if ($search !== null && ctype_digit($search)) {
             $query->andWhere('le.id = :searchId')
                 ->setParameter('searchId', (int) $search);
         } else {

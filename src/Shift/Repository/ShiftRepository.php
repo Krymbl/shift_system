@@ -185,8 +185,7 @@ final class ShiftRepository extends ServiceEntityRepository
     /** @param list<string> $fields */
     private function applyShiftSearch(QueryBuilder $query, ?string $search, array $fields): void
     {
-        $search = mb_trim($search ?? '');
-        if (ctype_digit($search)) {
+        if ($search !== null && ctype_digit($search)) {
             $query->andWhere('s.id = :searchId')
                 ->setParameter('searchId', (int) $search);
 

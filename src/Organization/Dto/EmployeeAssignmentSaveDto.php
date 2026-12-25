@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace App\Organization\Dto;
 
-use App\Organization\Entity\Department;
-use App\Organization\Entity\Employee;
 use App\Organization\Entity\EmployeeAssignment;
-use App\Organization\Entity\Position;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final class EmployeeAssignmentSaveDto
@@ -21,21 +18,29 @@ final class EmployeeAssignmentSaveDto
     public ?int $hourlyRate = null;
 
     #[Assert\NotBlank(message: 'Сотрудник обязателен', groups: ['create'])]
-    public ?Employee $employee = null;
+    public ?int $employeeId = null;
+    public ?string $employeeName = null;
 
     #[Assert\NotBlank(message: 'Должность обязательна', groups: ['create'])]
-    public ?Position $position = null;
+    public ?int $positionId = null;
+    public ?string $positionName = null;
 
     #[Assert\NotBlank(message: 'Отдел обязателен', groups: ['create'])]
-    public ?Department $department = null;
+    public ?int $departmentId = null;
+    public ?string $departmentName = null;
+    public ?string $locationName = null;
 
     public static function fromEmployeeAssignment(EmployeeAssignment $employeeAssignment): self
     {
         $dto = new self();
         $dto->hourlyRate = $employeeAssignment->getHourlyRate();
-        $dto->employee = $employeeAssignment->getEmployee();
-        $dto->position = $employeeAssignment->getPosition();
-        $dto->department = $employeeAssignment->getDepartment();
+        $dto->employeeId = $employeeAssignment->getEmployee()->getId();
+        $dto->employeeName = $employeeAssignment->getEmployee()->getUser()->getFullName();
+        $dto->positionId = $employeeAssignment->getPosition()->getId();
+        $dto->positionName = $employeeAssignment->getPosition()->getName();
+        $dto->departmentId = $employeeAssignment->getDepartment()->getId();
+        $dto->departmentName = $employeeAssignment->getDepartment()->getName();
+        $dto->locationName = $employeeAssignment->getDepartment()->getLocation()->getName();
 
         return $dto;
     }

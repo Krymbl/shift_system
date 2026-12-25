@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Organization\Repository;
 
-use App\Common\Doctrine\QueryLock;
-use App\Common\Trait\PaginationTrait;
+use App\Common\Dto\AutocompleteQueryDto;
+use App\Common\Trait\Repository\PaginationTrait;
+use App\Common\Trait\Repository\RepositoryQueryTrait;
+use App\Organization\Dto\Fliter\DepartmentFilterDto;
 use App\Organization\Entity\Department;
 use App\Organization\Entity\Location;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -22,6 +24,10 @@ use Doctrine\Persistence\ManagerRegistry;
 final class DepartmentRepository extends ServiceEntityRepository
 {
     use PaginationTrait;
+    use RepositoryQueryTrait;
+
+    private const array AUTOCOMPLETE_FIELDS = ['d.id', 'd.name', 'l.name AS locationName', 'd.closedAt'];
+    private const array SEARCH_FIELDS = ['d.name', 'l.name'];
 
     public function __construct(ManagerRegistry $registry)
     {
@@ -67,13 +73,13 @@ final class DepartmentRepository extends ServiceEntityRepository
             ->setParameter('id', $id)
             ->getQuery();
 
-        QueryLock::apply($query, $lockMode);
+        $this->applyLock($query, $lockMode);
 
         return $query->getOneOrNullResult();
     }
 
     /** @param list<int>|null $locationIds */
-    public function findPageByLocationIds(?array $locationIds, int $page): WindowPage
+    public function findPageByLocationIds(?array $locationIds, int $page, DepartmentFilterDto $filters): WindowPage
     {
         if ($locationIds === []) {
             return $this->emptyPage();
@@ -81,10 +87,12 @@ final class DepartmentRepository extends ServiceEntityRepository
 
         $query = $this->createListQueryBuilder($locationIds);
 
+        $this->applyFilters($query, $filters);
+
         return $this->paginate($query, $page);
     }
 
-    public function createListQueryBuilder(?array $locationIds): QueryBuilder
+    private function createListQueryBuilder(?array $locationIds): QueryBuilder
     {
         $query = $this->createQueryBuilder('d')
             ->innerJoin('d.location', 'l')
@@ -92,6 +100,10 @@ final class DepartmentRepository extends ServiceEntityRepository
             ->orderBy('d.name', 'ASC')
             ->addOrderBy('l.name', 'ASC')
             ->addOrderBy('d.id', 'ASC');
+
+        if ($locationIds === []) {
+            return $query->andWhere('1 = 0');
+        }
 
         if ($locationIds !== null) {
             $query->andWhere('l.id IN (:locationIds)')
@@ -111,26 +123,59 @@ final class DepartmentRepository extends ServiceEntityRepository
             ->orderBy('d.id', 'ASC')
             ->getQuery();
 
-        QueryLock::apply($query, $lockMode);
+        $this->applyLock($query, $lockMode);
 
         return $query->getResult();
     }
 
-    /**
-     * @noinspection PhpDocRedundantThrowsInspection
-     * @throws ForeignKeyConstraintViolationException
-     * @throws UniqueConstraintViolationException
-     */
-    public function flush(): void
-    {
-        $this->getEntityManager()->flush();
-    }
-
     /** @param list<int>|null $locationIds */
-    public function createOpenListQueryBuilder(?array $locationIds): QueryBuilder
+    private function createOpenListQueryBuilder(?array $locationIds): QueryBuilder
     {
         return $this->createListQueryBuilder($locationIds)
             ->andWhere('d.closedAt IS NULL')
             ->andWhere('l.closedAt IS NULL');
+    }
+
+    private function applyFilters(QueryBuilder $query, DepartmentFilterDto $filters): void
+    {
+        if ($filters->departmentId !== null) {
+            $query->andWhere('d.id = :departmentId')
+                ->setParameter('departmentId', $filters->departmentId);
+        }
+
+        if ($filters->active !== null) {
+            $query->andWhere($filters->active ? 'd.closedAt IS NULL' : 'd.closedAt IS NOT NULL');
+        }
+
+        $this->applySearch($query, $filters->search, self::SEARCH_FIELDS);
+        $this->applySort($query, $filters->sort, DepartmentFilterDto::SORT_FIELDS);
+    }
+
+    /** @return list<array{id: int, name: string, locationName: string, closedAt: ?\DateTimeImmutable}> */
+    public function findForAutocomplete(AutocompleteQueryDto $criteria, ?array $locationIds, bool $includeInactive): array
+    {
+        $query = $this->createAutocompleteQueryBuilder($locationIds, $includeInactive);
+        $this->applySearch($query, $criteria->search, self::SEARCH_FIELDS);
+
+        return $this->autocompleteResults($query, $criteria);
+    }
+
+    /** @return array{id: int, name: string, locationName: string, closedAt: ?\DateTimeImmutable}|null */
+    public function findForAutocompleteById(int $id, ?array $locationIds, bool $includeInactive): ?array
+    {
+        return $this->createAutocompleteQueryBuilder($locationIds, $includeInactive)
+            ->andWhere('d.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    private function createAutocompleteQueryBuilder(?array $locationIds, bool $includeInactive): QueryBuilder
+    {
+        $query = $includeInactive
+            ? $this->createListQueryBuilder($locationIds)
+            : $this->createOpenListQueryBuilder($locationIds);
+
+        return $query->select(...self::AUTOCOMPLETE_FIELDS);
     }
 }
