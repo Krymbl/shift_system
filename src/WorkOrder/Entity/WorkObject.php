@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\WorkOrder\Entity;
 
-use App\Common\Traits\TimestampableTrait;
+use App\Common\Trait\Entity\TimestampableTrait;
+use App\Common\Util\Normalizer;
 use App\Customer\Entity\Client;
 use App\WorkOrder\Repository\WorkObjectRepository;
 use Doctrine\ORM\Mapping as ORM;
@@ -20,8 +21,12 @@ class WorkObject
     #[ORM\Id, ORM\GeneratedValue, ORM\Column(type: 'integer')]
     private ?int $id = null;
 
-    #[ORM\Column(type: 'string', length: 50, nullable: true,
-        options: ['comment' => 'Дополнительный уникальный идентификатор'])]
+    #[ORM\Column(
+        type: 'string',
+        length: 50,
+        nullable: true,
+        options: ['comment' => 'Дополнительный уникальный идентификатор']
+    )]
     private ?string $identifier = null;
 
     #[ORM\Column(type: 'jsonb', options: ['default' => '{}', 'comment' => 'Постоянные данные объекта'])]
@@ -55,17 +60,9 @@ class WorkObject
         return $this->identifier;
     }
 
-    //TODO Добавить нормализацию кириллици в латиницу
     public function setIdentifier(?string $identifier): void
     {
-        if ($identifier === null) {
-            $this->identifier = null;
-
-            return;
-        }
-        $identifier = mb_strtoupper(preg_replace('/\s+/u', '', $identifier));
-
-        $this->identifier = $identifier === '' ? null : $identifier;
+        $this->identifier = Normalizer::normalizeIdentifier($identifier);
     }
 
     public function getAttributes(): array

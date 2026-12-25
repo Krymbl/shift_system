@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\WorkOrder\Entity;
 
-use App\Common\Trait\TimestampableTrait;
+use App\Common\Trait\Entity\TimestampableTrait;
 use App\Customer\Entity\Client;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Location;
@@ -141,18 +141,6 @@ class WorkOrder
             client: $workObject->getClient(),
             workObject: $workObject,
         );
-    }
-
-    public function assignWorkObject(WorkObject $workObject): void
-    {
-        $this->workObject = $workObject;
-        $this->client = $workObject->getClient();
-    }
-
-    public function assignClient(Client $client): void
-    {
-        $this->client = $client;
-        $this->workObject = null;
     }
 
     public function pay(PaymentMethod $paymentMethod): void
