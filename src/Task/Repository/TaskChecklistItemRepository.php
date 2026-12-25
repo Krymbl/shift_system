@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Task\Repository;
 
+use App\Task\Entity\Task;
 use App\Task\Entity\TaskChecklistItem;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
-use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -37,12 +37,15 @@ final class TaskChecklistItemRepository extends ServiceEntityRepository
         }
     }
 
-    /**
-     * @noinspection PhpDocRedundantThrowsInspection
-     * @throws ForeignKeyConstraintViolationException
-     */
-    public function flush(): void
+    public function hasUncheckedItems(Task $task): bool
     {
-        $this->getEntityManager()->flush();
+        return $this->createQueryBuilder('tci')
+            ->select('tci.id')
+            ->where('tci.task = :task')
+            ->andWhere('tci.checkedAt IS NULL')
+            ->setParameter('task', $task)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult() !== null;
     }
 }

@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace App\Task\Dto;
 
-use App\Catalog\Entity\ServiceType;
-use App\Organization\Entity\Location;
-use App\Organization\Entity\Position;
 use App\Task\Entity\Task;
-use App\WorkOrder\Entity\WorkOrder;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final class TaskSaveDto
@@ -29,13 +25,17 @@ final class TaskSaveDto
     public ?string $description = null;
 
     #[Assert\NotNull(message: 'Выберите точку')]
-    public ?Location $location = null;
+    public ?int $locationId = null;
+    public ?string $locationName = null;
 
-    public ?WorkOrder $workOrder = null;
+    public ?int $workOrderId = null;
 
-    public ?ServiceType $serviceType = null;
+    public ?int $serviceTypeId = null;
 
-    public ?Position $requiredPosition = null;
+    public ?string $serviceTypeName = null;
+
+    public ?int $requiredPositionId = null;
+    public ?string $requiredPositionName = null;
 
     public ?\DateTimeImmutable $deadlineAt = null;
 
@@ -45,7 +45,7 @@ final class TaskSaveDto
     public ?int $employeePay = null;
 
     #[Assert\When(
-        expression: 'this.workOrder == null',
+        expression: 'this.workOrderId == null',
         constraints: [new Assert\IsNull(message: 'У внутренней задачи нет цены для клиента')],
         groups: ['create'],
         otherwise: [new Assert\NotNull(message: 'Укажите цену для клиента')],
@@ -54,7 +54,7 @@ final class TaskSaveDto
     #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 рублей')]
     public ?int $clientPrice = null;
 
-    /** @var list<TaskChecklistItemSaveDto> */
+    /** @var array<int, TaskChecklistItemSaveDto> */
     #[Assert\Valid]
     #[Assert\Unique(
         message: 'Позиции пунктов чек-листа не должны повторяться',
@@ -71,19 +71,6 @@ final class TaskSaveDto
         return $item->position;
     }
 
-    /** @return list<TaskChecklistItemSaveDto> */
-    public function getChecklistItemsInPositionOrder(): array
-    {
-        $items = $this->checklistItems;
-        usort(
-            $items,
-            static fn (TaskChecklistItemSaveDto $left, TaskChecklistItemSaveDto $right): int =>
-                $left->position <=> $right->position
-        );
-
-        return $items;
-    }
-
     public static function fromTask(Task $task): self
     {
         $dto = new self();
@@ -91,10 +78,14 @@ final class TaskSaveDto
         $dto->description = $task->getDescription();
         $dto->employeePay = $task->getEmployeePaySnapshot();
         $dto->clientPrice = $task->getClientPriceSnapshot();
-        $dto->location = $task->getLocation();
-        $dto->workOrder = $task->getWorkOrder();
-        $dto->serviceType = $task->getServiceType();
-        $dto->requiredPosition = $task->getRequiredPosition();
+        $dto->locationId = $task->getLocation()->getId();
+        $dto->locationName = $task->getLocation()->getName();
+        $dto->workOrderId = $task->getWorkOrder()?->getId();
+        $serviceType = $task->getServiceType();
+        $dto->serviceTypeId = $serviceType?->getId();
+        $dto->serviceTypeName = $serviceType?->getName();
+        $dto->requiredPositionId = $task->getRequiredPosition()?->getId();
+        $dto->requiredPositionName = $task->getRequiredPosition()?->getName();
         $dto->deadlineAt = $task->getDeadlineAt();
 
         foreach ($task->getTaskChecklistItems() as $item) {

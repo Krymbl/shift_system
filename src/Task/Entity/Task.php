@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Task\Entity;
 
 use App\Catalog\Entity\ServiceType;
-use App\Common\Trait\TimestampableTrait;
+use App\Common\Trait\Entity\TimestampableTrait;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Location;
 use App\Organization\Entity\Position;

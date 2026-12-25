@@ -4,75 +4,57 @@ declare(strict_types=1);
 
 namespace App\Task\Form;
 
-use App\Catalog\Entity\ServiceType;
-use App\Catalog\Repository\ServiceTypeRepository;
+use App\Catalog\Form\Autocomplete\ServiceTypeAutocompleteType;
+use App\Common\Form\ChecklistItemSaveType;
 use App\Common\Form\KopeckType;
-use App\Organization\Entity\Location;
-use App\Organization\Entity\Position;
-use App\Organization\Repository\LocationRepository;
-use App\Organization\Repository\PositionRepository;
+use App\Organization\Form\Autocomplete\LocationAutocompleteType;
+use App\Organization\Form\Autocomplete\PositionAutocompleteType;
+use App\Task\Dto\TaskChecklistItemSaveDto;
 use App\Task\Dto\TaskSaveDto;
-use App\WorkOrder\Entity\WorkOrder;
-use App\WorkOrder\Repository\WorkOrderRepository;
-use Doctrine\ORM\QueryBuilder;
-use Symfony\Bridge\Doctrine\Form\Type\EntityType;
+use App\WorkOrder\Form\Autocomplete\WorkOrderAutocompleteType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\DateTimeType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
-use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
+use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 final class TaskSaveType extends AbstractType
 {
+    public function __construct(
+        private readonly UrlGeneratorInterface $urlGenerator,
+    ) {
+    }
+
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         /** @var TaskSaveDto|null $dto */
         $dto = $options['data'] ?? null;
-        $locationIds = $options['location_ids'];
         $displayOptions = [
             'mapped' => false,
             'disabled' => true,
             'required' => false,
         ];
 
-        if ($options['is_create']) {
-            $builder->add('serviceType', EntityType::class, [
-                'label' => 'Услуга',
-                'class' => ServiceType::class,
-                'choice_label' => 'name',
+        if ($options['mode'] === 'create') {
+            $builder->add('serviceTypeId', ServiceTypeAutocompleteType::class, [
                 'required' => false,
-                'placeholder' => 'Разовая задача',
-                'attr' => ['class' => 'service-type-input', 'data-task-service' => ''],
-                'query_builder' => static fn(ServiceTypeRepository $repository): QueryBuilder =>
-                    $repository->createActiveListQueryBuilder(),
-                //todo слишком затратно, при возможности убрать
-                'choice_attr' => static function (ServiceType $service): array {
-                    $items = [];
-                    foreach ($service->getServiceChecklistItems() as $item) {
-                        $items[] = $item->getText();
-                    }
-
-                    return [
-                        'data-task-defaults' => json_encode([
-                            'name' => $service->getName(),
-                            'description' => $service->getDescription(),
-                            'employeePay' => $service->getEmployeePay(),
-                            'clientPrice' => $service->getClientPrice(),
-                            'requiredPosition' => $service->getRequiredPosition()?->getId(),
-                            'items' => $items,
-                        ], JSON_THROW_ON_ERROR),
-                    ];
-                },
+                'placeholder' => 'Разовая задача или поиск услуги',
+                'attr' => [
+                    'class' => 'service-type-input',
+                    'data-task-service' => '',
+                    'data-service-url' => $this->urlGenerator->generate('api_service-type_show', ['id' => 0]),
+                ],
             ]);
         } else {
-            $builder->add('serviceType', TextType::class, [
+            $builder->add('serviceTypeName', TextType::class, [
                 'label' => 'Услуга',
                 ...$displayOptions,
-                'data' => $dto?->serviceType?->getName(),
+                'data' => $dto?->serviceTypeName,
                 'attr' => ['class' => 'service-type-input', 'placeholder' => 'Разовая задача'],
             ]);
         }
@@ -88,59 +70,45 @@ final class TaskSaveType extends AbstractType
                 'required' => false,
             ]);
 
-        if ($options['is_create']) {
+        if ($options['mode'] === 'create') {
             $builder
-                ->add('location', EntityType::class, [
-                    'label' => 'Точка',
-                    'class' => Location::class,
-                    'choice_label' => 'name',
-                    'query_builder' => static fn (LocationRepository $repository): QueryBuilder =>
-                        $repository->createOpenListQueryBuilder($locationIds),
+                ->add('locationId', LocationAutocompleteType::class, [
+                    'location_ids' => $options['location_ids'],
                     'attr' => ['class' => 'location-input', 'data-task-location' => ''],
                 ])
-                ->add('workOrder', EntityType::class, [
-                    'label' => 'Заказ-наряд',
-                    'class' => WorkOrder::class,
-                    'choice_label' => 'id',
-                    'query_builder' => static fn (WorkOrderRepository $repository): QueryBuilder =>
-                        $repository->createOpenListQueryBuilder($locationIds),
-                    'choice_attr' => static fn (WorkOrder $order): array => [
-                        'data-location-id' => $order->getLocation()->getId(),
-                    ],
-                    'attr' => ['class' => 'work-order-input', 'data-controller' => 'task-work-order'],
+                ->add('workOrderId', WorkOrderAutocompleteType::class, [
+                    'location_ids' => $options['location_ids'],
                     'required' => false,
+                    'attr' => ['class' => 'work-order-input', 'data-controller' => 'task-work-order'],
                 ]);
         } else {
             $builder
-                ->add('location', TextType::class, [
+                ->add('locationName', TextType::class, [
                     'label' => 'Точка',
                     ...$displayOptions,
-                    'data' => $dto?->location?->getName(),
+                    'data' => $dto?->locationName,
                     'attr' => ['class' => 'location-input'],
                 ])
-                ->add('workOrder', TextType::class, [
+                ->add('workOrderId', TextType::class, [
                     'label' => 'Заказ-наряд',
                     ...$displayOptions,
-                    'data' => $dto?->workOrder?->getId(),
+                    'data' => $dto?->workOrderId,
                     'attr' => ['class' => 'work-order-input'],
                 ]);
         }
 
         if ($options['editable_instructions']) {
-            $builder->add('requiredPosition', EntityType::class, [
-                'attr' => ['class' => 'required-position-input'],
+            $builder->add('requiredPositionId', PositionAutocompleteType::class, [
+                'current_id' => $dto?->requiredPositionId,
                 'label' => 'Рекомендуемая должность',
-                'class' => Position::class,
-                'choice_label' => 'name',
-                'query_builder' => static fn (PositionRepository $repository): QueryBuilder =>
-                    $repository->createActiveListQueryBuilder(),
+                'attr' => ['class' => 'required-position-input'],
                 'required' => false,
             ]);
         } else {
-            $builder->add('requiredPosition', TextType::class, [
+            $builder->add('requiredPositionName', TextType::class, [
                 'label' => 'Рекомендуемая должность',
                 ...$displayOptions,
-                'data' => $dto?->requiredPosition?->getName(),
+                'data' => $dto?->requiredPositionName,
                 'attr' => ['class' => 'required-position-input'],
             ]);
         }
@@ -165,11 +133,11 @@ final class TaskSaveType extends AbstractType
                     'class' => $field === 'employeePay' ? 'employee-pay-input' : 'client-price-input',
                 ],
                 'required' => $field === 'employeePay',
-                'disabled' => !$options['is_create'],
+                'disabled' => $options['mode'] === 'edit',
             ]);
         }
 
-        if (!$options['is_create'] && $options['editable_instructions']) {
+        if ($options['mode'] === 'edit' && $options['editable_instructions']) {
             $builder->add('removedChecklistItemIds', CollectionType::class, [
                 'entry_type' => HiddenType::class,
                 'entry_options' => ['trim' => false, 'attr' => ['class' => 'removed-checklist-item-id-input']],
@@ -183,8 +151,13 @@ final class TaskSaveType extends AbstractType
 
         $builder->add('checklistItems', CollectionType::class, [
             'label' => 'Чек-лист',
-            'entry_type' => TaskChecklistItemSaveType::class,
-            'entry_options' => ['label' => false, 'row_attr' => ['data-checklist-row' => '']],
+            'entry_type' => ChecklistItemSaveType::class,
+            'entry_options' => [
+                'data_class' => TaskChecklistItemSaveDto::class,
+                'label' => false,
+                'attr' => ['class' => 'task-checklist-item-save-form'],
+                'row_attr' => ['data-checklist-row' => ''],
+            ],
             'allow_add' => $options['editable_instructions'],
             'allow_delete' => $options['editable_instructions'],
             'disabled' => !$options['editable_instructions'],
@@ -197,18 +170,19 @@ final class TaskSaveType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults([
-            'data_class' => TaskSaveDto::class,
-            'invalid_message' => 'Некорректные данные задачи. Обновите страницу и повторите ввод',
-            'is_create' => true,
-            'location_ids' => [],
-            'validation_groups' => static fn(FormInterface $form): array => $form->getConfig(
-            )->getOption('is_create') ? ['Default', 'create'] : ['Default'],
-            'editable_instructions' => true,
-            'attr' => ['class' => 'task-save-form'],
-        ]);
-        $resolver->setAllowedTypes('location_ids', ['null', 'int[]']);
-        $resolver->setAllowedTypes('is_create', 'bool');
-        $resolver->setAllowedTypes('editable_instructions', 'bool');
+        $resolver
+            ->setDefaults([
+                'data_class' => TaskSaveDto::class,
+                'invalid_message' => 'Некорректные данные задачи. Обновите страницу и повторите ввод',
+                'mode' => 'create',
+                'location_ids' => [],
+                'validation_groups' => static fn (FormInterface $form): array =>
+                    $form->getConfig()->getOption('mode') === 'create' ? ['Default', 'create'] : ['Default'],
+                'editable_instructions' => true,
+                'attr' => ['class' => 'task-save-form'],
+            ])
+            ->setAllowedTypes('location_ids', ['null', 'int[]'])
+            ->setAllowedValues('mode', ['create', 'edit'])
+            ->setAllowedTypes('editable_instructions', 'bool');
     }
 }

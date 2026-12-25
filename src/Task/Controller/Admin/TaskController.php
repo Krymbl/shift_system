@@ -12,15 +12,17 @@ use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Service\EmployeeAssignmentService;
+use App\Organization\Service\LocationService;
 use App\Organization\Voter\LocationVoter;
 use App\Payroll\Exception\LedgerEntryInvalidException;
 use App\Payroll\Exception\LedgerEntryTaskAlreadyRecordedException;
 use App\Shift\Exception\ShiftNotFoundException;
 use App\Shift\Exception\ShiftStateException;
+use App\Shift\Form\Autocomplete\ShiftAutocompleteType;
 use App\Shift\Service\ShiftService;
+use App\Task\Dto\TaskFilterDto;
 use App\Task\Dto\TaskSaveDto;
 use App\Task\Enum\TaskStatus;
-use App\Task\Exception\TaskStatusChange\TaskStatusChangeValidationException;
 use App\Task\Exception\Task\TaskChecklistConflictException;
 use App\Task\Exception\Task\TaskDeletionNotAllowedException;
 use App\Task\Exception\Task\TaskHasRelatedDataException;
@@ -28,7 +30,9 @@ use App\Task\Exception\Task\TaskNotFoundException;
 use App\Task\Exception\Task\TaskTransitionNotAllowedException;
 use App\Task\Exception\Task\TaskUpdateNotAllowedException;
 use App\Task\Exception\Task\TaskWorkOrderException;
+use App\Task\Form\TaskFilterType;
 use App\Task\Form\TaskSaveType;
+use App\Task\Security\TaskPolicy;
 use App\Task\Service\TaskService;
 use App\Task\Service\TaskStatusChangeService;
 use App\Task\Service\TaskTransitionService;
@@ -37,6 +41,8 @@ use App\WorkOrder\Exception\WorkOrder\WorkOrderConflictException;
 use App\WorkOrder\Exception\WorkOrder\WorkOrderNotFoundException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormFactoryInterface;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -53,6 +59,7 @@ final class TaskController extends AbstractController
         private readonly TaskStatusChangeService $taskStatusChangeService,
         private readonly EmployeeAssignmentService $employeeAssignmentService,
         private readonly ShiftService $shiftService,
+        private readonly FormFactoryInterface $formFactory,
     ) {
     }
 
@@ -61,18 +68,23 @@ final class TaskController extends AbstractController
      * @throws TaskNotFoundException
      */
     #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(int $id): Response
+    public function show(int $id, TaskPolicy $policy): Response
     {
         $task = $this->service->getById($id, withChecklistItems: true);
         $this->denyAccessUnlessGranted(TaskVoter::MANAGE, $task);
 
+        $shiftForm = null;
+        if ($task->getStatus() === TaskStatus::NEW && $this->shiftService->hasOpenAtLocation($task->getLocation())) {
+            $shiftForm = $this->createShiftForm($task->getLocation()->getId())->createView();
+        }
+
+        $changes = $this->taskStatusChangeService->getAllByTaskId($id);
+
         return $this->render('task/admin/task/show.html.twig', [
             'task' => $task,
-            'changes' => $this->taskStatusChangeService->getAllByTaskId($id),
-            'shifts' => $task->getStatus() === TaskStatus::NEW
-                ? $this->shiftService->getOpenByLocation($task->getLocation())
-                : [],
-            'canDelete' => $this->isGranted(TaskVoter::DELETE, $task),
+            'changes' => $changes,
+            'shiftForm' => $shiftForm,
+            'canDelete' => $policy->canDelete($task, $changes),
         ]);
     }
 
@@ -81,9 +93,23 @@ final class TaskController extends AbstractController
     {
         $locationIds = $this->employeeAssignmentService->getAccessibleLocationIds($user);
 
-        return $this->render('task/admin/task/list.html.twig', [
-            'page' => $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1)),
+        $filters = new TaskFilterDto();
+        $form = $this->createForm(TaskFilterType::class, $filters, [
+            'admin' => true,
+            'location_ids' => $locationIds,
         ]);
+        $form->handleRequest($request);
+
+        $parameters = ['form' => $form];
+        if (!$form->isSubmitted() || $form->isValid()) {
+            $parameters['page'] = $this->service->getPageByLocationIds(
+                $locationIds,
+                $request->query->getInt('page', 1),
+                $filters
+            );
+        }
+
+        return $this->render('task/admin/task/list.html.twig', $parameters);
     }
 
     /**
@@ -94,8 +120,11 @@ final class TaskController extends AbstractController
      * @throws WorkOrderNotFoundException
      */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
-    public function create(Request $request, #[CurrentUser] User $user): Response
-    {
+    public function create(
+        Request $request,
+        #[CurrentUser] User $user,
+        LocationService $locationService,
+    ): Response {
         $dto = new TaskSaveDto();
         $form = $this->createForm(TaskSaveType::class, $dto, [
             'location_ids' => $this->employeeAssignmentService->getAccessibleLocationIds($user),
@@ -104,7 +133,7 @@ final class TaskController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $dto->location);
+                $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $locationService->getById($dto->locationId));
                 $task = $this->service->create($dto, $user);
                 $this->addFlash('success', 'Задача создана');
 
@@ -112,11 +141,11 @@ final class TaskController extends AbstractController
             } catch (ServiceTypeArchivedException $e) {
                 $form->get('serviceTypeId')->addError(new FormError($e->getMessage()));
             } catch (TaskWorkOrderException | WorkOrderConflictException $e) {
-                $form->get('workOrder')->addError(new FormError($e->getMessage()));
+                $form->get('workOrderId')->addError(new FormError($e->getMessage()));
             } catch (LocationClosedException $e) {
-                $form->get('location')->addError(new FormError($e->getMessage()));
+                $form->get('locationId')->addError(new FormError($e->getMessage()));
             } catch (PositionArchivedException $e) {
-                $form->get('requiredPosition')->addError(new FormError($e->getMessage()));
+                $form->get('requiredPositionId')->addError(new FormError($e->getMessage()));
             }
         }
 
@@ -136,10 +165,16 @@ final class TaskController extends AbstractController
         if (!$task->getStatus()->allowsEditing()) {
             return $this->redirectToRoute('admin_task_show', ['id' => $id]);
         }
+
+        $editable = $task->getStatus()->allowsFullEditing();
+        if ($request->isMethod('GET') && $editable && $task->getRequiredPosition()?->isArchived()) {
+            $this->addFlash('warning', 'Должность в архиве. Выберите другую или очистите поле');
+        }
+
         $dto = TaskSaveDto::fromTask($task);
         $form = $this->createForm(TaskSaveType::class, $dto, [
             'mode' => 'edit',
-            'editable_instructions' => $task->getStatus()->allowsFullEditing(),
+            'editable_instructions' => $editable,
         ]);
         $form->handleRequest($request);
 
@@ -154,11 +189,11 @@ final class TaskController extends AbstractController
             } catch (TaskChecklistConflictException $e) {
                 $form->get('checklistItems')->addError(new FormError($e->getMessage()));
             } catch (TaskWorkOrderException | WorkOrderConflictException $e) {
-                $form->get('workOrder')->addError(new FormError($e->getMessage()));
+                $form->get('workOrderId')->addError(new FormError($e->getMessage()));
             } catch (LocationClosedException $e) {
-                $form->get('location')->addError(new FormError($e->getMessage()));
+                $form->get('locationName')->addError(new FormError($e->getMessage()));
             } catch (PositionArchivedException $e) {
-                $form->get('requiredPosition')->addError(new FormError($e->getMessage()));
+                $form->get('requiredPositionId')->addError(new FormError($e->getMessage()));
             }
         }
 
@@ -173,7 +208,7 @@ final class TaskController extends AbstractController
     #[IsCsrfTokenValid(id: 'task_delete')]
     public function delete(int $id): Response
     {
-        $this->denyAccessUnlessGranted(TaskVoter::DELETE, $this->service->getById($id));
+        $this->denyAccessUnlessGranted(TaskVoter::MANAGE, $this->service->getById($id));
         try {
             $this->service->delete($id);
             $this->addFlash('success', 'Задача удалена');
@@ -193,7 +228,7 @@ final class TaskController extends AbstractController
      */
     #[Route(
         path: '/{id}/{action}',
-        name: 'action',
+        name: 'change_status',
         requirements: ['id' => '\d+', 'action' => 'assign|accept|return|cancel|reopen'],
         methods: ['POST'],
     )]
@@ -213,7 +248,7 @@ final class TaskController extends AbstractController
             match ($action) {
                 'assign' => $this->taskTransitionService->assign(
                     $id,
-                    $request->request->getInt('shift'),
+                    $this->getSubmittedShiftId($request, $task->getLocation()->getId()),
                     $user,
                     $lastChangeId,
                     $request->request->getBoolean('confirmed'),
@@ -234,7 +269,6 @@ final class TaskController extends AbstractController
             | LedgerEntryTaskAlreadyRecordedException
             | LocationClosedException
             | ShiftStateException
-            | TaskStatusChangeValidationException
             | TaskTransitionNotAllowedException
             | TaskWorkOrderException
             | WorkOrderConflictException $e
@@ -243,5 +277,27 @@ final class TaskController extends AbstractController
         }
 
         return $this->redirectToRoute('admin_task_show', ['id' => $id]);
+    }
+
+    /** @throws TaskTransitionNotAllowedException */
+    private function getSubmittedShiftId(Request $request, int $locationId): int
+    {
+        $form = $this->createShiftForm($locationId);
+        $form->handleRequest($request);
+
+        if (!$form->isSubmitted() || !$form->isValid() || $form->getData() === null) {
+            throw new TaskTransitionNotAllowedException('Выберите открытую смену этой точки');
+        }
+
+        return $form->getData();
+    }
+
+    private function createShiftForm(int $locationId): FormInterface
+    {
+        return $this->formFactory->createNamed('shiftId', ShiftAutocompleteType::class, null, [
+            'location_id' => $locationId,
+            'csrf_protection' => false,
+            'no_results_found_text' => 'Смены не найдены',
+        ]);
     }
 }

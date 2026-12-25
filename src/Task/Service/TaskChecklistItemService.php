@@ -10,9 +10,9 @@ use App\Task\Dto\TaskChecklistItemSaveDto;
 use App\Task\Entity\Task;
 use App\Task\Entity\TaskChecklistItem;
 use App\Task\Enum\TaskStatus;
-use App\Task\Exception\Task\TaskChecklistConflictException;
 use App\Task\Exception\TaskChecklistItem\TaskChecklistItemNotFoundException;
 use App\Task\Exception\TaskChecklistItem\TaskChecklistItemUpdateNotAllowedException;
+use App\Task\Exception\Task\TaskChecklistConflictException;
 use App\Task\Repository\TaskChecklistItemRepository;
 use Doctrine\DBAL\LockMode;
 
@@ -26,14 +26,14 @@ final readonly class TaskChecklistItemService
     ) {
     }
 
-    /** @param list<TaskChecklistItemSaveDto> $checklistItems */
+    /** @param array<int, TaskChecklistItemSaveDto> $checklistItems */
     public function createAll(Task $task, array $checklistItems): void
     {
         $this->createChecklistItems($task, $checklistItems);
     }
 
     /**
-     * @param list<TaskChecklistItemSaveDto> $checklistItems
+     * @param array<int, TaskChecklistItemSaveDto> $checklistItems
      * @param list<string> $removedChecklistItemIds
      * @throws TaskChecklistConflictException
      */
@@ -48,15 +48,13 @@ final readonly class TaskChecklistItemService
         );
     }
 
-    public function create(Task $task, TaskChecklistItemSaveDto $dto, int $position): TaskChecklistItem
+    private function create(Task $task, TaskChecklistItemSaveDto $dto, int $position): void
     {
         $item = new TaskChecklistItem($position, $dto->text, $task);
         $this->repository->save($item, flush: false);
-
-        return $item;
     }
 
-    public function update(TaskChecklistItem $item, TaskChecklistItemSaveDto $dto, int $position): void
+    private function update(TaskChecklistItem $item, TaskChecklistItemSaveDto $dto, int $position): void
     {
         $item->setPosition($position);
         if ($item->getText() !== $dto->text) {
@@ -67,7 +65,7 @@ final readonly class TaskChecklistItemService
 
     public function hasUncheckedItems(Task $task): bool
     {
-        return $this->repository->count(['task' => $task, 'checkedAt' => null]) > 0;
+        return $this->repository->hasUncheckedItems($task);
     }
 
     /**
@@ -90,7 +88,7 @@ final readonly class TaskChecklistItemService
         }
     }
 
-    public function delete(TaskChecklistItem $item): void
+    private function delete(TaskChecklistItem $item): void
     {
         $this->repository->remove($item, flush: false);
     }

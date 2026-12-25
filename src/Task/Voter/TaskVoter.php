@@ -8,7 +8,6 @@ use App\Identity\Entity\User;
 use App\Organization\Security\EmployeeOwnershipPolicy;
 use App\Organization\Voter\LocationVoter;
 use App\Task\Entity\Task;
-use App\Task\Security\TaskPolicy;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
@@ -18,19 +17,17 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 final class TaskVoter extends Voter
 {
     public const string MANAGE = 'task_manage';
-    public const string DELETE = 'task_delete';
     public const string EXECUTE = 'task_execute';
 
     public function __construct(
         private readonly AccessDecisionManagerInterface $decisions,
         private readonly EmployeeOwnershipPolicy $ownership,
-        private readonly TaskPolicy $policy,
     ) {
     }
 
     protected function supports(string $attribute, mixed $subject): bool
     {
-        return $subject instanceof Task && in_array($attribute, [self::MANAGE, self::DELETE, self::EXECUTE], true);
+        return $subject instanceof Task && in_array($attribute, [self::MANAGE, self::EXECUTE], true);
     }
 
     protected function voteOnAttribute(
@@ -48,10 +45,6 @@ final class TaskVoter extends Voter
             return $this->ownership->isOwner($actor, $subject->getShift()?->getEmployee());
         }
 
-        if (!$this->decisions->decide($token, [LocationVoter::MANAGE], $subject->getLocation())) {
-            return false;
-        }
-
-        return $attribute === self::MANAGE || $this->policy->canDelete($subject);
+        return $this->decisions->decide($token, [LocationVoter::MANAGE], $subject->getLocation());
     }
 }

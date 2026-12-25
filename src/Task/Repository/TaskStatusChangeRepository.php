@@ -6,8 +6,8 @@ namespace App\Task\Repository;
 
 use App\Task\Entity\Task;
 use App\Task\Entity\TaskStatusChange;
+use App\Task\Enum\TaskStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
-use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -42,9 +42,16 @@ final class TaskStatusChangeRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    public function findLatestByTask(Task $task): ?TaskStatusChange
+    public function findLatestIdByTask(Task $task): ?int
     {
-        return $this->findOneBy(['task' => $task], ['id' => 'DESC']);
+        $id = $this->createQueryBuilder('tsc')
+            ->select('MAX(tsc.id)')
+            ->where('tsc.task = :task')
+            ->setParameter('task', $task)
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        return $id === null ? null : (int) $id;
     }
 
     /** @return array<int, TaskStatusChange> */
@@ -59,8 +66,8 @@ final class TaskStatusChangeRepository extends ServiceEntityRepository
             ->where('latestTsc.task IN (:tasks)')
             ->groupBy('latestTsc.task');
 
-        $changes = $this->createQueryBuilder('tsc')
-            ->where('tsc.id IN (' . $latest->getDQL() . ')')
+        $query = $this->createQueryBuilder('tsc');
+        $changes = $query->where($query->expr()->in('tsc.id', $latest->getDQL()))
             ->setParameter('tasks', $tasks)
             ->getQuery()
             ->getResult();
@@ -73,12 +80,16 @@ final class TaskStatusChangeRepository extends ServiceEntityRepository
         return $result;
     }
 
-    /**
-     * @noinspection PhpDocRedundantThrowsInspection
-     * @throws ForeignKeyConstraintViolationException
-     */
-    public function flush(): void
+    public function wasAssigned(Task $task): bool
     {
-        $this->getEntityManager()->flush();
+        return $this->createQueryBuilder('tsc')
+            ->select('tsc.id')
+            ->where('tsc.task = :task')
+            ->andWhere('tsc.toStatus = :status')
+            ->setParameter('status', TaskStatus::ASSIGNED)
+            ->setParameter('task', $task)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult() !== null;
     }
 }
