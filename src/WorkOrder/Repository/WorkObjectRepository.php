@@ -4,8 +4,17 @@ declare(strict_types=1);
 
 namespace App\WorkOrder\Repository;
 
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
+use App\Common\Trait\Repository\PaginationTrait;
+use App\Common\Trait\Repository\RepositoryQueryTrait;
+use App\Common\Util\Normalizer;
+use App\WorkOrder\Dto\Filter\WorkObjectFilterDto;
 use App\WorkOrder\Entity\WorkObject;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\ORM\QueryBuilder;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -13,11 +22,21 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class WorkObjectRepository extends ServiceEntityRepository
 {
+    use PaginationTrait;
+    use RepositoryQueryTrait;
+
+    private const array SEARCH_FIELDS = ['wob.identifier', 'u.lastName', 'u.firstName', 'u.patronymic'];
+    private const array AUTOCOMPLETE_FIELDS = ['wob.id', 'c.id AS clientId', 'wob.identifier', 'u.lastName', 'u.firstName', 'u.patronymic'];
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, WorkObject::class);
     }
 
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws UniqueConstraintViolationException
+     */
     public function save(WorkObject $workObject, bool $flush = true): void
     {
         $this->getEntityManager()->persist($workObject);
@@ -27,6 +46,10 @@ final class WorkObjectRepository extends ServiceEntityRepository
         }
     }
 
+    /**
+     * @noinspection PhpDocRedundantThrowsInspection
+     * @throws ForeignKeyConstraintViolationException
+     */
     public function remove(WorkObject $workObject, bool $flush = true): void
     {
         $this->getEntityManager()->remove($workObject);
@@ -36,8 +59,82 @@ final class WorkObjectRepository extends ServiceEntityRepository
         }
     }
 
-    public function flush(): void
+    private function createListQueryBuilder(): QueryBuilder
     {
-        $this->getEntityManager()->flush();
+        return $this->createQueryBuilder('wob')
+            ->innerJoin('wob.client', 'c')
+            ->addSelect('c')
+            ->innerJoin('c.user', 'u')
+            ->addSelect('u')
+            ->orderBy('wob.id', 'DESC');
+    }
+
+    public function findPage(int $page, WorkObjectFilterDto $filters): WindowPage
+    {
+        $query = $this->createListQueryBuilder();
+
+        $this->applyFilters($query, $filters);
+
+        return $this->paginate($query, $page);
+    }
+
+    private function createActiveListQueryBuilder(): QueryBuilder
+    {
+        return $this->createListQueryBuilder()
+            ->andWhere('wob.archivedAt IS NULL');
+    }
+
+    private function applyObjectSearch(QueryBuilder $query, ?string $search): void
+    {
+        $identifier = Normalizer::normalizeIdentifier($search);
+        if ($search === null || $identifier === null) {
+            return;
+        }
+
+        $query->andWhere($query->expr()->orX(
+            "wob.identifier LIKE :identifier ESCAPE '!'",
+            $this->textSearch($query, $search, self::SEARCH_FIELDS),
+        ))->setParameter('identifier', '%' . $this->escapeLike($identifier) . '%');
+    }
+
+    private function applyFilters(QueryBuilder $query, WorkObjectFilterDto $filters): void
+    {
+        if ($filters->clientId !== null) {
+            $query->andWhere('wob.client = :clientId')
+                ->setParameter('clientId', $filters->clientId);
+        }
+
+        if ($filters->active !== null) {
+            $query->andWhere($filters->active ? 'wob.archivedAt IS NULL' : 'wob.archivedAt IS NOT NULL');
+        }
+
+        $this->applyObjectSearch($query, $filters->search);
+        $this->applySort($query, $filters->sort, WorkObjectFilterDto::SORT_FIELDS);
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function findForAutocomplete(AutocompleteQueryDto $criteria): array
+    {
+        $query = $this->createAutocompleteQueryBuilder();
+        $this->applyObjectSearch($query, $criteria->search);
+
+        return $this->autocompleteResults($query, $criteria);
+    }
+
+    /** @return array<string, mixed>|null */
+    public function findForAutocompleteById(int $id): ?array
+    {
+        return $this->createAutocompleteQueryBuilder()
+            ->andWhere('wob.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    private function createAutocompleteQueryBuilder(): QueryBuilder
+    {
+        $query = $this->createActiveListQueryBuilder();
+
+        return $query->select(...self::AUTOCOMPLETE_FIELDS);
     }
 }

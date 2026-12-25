@@ -32,11 +32,10 @@ final class WorkOrderProductSaveType extends AbstractType
                     'data' => $dto?->workOrderId,
                     'attr' => ['class' => 'work-order-input'],
                 ])
-                ->add('productName', TextType::class, [
+                ->add('productLabel', TextType::class, [
                     'label' => 'Товар',
                     ...$displayOptions,
-                    'data' => $dto?->productName,
-                    'help' => $dto?->productDetails,
+                    'data' => $dto?->productLabel,
                     'attr' => ['class' => 'product-input'],
                 ]);
         } else {
