@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Organization\Controller\Api;
 
-use App\Common\Http\AutocompleteHttpHelper;
+use App\Common\Autocomplete\Http\AutocompleteHttpHelper;
 use App\Identity\Entity\User;
-use App\Organization\Service\DepartmentAutocompleteService;
+use App\Organization\Service\Autocomplete\DepartmentAutocompleteService;
 use App\Organization\Service\EmployeeAssignmentService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;

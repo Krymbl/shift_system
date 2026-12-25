@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\Organization\Controller\Admin;
 
+use App\Organization\Dto\Filter\PositionFilterDto;
 use App\Organization\Dto\PositionSaveDto;
-use App\Organization\Exception\ActiveWorkException;
 use App\Organization\Exception\Position\PositionAlreadyArchivedException;
 use App\Organization\Exception\Position\PositionArchivedException;
+use App\Organization\Exception\Position\PositionHasActiveAssignmentsException;
 use App\Organization\Exception\Position\PositionHasRelatedDataException;
 use App\Organization\Exception\Position\PositionNameAlreadyTakenException;
 use App\Organization\Exception\Position\PositionNotArchivedException;
 use App\Organization\Exception\Position\PositionNotFoundException;
+use App\Organization\Form\Filter\PositionFilterType;
 use App\Organization\Form\PositionSaveType;
 use App\Organization\Service\PositionService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -26,31 +28,36 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 final class PositionController extends AbstractController
 {
     public function __construct(
-        private PositionService $positionService
+        private PositionService $service
     ) {
     }
 
     /**
      * @throws PositionNotFoundException
      */
-    #[Route(path: '/{id}', name: 'index', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function index(int $id): Response
+    #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function show(int $id): Response
     {
-        $position = $this->positionService->getById($id);
+        $position = $this->service->getById($id);
 
-        return $this->render('organization/admin/position/index.html.twig', [
+        return $this->render('organization/admin/position/show.html.twig', [
             'position' => $position,
         ]);
     }
 
     #[Route(path: '/', name: 'list', methods: ['GET'])]
-    public function list(): Response
+    public function list(Request $request): Response
     {
-        $positions = $this->positionService->getAll();
+        $filters = new PositionFilterDto();
+        $form = $this->createForm(PositionFilterType::class, $filters);
+        $form->handleRequest($request);
 
-        return $this->render('organization/admin/position/list.html.twig', [
-            'positions' => $positions,
-        ]);
+        $parameters = ['form' => $form];
+        if (!$form->isSubmitted() || $form->isValid()) {
+            $parameters['page'] = $this->service->getPage($request->query->getInt('page', 1), $filters);
+        }
+
+        return $this->render('organization/admin/position/list.html.twig', $parameters);
     }
 
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
@@ -62,10 +69,10 @@ final class PositionController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $position = $this->positionService->create($dto);
+                $position = $this->service->create($dto);
                 $this->addFlash('success', 'Должность создана');
 
-                return $this->redirectToRoute('admin_position_index', ['id' => $position->getId()]);
+                return $this->redirectToRoute('admin_position_show', ['id' => $position->getId()]);
             } catch (PositionNameAlreadyTakenException $e) {
                 $form->get('name')->addError(new FormError($e->getMessage()));
             }
@@ -80,9 +87,9 @@ final class PositionController extends AbstractController
     #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
-        $position = $this->positionService->getById($id);
+        $position = $this->service->getById($id);
         if ($position->isArchived()) {
-            return $this->redirectToRoute('admin_position_index', ['id' => $id]);
+            return $this->redirectToRoute('admin_position_show', ['id' => $id]);
         }
 
         $dto = PositionSaveDto::fromPosition($position);
@@ -92,10 +99,10 @@ final class PositionController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->positionService->update($position, $dto);
+                $this->service->update($id, $dto);
                 $this->addFlash('success', 'Данные должности обновлены');
 
-                return $this->redirectToRoute('admin_position_index', ['id' => $position->getId()]);
+                return $this->redirectToRoute('admin_position_show', ['id' => $position->getId()]);
             } catch (PositionNameAlreadyTakenException $e) {
                 $form->get('name')->addError(new FormError($e->getMessage()));
             } catch (PositionArchivedException $e) {
@@ -116,7 +123,7 @@ final class PositionController extends AbstractController
     public function delete(int $id): Response
     {
         try {
-            $this->positionService->delete($id);
+            $this->service->delete($id);
             $this->addFlash('success', "Успешно удалена Должность с id $id");
 
             return $this->redirectToRoute('admin_position_list');
@@ -124,7 +131,7 @@ final class PositionController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_position_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_position_show', ['id' => $id]);
     }
 
     /**
@@ -134,7 +141,7 @@ final class PositionController extends AbstractController
     #[Route(
         path: '/{id}/{action}',
         name: 'change_status',
-        requirements: ['action' => 'archive|unarchive', 'id' => '\d+'],
+        requirements: ['action' => 'archive|reinstate', 'id' => '\d+'],
         methods: ['POST'],
     )]
     public function changeStatus(int $id, string $action, Request $request): Response
@@ -146,19 +153,23 @@ final class PositionController extends AbstractController
         }
 
         try {
-            if ($action === 'unarchive') {
-                $this->positionService->unarchive($id);
+            if ($action === 'reinstate') {
+                $this->service->reinstate($id);
                 $message = 'Должность открыта';
             } else {
-                $this->positionService->archive($id);
+                $this->service->archive($id);
                 $message = 'Должность закрыта';
             }
 
             $this->addFlash('success', $message);
-        } catch (ActiveWorkException | PositionAlreadyArchivedException | PositionNotArchivedException $e) {
+        } catch (
+            PositionHasActiveAssignmentsException
+            | PositionAlreadyArchivedException
+            | PositionNotArchivedException $e
+        ) {
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_position_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_position_show', ['id' => $id]);
     }
 }

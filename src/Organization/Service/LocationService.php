@@ -4,19 +4,29 @@ declare(strict_types=1);
 
 namespace App\Organization\Service;
 
+use App\Common\Util\UniqueViolationMapper;
+use App\Identity\Entity\User;
+use App\Organization\Dto\Filter\LocationFilterDto;
 use App\Organization\Dto\LocationSaveDto;
 use App\Organization\Entity\Location;
+use App\Organization\Exception\Department\DepartmentClosureException;
+use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentDateException;
 use App\Organization\Exception\Location\LocationAlreadyClosedException;
 use App\Organization\Exception\Location\LocationAlreadyOpenException;
 use App\Organization\Exception\Location\LocationClosedException;
 use App\Organization\Exception\Location\LocationHasRelatedDataException;
+use App\Organization\Exception\Location\LocationHasUnfinishedWorkException;
 use App\Organization\Exception\Location\LocationNameAlreadyTakenException;
 use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Repository\LocationRepository;
+use App\Task\Service\TaskService;
+use App\WorkOrder\Service\WorkOrderService;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final readonly class LocationService
 {
@@ -25,15 +35,18 @@ final readonly class LocationService
     ];
 
     public function __construct(
-        private LocationRepository $locationRepository,
+        #[Autowire(lazy: true)]
+        private DepartmentService $departmentService,
+        #[Autowire(lazy: true)]
+        private TaskService $taskService,
+        #[Autowire(lazy: true)]
+        private WorkOrderService $workOrderService,
+        private LocationRepository $repository,
         private EntityManagerInterface $entityManager,
     ) {
     }
 
-    /**
-     * @throws UniqueConstraintViolationException
-     * @throws LocationNameAlreadyTakenException
-     */
+    /** @throws LocationNameAlreadyTakenException */
     public function create(LocationSaveDto $dto): Location
     {
         try {
@@ -43,7 +56,7 @@ final readonly class LocationService
                 phone: $dto->phone,
             );
 
-            $this->locationRepository->save($location);
+            $this->repository->save($location);
 
             return $location;
         } catch (UniqueConstraintViolationException $e) {
@@ -52,15 +65,15 @@ final readonly class LocationService
     }
 
     /**
-     * @throws UniqueConstraintViolationException
-     * @throws LocationNameAlreadyTakenException
      * @throws LocationClosedException
+     * @throws LocationNameAlreadyTakenException
+     * @throws LocationNotFoundException
      */
-    public function update(Location $location, LocationSaveDto $dto): void
+    public function update(int $id, LocationSaveDto $dto): void
     {
         try {
-            $this->entityManager->wrapInTransaction(function () use ($location, $dto): void {
-                $location = $this->getById($location->getId(), LockMode::PESSIMISTIC_WRITE);
+            $this->entityManager->wrapInTransaction(function () use ($id, $dto): void {
+                $location = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
                 $this->ensureOpen($location);
 
                 $location->setName($dto->name);
@@ -79,27 +92,34 @@ final readonly class LocationService
     public function delete(int $id): void
     {
         try {
-            $this->locationRepository->remove($this->getById($id));
+            $this->repository->remove($this->getById($id));
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new LocationHasRelatedDataException($e);
         }
     }
 
     /**
+     * @throws EmployeeAssignmentDateException
+     * @throws DepartmentClosureException
+     * @throws LocationHasUnfinishedWorkException
      * @throws LocationAlreadyClosedException
      * @throws LocationNotFoundException
-     * todo Проверить открытые смены, незавершённые задачи и открытые заказ-наряды. Учесть дату закрытия и последующие операции. Закрыть отделы и завершить назначения одной транзакцией. Сейчас точка может оказаться закрытой с действующими отделами. Как допишу Сервисы
      */
-    public function close(int $id): void
+    public function close(int $id, User $actor): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id): void {
+        $this->entityManager->wrapInTransaction(function () use ($id, $actor): void {
+            $closedAt = new \DateTimeImmutable('today');
             $location = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
             if ($location->isClosed()) {
                 throw new LocationAlreadyClosedException();
             }
 
-            $location->setClosedAt(new \DateTimeImmutable());
+            if ($this->workOrderService->hasUnfinishedAtLocation($location) || $this->taskService->hasUnfinishedAtLocation($location)) {
+                throw new LocationHasUnfinishedWorkException('На точке остались незавершённые задачи или заказы');
+            }
+            $this->departmentService->closeForLocation($location, $closedAt, $actor);
+            $location->setClosedAt($closedAt);
         });
     }
 
@@ -125,38 +145,13 @@ final readonly class LocationService
      */
     public function getById(int $id, ?LockMode $lockMode = null): Location
     {
-        $location = $this->locationRepository->find($id, $lockMode);
-
-        if ($location === null) {
-            throw new LocationNotFoundException();
-        }
-
-        return $location;
+        return $this->repository->find($id, $lockMode) ?? throw new LocationNotFoundException();
     }
 
-    /**
-     * @return list<Location>
-     */
-    public function getAll(): array
+    /** @param list<int>|null $locationIds */
+    public function getPageByLocationIds(?array $locationIds, int $page, LocationFilterDto $filters): WindowPage
     {
-        return $this->locationRepository->findAll();
-    }
-
-    /**
-     * @throws UniqueConstraintViolationException
-     */
-    public function mapUniqueViolation(UniqueConstraintViolationException $e): LocationNameAlreadyTakenException
-    {
-        /**
-         * @var class-string<LocationNameAlreadyTakenException> $exceptionClass
-         */
-        foreach (self::UNIQUE_EXCEPTIONS as $indexName => $exceptionClass) {
-            if (str_contains($e->getMessage(), $indexName)) {
-                return new $exceptionClass($e);
-            }
-        }
-
-        throw $e;
+        return $this->repository->findPageByLocationIds($locationIds, $page, $filters);
     }
 
     /**
@@ -167,5 +162,14 @@ final readonly class LocationService
         if ($location->isClosed()) {
             throw new LocationClosedException();
         }
+    }
+
+    private function mapUniqueViolation(
+        UniqueConstraintViolationException $e,
+    ): LocationNameAlreadyTakenException {
+        /** @var LocationNameAlreadyTakenException $exception */
+        $exception = UniqueViolationMapper::map($e, self::UNIQUE_EXCEPTIONS);
+
+        return $exception;
     }
 }

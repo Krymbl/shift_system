@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Organization\Form\Autocomplete;
 
-use App\Common\Dto\AutocompleteQueryDto;
-use App\Common\Form\AutocompleteType;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
+use App\Common\Autocomplete\Type\AutocompleteType;
 use App\Identity\Entity\User;
-use App\Organization\Enum\EmployeeSearchScope;
-use App\Organization\Service\EmployeeAutocompleteService;
+use App\Organization\Enum\Autocomplete\EmployeeSearchScope;
+use App\Organization\Service\Autocomplete\EmployeeAutocompleteService;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;

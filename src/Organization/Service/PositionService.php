@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Organization\Service;
 
+use App\Common\Util\UniqueViolationMapper;
+use App\Organization\Dto\Filter\PositionFilterDto;
 use App\Organization\Dto\PositionSaveDto;
 use App\Organization\Entity\Position;
 use App\Organization\Exception\Position\PositionAlreadyArchivedException;
 use App\Organization\Exception\Position\PositionArchivedException;
+use App\Organization\Exception\Position\PositionHasActiveAssignmentsException;
 use App\Organization\Exception\Position\PositionHasRelatedDataException;
 use App\Organization\Exception\Position\PositionNameAlreadyTakenException;
 use App\Organization\Exception\Position\PositionNotArchivedException;
@@ -17,29 +20,29 @@ use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final readonly class PositionService
 {
-
     private const array UNIQUE_EXCEPTIONS = [
         'position_name_lower_uniq' => PositionNameAlreadyTakenException::class,
     ];
 
     public function __construct(
-        private PositionRepository $positionRepository,
+        #[Autowire(lazy: true)]
+        private EmployeeAssignmentService $employeeAssignmentService,
+        private PositionRepository $repository,
         private EntityManagerInterface $entityManager,
     ) {
     }
 
-    /**
-     * @throws UniqueConstraintViolationException
-     * @throws PositionNameAlreadyTakenException
-     */
+    /** @throws PositionNameAlreadyTakenException */
     public function create(PositionSaveDto $dto): Position
     {
         try {
             $position = new Position($dto->name);
-            $this->positionRepository->save($position);
+            $this->repository->save($position);
 
             return $position;
         } catch (UniqueConstraintViolationException $e) {
@@ -48,17 +51,16 @@ final readonly class PositionService
     }
 
     /**
-     * @throws UniqueConstraintViolationException
      * @throws PositionArchivedException
      * @throws PositionNameAlreadyTakenException
+     * @throws PositionNotFoundException
      */
-    public function update(Position $position, PositionSaveDto $dto): void
+    public function update(int $id, PositionSaveDto $dto): void
     {
         try {
-            $this->entityManager->wrapInTransaction(function () use ($position, $dto): void
-            {
-                $position = $this->getById($position->getId(), LockMode::PESSIMISTIC_WRITE);
-                $this->ensureActive($position);
+            $this->entityManager->wrapInTransaction(function () use ($id, $dto): void {
+                $position = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
+                $this->ensureNotArchived($position);
 
                 $position->setName($dto->name);
             });
@@ -74,7 +76,7 @@ final readonly class PositionService
     public function delete(int $id): void
     {
         try {
-            $this->positionRepository->remove($this->getById($id));
+            $this->repository->remove($this->getById($id));
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new PositionHasRelatedDataException($e);
         }
@@ -83,18 +85,20 @@ final readonly class PositionService
     /**
      * @throws PositionAlreadyArchivedException
      * @throws PositionNotFoundException
-     * todo только isArchived().    Отказать, если по должности есть хотя бы одно назначение с endedAt === null как напишу EmployeeAsService
+     * @throws PositionHasActiveAssignmentsException
      */
     public function archive(int $id): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id): void
-        {
+        $this->entityManager->wrapInTransaction(function () use ($id): void {
             $position = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
             if ($position->isArchived()) {
                 throw new PositionAlreadyArchivedException();
             }
 
+            if ($this->employeeAssignmentService->hasActiveForPosition($position)) {
+                throw new PositionHasActiveAssignmentsException('Завершите действующие назначения на эту должность');
+            }
             $position->setArchivedAt(new \DateTimeImmutable());
         });
     }
@@ -103,10 +107,9 @@ final readonly class PositionService
      * @throws PositionNotArchivedException
      * @throws PositionNotFoundException
      */
-    public function unarchive(int $id): void
+    public function reinstate(int $id): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id): void
-        {
+        $this->entityManager->wrapInTransaction(function () use ($id): void {
             $position = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
             if (!$position->isArchived()) {
@@ -122,45 +125,30 @@ final readonly class PositionService
      */
     public function getById(int $id, ?LockMode $lockMode = null): Position
     {
-        $position = $this->positionRepository->find($id, $lockMode);
-
-        if (null === $position) {
-            throw new PositionNotFoundException();
-        }
-
-        return $position;
+        return $this->repository->find($id, $lockMode) ?? throw new PositionNotFoundException();
     }
 
-    /**
-     * @return list<Position>
-     */
-    public function getAll(): array
+    public function getPage(int $page, PositionFilterDto $filters): WindowPage
     {
-        return $this->positionRepository->findAll();
-    }
-
-    /**
-     * @throws UniqueConstraintViolationException
-     */
-    public function mapUniqueViolation(UniqueConstraintViolationException $e): PositionNameAlreadyTakenException
-    {
-        /**
-         * @var class-string<PositionNameAlreadyTakenException> $exceptionClass
-         */
-        foreach (self::UNIQUE_EXCEPTIONS as $indexName => $exceptionClass) {
-            if (str_contains($e->getMessage(), $indexName)) {
-                return new $exceptionClass($e);
-            }
-        }
-
-        throw $e;
+        return $this->repository->findPage($page, $filters);
     }
 
     /**
      * @throws PositionArchivedException
      */
-    public function ensureActive(Position $position): void
+    public function ensureNotArchived(Position $position): void
     {
-        if ($position->isArchived()) throw new PositionArchivedException();
+        if ($position->isArchived()) {
+            throw new PositionArchivedException();
+        }
+    }
+
+    private function mapUniqueViolation(
+        UniqueConstraintViolationException $e,
+    ): PositionNameAlreadyTakenException {
+        /** @var PositionNameAlreadyTakenException $exception */
+        $exception = UniqueViolationMapper::map($e, self::UNIQUE_EXCEPTIONS);
+
+        return $exception;
     }
 }

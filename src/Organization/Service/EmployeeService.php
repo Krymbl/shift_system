@@ -4,24 +4,38 @@ declare(strict_types=1);
 
 namespace App\Organization\Service;
 
+use App\Common\Util\UniqueViolationMapper;
+use App\Identity\Entity\User;
 use App\Identity\Enum\Role;
 use App\Identity\Exception\UserDeactivatedException;
 use App\Identity\Exception\UserEmailAlreadyTakenException;
+use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Exception\UserPhoneAlreadyTakenException;
+use App\Identity\Security\UserManagementPolicy;
 use App\Identity\Service\UserService;
 use App\Organization\Dto\EmployeeSaveDto;
+use App\Organization\Dto\Filter\EmployeeFilterDto;
 use App\Organization\Entity\Employee;
+use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentDateException;
 use App\Organization\Exception\Employee\EmployeeAlreadyExistsException;
 use App\Organization\Exception\Employee\EmployeeAlreadyFiredException;
+use App\Organization\Exception\Employee\EmployeeDeletionNotAllowedException;
 use App\Organization\Exception\Employee\EmployeeFiredException;
+use App\Organization\Exception\Employee\EmployeeHasActiveShiftException;
 use App\Organization\Exception\Employee\EmployeeHasRelatedDataException;
-use App\Organization\Exception\Employee\EmployeeNotFiredException;
+use App\Organization\Exception\Employee\EmployeeLinkNotAllowedException;
 use App\Organization\Exception\Employee\EmployeeNotFoundException;
+use App\Organization\Exception\Employee\EmployeeReinstatementNotAllowedException;
 use App\Organization\Repository\EmployeeRepository;
+use App\Organization\Security\EmployeeManagementPolicy;
+use App\Shift\Service\ShiftService;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 final readonly class EmployeeService
 {
@@ -30,8 +44,14 @@ final readonly class EmployeeService
     ];
 
     public function __construct(
+        private EmployeeManagementPolicy $employeePolicy,
+        #[Autowire(lazy: true)]
+        private ShiftService $shiftService,
         private EmployeeRepository $repository,
+        #[Autowire(lazy: true)]
+        private EmployeeAssignmentService $employeeAssignmentService,
         private UserService $userService,
+        private UserManagementPolicy $managementPolicy,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -39,13 +59,11 @@ final readonly class EmployeeService
     /**
      * @throws UserPhoneAlreadyTakenException
      * @throws UserEmailAlreadyTakenException
-     * @throws UniqueConstraintViolationException
      */
     public function create(EmployeeSaveDto $dto): Employee
     {
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($dto): Employee
-            {
+            return $this->entityManager->wrapInTransaction(function () use ($dto): Employee {
                 $userDto = $dto->user;
                 $user = $this->userService->create($userDto, Role::EMPLOYEE);
 
@@ -60,38 +78,34 @@ final readonly class EmployeeService
     }
 
     /**
-     * @throws UserPhoneAlreadyTakenException
-     * @throws UniqueConstraintViolationException
-     * @throws UserDeactivatedException
+     * @throws AccessDeniedException
      * @throws EmployeeFiredException
+     * @throws EmployeeNotFoundException
+     * @throws UserDeactivatedException
+     * @throws UserPhoneAlreadyTakenException
      */
-    public function update(Employee $employee, EmployeeSaveDto $dto): void
+    public function update(int $id, EmployeeSaveDto $dto, User $actor): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($employee, $dto): void {
-            $employee = $this->getById($employee->getId(), lockMode: LockMode::PESSIMISTIC_WRITE);
+        $this->entityManager->wrapInTransaction(function () use ($id, $dto, $actor): void {
+            $employee = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
             $this->ensureEmployed($employee);
-            $this->userService->update($employee->getUser(), $dto->user);
+            $this->userService->update($employee->getUser()->getId(), $dto->user, $actor);
         });
-
     }
 
     /**
-     * @throws UniqueConstraintViolationException
      * @throws EmployeeAlreadyExistsException
-     * @throws UserDeactivatedException
+     * @throws EmployeeLinkNotAllowedException
+     * @throws UserNotFoundException
      */
-    public function link(int $userId): Employee
+    public function link(int $userId, User $actor): Employee
     {
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($userId): Employee
-            {
+            return $this->entityManager->wrapInTransaction(function () use ($userId, $actor): Employee {
                 $user = $this->userService->getById($userId, LockMode::PESSIMISTIC_WRITE);
-
-                if ($this->repository->findOneBy(['user' => $user]) !== null) {
-                    throw new EmployeeAlreadyExistsException();
+                if (!$this->managementPolicy->canLinkEmployee($actor, $user)) {
+                    throw new EmployeeLinkNotAllowedException();
                 }
-
-                $this->userService->ensureActive($user);
 
                 $employee = new Employee(user: $user, hiredAt: new \DateTimeImmutable());
                 $user->addRole(Role::EMPLOYEE);
@@ -105,19 +119,31 @@ final readonly class EmployeeService
         }
     }
 
+    public function hasRelatedData(Employee $employee): bool
+    {
+        return $employee->getBalance() !== 0 || $this->repository->hasRelatedData($employee);
+    }
+
     /**
+     * @throws EmployeeNotFoundException
+     * @throws EmployeeDeletionNotAllowedException
      * @throws EmployeeHasRelatedDataException
-     * todo будто если есть у юзера еще и аккаунта клиента, то надо спрашивать, удалять только сотрудника или полностью учетку с акком клиента
      */
-    public function delete(int $id): void
+    public function delete(int $id, User $actor): void
     {
         try {
-            $this->entityManager->wrapInTransaction(function () use ($id): void
-            {
-                $employee = $this->getById($id, lockMode: LockMode::PESSIMISTIC_WRITE);
+            $this->entityManager->wrapInTransaction(function () use ($id, $actor): void {
+                $employee = $this->getById($id, LockMode::PESSIMISTIC_WRITE, withUser: true);
+                $account = $employee->getUser();
+                if (!$this->managementPolicy->canDeleteProfile($actor, $account)) {
+                    throw new EmployeeDeletionNotAllowedException();
+                }
+                if ($employee->getBalance() !== 0) {
+                    throw new EmployeeHasRelatedDataException();
+                }
 
-                $employee->getUser()->removeRole(Role::EMPLOYEE);
                 $this->repository->remove($employee, false);
+                $this->userService->removeProfileRole($account, Role::EMPLOYEE);
             });
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new EmployeeHasRelatedDataException($e);
@@ -125,37 +151,50 @@ final readonly class EmployeeService
     }
 
     /**
+     * @throws AccessDeniedException
+     * @throws EmployeeAssignmentDateException
+     * @throws EmployeeHasActiveShiftException
      * @throws EmployeeAlreadyFiredException
      * @throws EmployeeNotFoundException
-     * todo Отказать при открытой смене как пропишу ShiftSeervice
      */
-    public function fire(int $id): void
+    public function fire(int $id, User $actor): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id): void {
-            $employee = $this->getById($id, false);
+        $this->entityManager->wrapInTransaction(function () use ($id, $actor): void {
+            $employee = $this->getById($id, LockMode::PESSIMISTIC_WRITE, withUser: true);
 
             if ($employee->isFired()) {
                 throw new EmployeeAlreadyFiredException();
             }
 
-            $employee->setFiredAt(new \DateTimeImmutable());
+            if (!$this->employeePolicy->canFire($actor, $employee)) {
+                throw new AccessDeniedException();
+            }
+
+            if ($this->shiftService->hasActiveForEmployee($employee)) {
+                throw new EmployeeHasActiveShiftException('Перед увольнением отклоните заявку или закройте смену сотрудника');
+            }
+            $firedAt = new \DateTimeImmutable();
+            $this->employeeAssignmentService->endForEmployee($employee, $firedAt);
+            $employee->setFiredAt($firedAt);
+            if ($employee->getUser()->isAdmin()) {
+                $this->userService->setAdministrator($employee->getUser()->getId(), false);
+            }
         });
     }
 
     /**
-     * @throws EmployeeNotFiredException
-     * @throws UserDeactivatedException
+     * @throws EmployeeReinstatementNotAllowedException
+     * @throws EmployeeNotFoundException
      */
-    public function reinstate(int $employeeId): void
+    public function reinstate(int $id, User $actor): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($employeeId): void {
-            $employee = $this->getById($employeeId, lockMode: LockMode::PESSIMISTIC_WRITE);
+        $this->entityManager->wrapInTransaction(function () use ($id, $actor): void {
+            $employee = $this->getById($id, LockMode::PESSIMISTIC_WRITE, withUser: true);
 
-            if (!$employee->isFired()) {
-                throw new EmployeeNotFiredException();
+            if (!$this->employeePolicy->canReinstate($actor, $employee)) {
+                throw new EmployeeReinstatementNotAllowedException();
             }
 
-            $this->userService->ensureActive($employee->getUser());
             $employee->setFiredAt(null);
         });
     }
@@ -163,50 +202,24 @@ final readonly class EmployeeService
     /**
      * @throws EmployeeNotFoundException
      */
-    public function getById(int $id, bool $withUser = true, ?LockMode $lockMode = null): Employee
+    public function getById(int $id, ?LockMode $lockMode = null, bool $withUser = false): Employee
     {
         $employee = $withUser
             ? $this->repository->findByIdWithUser($id, $lockMode)
             : $this->repository->find($id, $lockMode);
 
-        if ($employee === null) {
-            throw new EmployeeNotFoundException();
-        }
-
-        return $employee;
+        return $employee ?? throw new EmployeeNotFoundException();
     }
 
-    public function getByUserId(int $userId): Employee
+    /** @throws EmployeeNotFoundException */
+    public function getByUser(User $user): Employee
     {
-        return $this->repository->findBy(['user_id' => $userId]);
+        return $this->repository->findOneBy(['user' => $user]) ?? throw new EmployeeNotFoundException();
     }
 
-    /**
-     * todo возвращать DTO
-     * @return list<Employee>
-     */
-    public function getAll(bool $withUser = true): array
+    public function getPage(int $page, EmployeeFilterDto $filters): WindowPage
     {
-        return $withUser
-            ? $this->repository->findAllWithUser()
-            : $this->repository->findAll();
-    }
-
-    /**
-     * @throws UniqueConstraintViolationException
-     */
-    public function mapUniqueViolation(UniqueConstraintViolationException $e): EmployeeAlreadyExistsException
-    {
-        /**
-         * @var class-string<EmployeeAlreadyExistsException> $exceptionClass
-         */
-        foreach (self::UNIQUE_EXCEPTIONS as $indexName => $exceptionClass) {
-            if (str_contains($e->getMessage(), $indexName)) {
-                return new $exceptionClass($e);
-            }
-        }
-
-        throw $e;
+        return $this->repository->findPage($page, $filters);
     }
 
     /**
@@ -217,5 +230,35 @@ final readonly class EmployeeService
         if ($employee->isFired()) {
             throw new EmployeeFiredException();
         }
+    }
+
+    public function hasActiveEmployment(User $user): bool
+    {
+        return $this->repository->hasActiveEmployment($user);
+    }
+
+    /**
+     * @throws EmployeeFiredException
+     * @throws EmployeeNotFoundException
+     * @throws UserDeactivatedException
+     */
+    public function setAdministrator(int $id, bool $enabled): void
+    {
+        $this->entityManager->wrapInTransaction(function () use ($id, $enabled): void {
+            $employee = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
+            if ($enabled) {
+                $this->ensureEmployed($employee);
+            }
+            $this->userService->setAdministrator($employee->getUser()->getId(), $enabled);
+        });
+    }
+
+    private function mapUniqueViolation(
+        UniqueConstraintViolationException $e,
+    ): EmployeeAlreadyExistsException {
+        /** @var EmployeeAlreadyExistsException $exception */
+        $exception = UniqueViolationMapper::map($e, self::UNIQUE_EXCEPTIONS);
+
+        return $exception;
     }
 }

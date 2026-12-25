@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Organization\Repository;
 
-use App\Common\Dto\AutocompleteQueryDto;
+use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
 use App\Identity\Entity\User;
 use App\Identity\Enum\Role;
-use App\Organization\Dto\Fliter\EmployeeFilterDto;
+use App\Organization\Dto\Filter\EmployeeFilterDto;
 use App\Organization\Entity\Employee;
 use App\Organization\Entity\EmployeeAssignment;
-use App\Organization\Enum\EmployeeSearchScope;
+use App\Organization\Enum\Autocomplete\EmployeeSearchScope;
 use App\Payroll\Entity\LedgerEntry;
 use App\Shift\Entity\Shift;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Organization\Form\Autocomplete;
 
-use App\Common\Form\AutocompleteType;
-use App\Organization\Service\DepartmentAutocompleteService;
+use App\Common\Autocomplete\Type\AutocompleteType;
+use App\Organization\Service\Autocomplete\DepartmentAutocompleteService;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;

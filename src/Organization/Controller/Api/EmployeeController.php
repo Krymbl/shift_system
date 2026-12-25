@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Organization\Controller\Api;
 
-use App\Common\Http\AutocompleteHttpHelper;
+use App\Common\Autocomplete\Http\AutocompleteHttpHelper;
 use App\Identity\Entity\User;
-use App\Organization\Enum\EmployeeSearchScope;
+use App\Organization\Enum\Autocomplete\EmployeeSearchScope;
+use App\Organization\Service\Autocomplete\EmployeeAutocompleteService;
 use App\Organization\Service\EmployeeAssignmentService;
-use App\Organization\Service\EmployeeAutocompleteService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;

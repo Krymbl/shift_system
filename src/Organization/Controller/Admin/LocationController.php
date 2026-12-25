@@ -4,57 +4,75 @@ declare(strict_types=1);
 
 namespace App\Organization\Controller\Admin;
 
+use App\Identity\Entity\User;
+use App\Organization\Dto\Filter\LocationFilterDto;
 use App\Organization\Dto\LocationSaveDto;
+use App\Organization\Exception\Department\DepartmentClosureException;
+use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentDateException;
 use App\Organization\Exception\Location\LocationAlreadyClosedException;
 use App\Organization\Exception\Location\LocationAlreadyOpenException;
 use App\Organization\Exception\Location\LocationClosedException;
 use App\Organization\Exception\Location\LocationHasRelatedDataException;
+use App\Organization\Exception\Location\LocationHasUnfinishedWorkException;
 use App\Organization\Exception\Location\LocationNameAlreadyTakenException;
 use App\Organization\Exception\Location\LocationNotFoundException;
+use App\Organization\Form\Filter\LocationFilterType;
 use App\Organization\Form\LocationSaveType;
+use App\Organization\Service\EmployeeAssignmentService;
 use App\Organization\Service\LocationService;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use App\Organization\Voter\LocationVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 #[Route(path: '/admin/location', name: 'admin_location_')]
 final class LocationController extends AbstractController
 {
     public function __construct(
-        private readonly LocationService $locationService
+        private readonly EmployeeAssignmentService $employeeAssignmentService,
+        private readonly LocationService $service
     ) {
     }
 
     /**
+     * @throws AccessDeniedException
      * @throws LocationNotFoundException
      */
-    #[Route(path: '/{id}', name: 'index', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function index(int $id): Response
+    #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function show(int $id): Response
     {
-        $location = $this->locationService->getById($id);
+        $location = $this->service->getById($id);
+        $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $location);
 
-        return $this->render('organization/admin/location/index.html.twig', [
+        return $this->render('organization/admin/location/show.html.twig', [
             'location' => $location,
         ]);
     }
 
     #[Route(path: '/', name: 'list', methods: ['GET'])]
-    public function list(): Response
+    public function list(Request $request, #[CurrentUser] User $user): Response
     {
-        $locations = $this->locationService->getAll();
+        $locationIds = $this->employeeAssignmentService->getAccessibleLocationIds($user);
 
-        return $this->render('organization/admin/location/list.html.twig', [
-            'locations' => $locations,
+        $filters = new LocationFilterDto();
+        $form = $this->createForm(LocationFilterType::class, $filters, [
+            'location_ids' => $locationIds,
         ]);
+        $form->handleRequest($request);
+
+        $parameters = ['form' => $form];
+        if (!$form->isSubmitted() || $form->isValid()) {
+            $parameters['page'] = $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1), $filters);
+        }
+
+        return $this->render('organization/admin/location/list.html.twig', $parameters);
     }
 
-    /**
-     * @throws UniqueConstraintViolationException
-     */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
     public function create(Request $request): Response
     {
@@ -64,10 +82,10 @@ final class LocationController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $location = $this->locationService->create($dto);
+                $location = $this->service->create($dto);
                 $this->addFlash('success', 'Точка создана');
 
-                return $this->redirectToRoute('admin_location_index', ['id' => $location->getId()]);
+                return $this->redirectToRoute('admin_location_show', ['id' => $location->getId()]);
             } catch (LocationNameAlreadyTakenException $e) {
                 $form->get('name')->addError(new FormError($e->getMessage()));
             }
@@ -79,13 +97,18 @@ final class LocationController extends AbstractController
     }
 
     /**
-     * @throws UniqueConstraintViolationException
+     * @throws AccessDeniedException
      * @throws LocationNotFoundException
      */
-    #[Route(path: '/edit/{id}', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
-        $location = $this->locationService->getById($id);
+        $location = $this->service->getById($id);
+        $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $location);
+        if ($location->isClosed()) {
+            return $this->redirectToRoute('admin_location_show', ['id' => $id]);
+        }
+
         $dto = LocationSaveDto::fromLocation($location);
 
         $form = $this->createForm(LocationSaveType::class, $dto);
@@ -93,10 +116,10 @@ final class LocationController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->locationService->update($location, $dto);
+                $this->service->update($id, $dto);
                 $this->addFlash('success', 'Данные Точки обновлены');
 
-                return $this->redirectToRoute('admin_location_index', ['id' => $location->getId()]);
+                return $this->redirectToRoute('admin_location_show', ['id' => $location->getId()]);
             } catch (LocationNameAlreadyTakenException $e) {
                 $form->get('name')->addError(new FormError($e->getMessage()));
             } catch (LocationClosedException $e) {
@@ -110,14 +133,16 @@ final class LocationController extends AbstractController
     }
 
     /**
+     * @throws AccessDeniedException
      * @throws LocationNotFoundException
      */
-    #[Route(path: '/delete/{id}', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route(path: '/{id}/delete', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsCsrfTokenValid(id: 'location_delete')]
     public function delete(int $id): Response
     {
+        $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $this->service->getById($id));
         try {
-            $this->locationService->delete($id);
+            $this->service->delete($id);
             $this->addFlash('success', "Успешно удалена Точка с id $id");
 
             return $this->redirectToRoute('admin_location_list');
@@ -125,40 +150,51 @@ final class LocationController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_location_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_location_show', ['id' => $id]);
     }
 
     /**
+     * @throws AccessDeniedException
      * @throws LocationNotFoundException
      */
     #[Route(
-        path: '/{action}/{id}',
+        path: '/{id}/{action}',
         name: 'change_status',
         requirements: ['action' => 'reopen|close', 'id' => '\d+'],
         methods: ['POST'],
     )]
-    public function changeStatus(int $id, string $action, Request $request): Response
+    public function changeStatus(int $id, string $action, Request $request, #[CurrentUser] User $user): Response
     {
-        $tokenId = 'location_'.$action;
+        $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $this->service->getById($id));
+        $tokenId = 'location_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
-            throw $this->createAccessDeniedException('Недействительный CSRF-токен.');
+            throw $this->createAccessDeniedException('Недействительный CSRF-токен');
         }
 
         try {
             if ($action === 'reopen') {
-                $this->locationService->reopen($id);
+                $this->service->reopen($id);
                 $message = 'Точка открыта';
             } else {
-                $this->locationService->close($id);
+                $this->service->close($id, $user);
                 $message = 'Точка закрыта';
             }
 
             $this->addFlash('success', $message);
-        } catch (LocationAlreadyClosedException|LocationAlreadyOpenException $e) {
+            if ($action === 'close' && !$user->isSuperAdmin()) {
+                return $this->redirectToRoute('admin_location_list');
+            }
+        } catch (
+            EmployeeAssignmentDateException
+            | DepartmentClosureException
+            | LocationHasUnfinishedWorkException
+            | LocationAlreadyClosedException
+            | LocationAlreadyOpenException $e
+        ) {
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_location_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_location_show', ['id' => $id]);
     }
 }

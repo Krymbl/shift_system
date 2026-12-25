@@ -24,7 +24,7 @@
         <a href="{{ path('admin_ledger-entry_create_correction', params) }}">Сбросить</a>
     </form>
     <p>
-        <a href="{{ path('admin_ledger-entry_create_correction', params|merge({source: 'manual'})) }}">
+        <a href="{{ path('admin_ledger-entry_create_correction', params|merge({correctionSource: 'manual'})) }}">
             Создать корректировку без привязки
         </a>
     </p>
@@ -49,7 +49,7 @@
                         <td>{{ entry.amount|money }} ₽</td>
                         <td>{{ entry.comment }}</td>
                         <td>
-                            <a href="{{ path('admin_ledger-entry_create_correction', params|merge({source: entry.id})) }}">
+                            <a href="{{ path('admin_ledger-entry_create_correction', params|merge({correctionSource: entry.id})) }}">
                                 Выбрать
                             </a>
                         </td>

@@ -7,7 +7,7 @@ namespace App\Organization\Repository;
 use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
 use App\Identity\Entity\User;
-use App\Organization\Dto\Fliter\EmployeeAssignmentFilterDto;
+use App\Organization\Dto\Filter\EmployeeAssignmentFilterDto;
 use App\Organization\Entity\Department;
 use App\Organization\Entity\Employee;
 use App\Organization\Entity\EmployeeAssignment;

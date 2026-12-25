@@ -5,7 +5,7 @@
 {% block body %}
     <h1>Вход в систему смен</h1>
     {% if error %}
-        <p role="alert">Не удалось войти. Проверьте почту и пароль.</p>
+        <p role="alert">{{ error.messageKey|trans(error.messageData, 'security', 'ru') }}</p>
     {% endif %}
     <form class="login-form" method="post" action="{{ path('login') }}">
         <label>

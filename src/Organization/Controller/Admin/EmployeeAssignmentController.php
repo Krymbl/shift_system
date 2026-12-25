@@ -4,20 +4,40 @@ declare(strict_types=1);
 
 namespace App\Organization\Controller\Admin;
 
+use App\Identity\Entity\User;
 use App\Organization\Dto\EmployeeAssignmentSaveDto;
+use App\Organization\Dto\Filter\EmployeeAssignmentFilterDto;
+use App\Organization\Entity\EmployeeAssignment;
+use App\Organization\Exception\Department\DepartmentClosedException;
+use App\Organization\Exception\Department\DepartmentNotFoundException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentAlreadyEndedException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentAlreadyExistsException;
+use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentDateException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentEndedException;
+use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentHasActiveShiftException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentHasRelatedDataException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentNotEndedException;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentNotFoundException;
+use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentTransferException;
+use App\Organization\Exception\Employee\EmployeeFiredException;
+use App\Organization\Exception\Employee\EmployeeNotFoundException;
+use App\Organization\Exception\Location\LocationClosedException;
+use App\Organization\Exception\Location\LocationNotFoundException;
+use App\Organization\Exception\Position\PositionArchivedException;
+use App\Organization\Exception\Position\PositionNotFoundException;
 use App\Organization\Form\EmployeeAssignmentSaveType;
+use App\Organization\Form\Filter\EmployeeAssignmentFilterType;
+use App\Organization\Service\DepartmentService;
 use App\Organization\Service\EmployeeAssignmentService;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use App\Organization\Voter\EmployeeVoter;
+use App\Organization\Voter\LocationVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 #[Route(path: '/admin/employee-assignment', name: 'admin_employee-assignment_')]
@@ -25,68 +45,151 @@ final class EmployeeAssignmentController extends AbstractController
 {
     public function __construct(
         private readonly EmployeeAssignmentService $service,
+        private readonly DepartmentService $departmentService,
     ) {
     }
 
     /**
+     * @throws AccessDeniedException
      * @throws EmployeeAssignmentNotFoundException
      */
-    #[Route(path: '/{id}', name: 'index', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function index(int $id): Response
+    #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function show(int $id): Response
     {
-        $assignment = $this->service->getById($id);
+        $assignment = $this->getAccessibleAssignment($id);
 
-        return $this->render('organization/admin/employee-assignment/index.html.twig', [
+        return $this->render('organization/admin/employee_assignment/show.html.twig', [
             'assignment' => $assignment,
+            'canEndAssignment' => $this->isGranted(EmployeeVoter::END_ASSIGNMENT, $assignment->getEmployee()),
+            'canManageAssignments' => $this->isGranted(
+                EmployeeVoter::MANAGE_ASSIGNMENTS,
+                $assignment->getEmployee(),
+            ),
         ]);
     }
 
     #[Route(path: '/', name: 'list', methods: ['GET'])]
-    public function list(): Response
+    public function list(Request $request, #[CurrentUser] User $user): Response
     {
-        $assignments = $this->service->getAll();
+        $locationIds = $this->service->getAccessibleLocationIds($user);
 
-        return $this->render('organization/admin/employee-assignment/list.html.twig', [
-            'assignments' => $assignments,
+        $filters = new EmployeeAssignmentFilterDto();
+        $form = $this->createForm(EmployeeAssignmentFilterType::class, $filters, [
+            'location_ids' => $locationIds,
         ]);
+        $form->handleRequest($request);
+
+        $parameters = ['form' => $form];
+        if (!$form->isSubmitted() || $form->isValid()) {
+            $parameters['page'] = $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1), $filters);
+        }
+
+        return $this->render('organization/admin/employee_assignment/list.html.twig', $parameters);
     }
 
     /**
-     * @throws UniqueConstraintViolationException
+     * @throws AccessDeniedException
+     * @throws DepartmentNotFoundException
+     * @throws EmployeeNotFoundException
+     * @throws LocationNotFoundException
+     * @throws PositionNotFoundException
      */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
-    public function create(Request $request): Response
+    public function create(Request $request, #[CurrentUser] User $user): Response
     {
         $dto = new EmployeeAssignmentSaveDto();
         $form = $this->createForm(EmployeeAssignmentSaveType::class, $dto, [
+            'actor' => $user,
             'mode' => 'create',
+            'location_ids' => $this->service->getAccessibleLocationIds($user),
         ]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $assignment = $this->service->create($dto);
+                $department = $this->departmentService->getById($dto->departmentId, withLocation: true);
+                $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $department->getLocation());
+                $assignment = $this->service->create($dto, $user);
                 $this->addFlash('success', 'Сотрудник назначен');
 
-                return $this->redirectToRoute('admin_employee-assignment_index', ['id' => $assignment->getId()]);
-            } catch (EmployeeAssignmentAlreadyExistsException $e) {
-                $this->addFlash('error', $e->getMessage());
+                return $this->redirectToRoute('admin_employee-assignment_show', ['id' => $assignment->getId()]);
+            } catch (EmployeeFiredException $e) {
+                $form->get('employeeId')->addError(new FormError($e->getMessage()));
+            } catch (PositionArchivedException $e) {
+                $form->get('positionId')->addError(new FormError($e->getMessage()));
+            } catch (DepartmentClosedException | LocationClosedException $e) {
+                $form->get('departmentId')->addError(new FormError($e->getMessage()));
+            } catch (EmployeeAssignmentDateException | EmployeeAssignmentAlreadyExistsException $e) {
+                $form->addError(new FormError($e->getMessage()));
             }
         }
 
-        return $this->render('organization/admin/employee-assignment/create.html.twig', [
+        return $this->render('organization/admin/employee_assignment/create.html.twig', [
             'form' => $form,
         ]);
     }
 
     /**
+     * @throws AccessDeniedException
+     * @throws DepartmentNotFoundException
      * @throws EmployeeAssignmentNotFoundException
-     * @throws UniqueConstraintViolationException
+     * @throws EmployeeNotFoundException
+     * @throws LocationNotFoundException
+     * @throws PositionNotFoundException
      */
-    #[Route(path: '/edit/{id}', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function edit(int $id, Request $request): Response
+    #[Route(path: '/{id}/transfer', name: 'transfer', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    public function transfer(int $id, Request $request, #[CurrentUser] User $user): Response
     {
-        $assignment = $this->service->getById($id);
+        $assignment = $this->getAccessibleAssignment($id, EmployeeVoter::MANAGE_ASSIGNMENTS);
+        if ($assignment->isEnded()) {
+            return $this->redirectToRoute('admin_employee-assignment_show', ['id' => $id]);
+        }
+
+        $dto = EmployeeAssignmentSaveDto::fromEmployeeAssignment($assignment);
+        $form = $this->createForm(EmployeeAssignmentSaveType::class, $dto, [
+            'mode' => 'transfer',
+            'location_ids' => $this->service->getAccessibleLocationIds($user),
+        ]);
+        $form->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            $department = $this->departmentService->getById($dto->departmentId, withLocation: true);
+            $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $department->getLocation());
+            try {
+                $newAssignment = $this->service->transfer($id, $dto, $user);
+                $this->addFlash('success', 'Сотрудник переведён');
+
+                return $this->redirectToRoute('admin_employee-assignment_show', ['id' => $newAssignment->getId()]);
+            } catch (
+                EmployeeAssignmentHasActiveShiftException
+                | EmployeeAssignmentTransferException
+                | EmployeeAssignmentDateException
+                | EmployeeAssignmentAlreadyExistsException
+                | EmployeeAssignmentEndedException
+                | EmployeeFiredException
+                | PositionArchivedException
+                | DepartmentClosedException
+                | LocationClosedException $e
+            ) {
+                $form->addError(new FormError($e->getMessage()));
+            }
+        }
+
+        return $this->render('organization/admin/employee_assignment/transfer.html.twig', ['form' => $form]);
+    }
+
+    /**
+     * @throws AccessDeniedException
+     * @throws EmployeeAssignmentNotFoundException
+     * @throws EmployeeNotFoundException
+     */
+    #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    public function edit(int $id, Request $request, #[CurrentUser] User $user): Response
+    {
+        $assignment = $this->getAccessibleAssignment($id, EmployeeVoter::MANAGE_ASSIGNMENTS);
+        if ($assignment->isEnded()) {
+            return $this->redirectToRoute('admin_employee-assignment_show', ['id' => $id]);
+        }
+
         $dto = EmployeeAssignmentSaveDto::fromEmployeeAssignment($assignment);
 
         $form = $this->createForm(EmployeeAssignmentSaveType::class, $dto, [
@@ -96,29 +199,33 @@ final class EmployeeAssignmentController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->service->update($assignment, $dto);
+                $this->service->update($id, $dto, $user);
                 $this->addFlash('success', 'Данные назначения сотрудника изменены');
 
-                return $this->redirectToRoute('admin_employee-assignment_index', ['id' => $id]);
-            } catch (EmployeeAssignmentAlreadyExistsException|EmployeeAssignmentEndedException $e) {
+                return $this->redirectToRoute('admin_employee-assignment_show', ['id' => $id]);
+            } catch (EmployeeAssignmentEndedException $e) {
                 $this->addFlash('error', $e->getMessage());
             }
         }
 
-        return $this->render('organization/admin/employee-assignment/edit.html.twig', [
+        return $this->render('organization/admin/employee_assignment/edit.html.twig', [
             'form' => $form,
         ]);
     }
 
     /**
+     * @throws AccessDeniedException
      * @throws EmployeeAssignmentNotFoundException
+     * @throws EmployeeNotFoundException
      */
-    #[Route(path: '/delete/{id}', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route(path: '/{id}/delete', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsCsrfTokenValid(id: 'employee-assignment_delete')]
-    public function delete(int $id): Response
+    public function delete(int $id, #[CurrentUser] User $user): Response
     {
+        $this->getAccessibleAssignment($id, EmployeeVoter::MANAGE_ASSIGNMENTS);
+
         try {
-            $this->service->delete($id);
+            $this->service->delete($id, $user);
             $this->addFlash('success', 'Удалено назначение сотрудника');
 
             return $this->redirectToRoute('admin_employee-assignment_list');
@@ -126,22 +233,29 @@ final class EmployeeAssignmentController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_employee-assignment_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_employee-assignment_show', ['id' => $id]);
     }
 
     /**
-     * @throws UniqueConstraintViolationException
+     * @throws AccessDeniedException
+     * @throws DepartmentNotFoundException
      * @throws EmployeeAssignmentNotFoundException
+     * @throws EmployeeNotFoundException
+     * @throws LocationNotFoundException
+     * @throws PositionNotFoundException
      */
     #[Route(
-        path: '/{action}/{id}',
+        path: '/{id}/{action}',
         name: 'change_status',
         requirements: ['action' => 'end|reinstate', 'id' => '\d+'],
         methods: ['POST'],
     )]
-    public function changeStatus(int $id, string $action, Request $request): Response
+    public function changeStatus(int $id, string $action, Request $request, #[CurrentUser] User $user): Response
     {
-        $tokenId = 'employee-assignment_'.$action;
+        $attribute = $action === 'end' ? EmployeeVoter::END_ASSIGNMENT : EmployeeVoter::MANAGE_ASSIGNMENTS;
+        $this->getAccessibleAssignment($id, $attribute);
+
+        $tokenId = 'employee-assignment_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');
@@ -149,21 +263,47 @@ final class EmployeeAssignmentController extends AbstractController
 
         try {
             if ($action === 'reinstate') {
-                $this->service->reinstate($id);
+                $this->service->reinstate($id, $user);
                 $message = 'Назначение сотрудника восстановлено';
             } else {
-                $this->service->end($id);
+                $this->service->end($id, $user);
                 $message = 'Назначение сотрудника окончено';
             }
 
             $this->addFlash('success', $message);
+            if ($action === 'end' && !$user->isSuperAdmin()) {
+                return $this->redirectToRoute('admin_employee-assignment_list');
+            }
         } catch (
-            EmployeeAssignmentAlreadyExistsException|EmployeeAssignmentNotEndedException
-            |EmployeeAssignmentAlreadyEndedException $e)
-        {
+            EmployeeAssignmentHasActiveShiftException
+            | EmployeeAssignmentDateException
+            | EmployeeAssignmentAlreadyExistsException
+            | EmployeeAssignmentNotEndedException
+            | EmployeeAssignmentAlreadyEndedException
+            | EmployeeFiredException
+            | PositionArchivedException
+            | DepartmentClosedException
+            | LocationClosedException $e
+        ) {
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_employee-assignment_index', ['id' => $id]);
+        return $this->redirectToRoute('admin_employee-assignment_show', ['id' => $id]);
+    }
+
+    /**
+     * @throws AccessDeniedException
+     * @throws EmployeeAssignmentNotFoundException
+     */
+    private function getAccessibleAssignment(int $id, ?string $attribute = null): EmployeeAssignment
+    {
+        $assignment = $this->service->getById($id, withRelations: true);
+        $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $assignment->getDepartment()->getLocation());
+
+        if ($attribute !== null) {
+            $this->denyAccessUnlessGranted($attribute, $assignment->getEmployee());
+        }
+
+        return $assignment;
     }
 }

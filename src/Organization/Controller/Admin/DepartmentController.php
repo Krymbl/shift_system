@@ -6,6 +6,7 @@ namespace App\Organization\Controller\Admin;
 
 use App\Identity\Entity\User;
 use App\Organization\Dto\DepartmentSaveDto;
+use App\Organization\Dto\Filter\DepartmentFilterDto;
 use App\Organization\Exception\Department\DepartmentAlreadyClosedException;
 use App\Organization\Exception\Department\DepartmentAlreadyOpenException;
 use App\Organization\Exception\Department\DepartmentClosedException;
@@ -17,8 +18,10 @@ use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentDateExceptio
 use App\Organization\Exception\Location\LocationClosedException;
 use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Form\DepartmentSaveType;
+use App\Organization\Form\Filter\DepartmentFilterType;
 use App\Organization\Service\DepartmentService;
 use App\Organization\Service\EmployeeAssignmentService;
+use App\Organization\Service\LocationService;
 use App\Organization\Voter\LocationVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
@@ -45,7 +48,7 @@ final class DepartmentController extends AbstractController
     #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function show(int $id): Response
     {
-        $department = $this->service->getById($id);
+        $department = $this->service->getById($id, withLocation: true);
         $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $department->getLocation());
 
         return $this->render('organization/admin/department/show.html.twig', [
@@ -58,9 +61,18 @@ final class DepartmentController extends AbstractController
     {
         $locationIds = $this->employeeAssignmentService->getAccessibleLocationIds($user);
 
-        return $this->render('organization/admin/department/list.html.twig', [
-            'page' => $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1)),
+        $filters = new DepartmentFilterDto();
+        $form = $this->createForm(DepartmentFilterType::class, $filters, [
+            'location_ids' => $locationIds,
         ]);
+        $form->handleRequest($request);
+
+        $parameters = ['form' => $form];
+        if (!$form->isSubmitted() || $form->isValid()) {
+            $parameters['page'] = $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1), $filters);
+        }
+
+        return $this->render('organization/admin/department/list.html.twig', $parameters);
     }
 
     /**
@@ -68,8 +80,11 @@ final class DepartmentController extends AbstractController
      * @throws LocationNotFoundException
      */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
-    public function create(Request $request, #[CurrentUser] User $user): Response
-    {
+    public function create(
+        Request $request,
+        #[CurrentUser] User $user,
+        LocationService $locationService,
+    ): Response {
         $dto = new DepartmentSaveDto();
         $form = $this->createForm(DepartmentSaveType::class, $dto, [
             'mode' => 'create',
@@ -79,13 +94,13 @@ final class DepartmentController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $dto->location);
+                $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $locationService->getById($dto->locationId));
                 $department = $this->service->create($dto);
                 $this->addFlash('success', 'Отдел создан');
 
                 return $this->redirectToRoute('admin_department_show', ['id' => $department->getId()]);
             } catch (LocationClosedException $e) {
-                $form->get('location')->addError(new FormError($e->getMessage()));
+                $form->get('locationId')->addError(new FormError($e->getMessage()));
             } catch (DepartmentNameAlreadyTakenException $e) {
                 $form->get('name')->addError(new FormError($e->getMessage()));
             }
@@ -104,7 +119,7 @@ final class DepartmentController extends AbstractController
     #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
-        $department = $this->service->getById($id);
+        $department = $this->service->getById($id, withLocation: true);
         $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $department->getLocation());
         if ($department->isClosed()) {
             return $this->redirectToRoute('admin_department_show', ['id' => $id]);
@@ -144,7 +159,7 @@ final class DepartmentController extends AbstractController
     #[IsCsrfTokenValid(id: 'department_delete')]
     public function delete(int $id): Response
     {
-        $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $this->service->getById($id)->getLocation());
+        $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $this->service->getById($id, withLocation: true)->getLocation());
         try {
             $this->service->delete($id);
             $this->addFlash('success', "Отдел с ID $id удалён");
@@ -168,9 +183,9 @@ final class DepartmentController extends AbstractController
         requirements: ['action' => 'reopen|close', 'id' => '\d+'],
         methods: ['POST'],
     )]
-    public function changeStatus(int $id, string $action, Request $request): Response
+    public function changeStatus(int $id, string $action, Request $request, #[CurrentUser] User $user): Response
     {
-        $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $this->service->getById($id)->getLocation());
+        $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $this->service->getById($id, withLocation: true)->getLocation());
         $tokenId = 'department_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
@@ -182,7 +197,7 @@ final class DepartmentController extends AbstractController
                 $this->service->reopen($id);
                 $message = 'Отдел открыт';
             } else {
-                $this->service->close($id);
+                $this->service->close($id, $user);
                 $message = 'Отдел закрыт';
             }
 
