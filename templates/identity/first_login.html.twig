@@ -3,10 +3,10 @@
 {% block title %}Первый вход{% endblock %}
 
 {% block body %}
-    <h1>Первый вход</h1>
+    <h1 class="h3 fw-semibold mb-4">Первый вход</h1>
     <p>Введите почту и код, который вам передал администратор, затем задайте пароль.</p>
-    {{ form_start(form) }}
+    {{ form_start(form, {attr: form.vars.attr|merge({'data-turbo': 'false'})}) }}
     {{ form_widget(form) }}
-    <button type="submit">Установить пароль</button>
+    <button class="btn btn-primary w-100 mb-3" type="submit">Установить пароль</button>
     {{ form_end(form) }}
 {% endblock %}

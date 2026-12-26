@@ -3,29 +3,30 @@
 {% block title %}Сотрудник № {{ employee.id }}{% endblock %}
 
 {% block body %}
-    <h1>{{ block('title') }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     <p>{{ employee.lastName }}</p>
-    <a href="{{ path('admin_user_show', {id: userId}) }}">Учётная запись</a>
-    <dl>
-        <dt>Имя</dt>
-        <dd>{{ employee.firstName|default('—') }}</dd>
-        <dt>Почта</dt>
-        <dd>{{ employee.email|default('—') }}</dd>
-        <dt>Телефон</dt>
-        <dd>{{ employee.phone|default('—') }}</dd>
-        <dt>Дата приёма</dt>
-        <dd>{{ employee.hiredAt|date('d.m.Y') }}</dd>
+    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_user_show', {id: userId}) }}">Учётная запись</a>
+    <dl class="row gy-2 mb-4">
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Имя</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ employee.firstName|default('—') }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Почта</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ employee.email|default('—') }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Телефон</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ employee.phone|default('—') }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Дата приёма</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ employee.hiredAt|date('d.m.Y') }}</dd>
     </dl>
     {% if employee.firedAt %}
         <p>Уволен {{ employee.firedAt|date('d.m.Y') }}</p>
     {% elseif canEdit %}
-        <a href="{{ path('admin_employee_edit', {id: employee.id}) }}">Редактировать</a>
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_employee_edit', {id: employee.id}) }}">Редактировать</a>
     {% endif %}
     {% if canChangeStatus %}
         {% set action = employee.firedAt ? 'reinstate' : 'fire' %}
         {% include 'common/post_action.html.twig' with {
             url: path('admin_employee_change_status', {id: employee.id, action: action}),
             token: 'employee_' ~ action,
+            variant: employee.firedAt ? 'success' : 'outline-secondary',
             label: employee.firedAt ? 'Восстановить' : 'Уволить'
         } only %}
     {% endif %}
@@ -34,6 +35,7 @@
         {% include 'common/post_action.html.twig' with {
             url: path('admin_employee_delete', {id: employee.id}),
             token: 'employee_delete',
+            variant: 'outline-danger',
             label: 'Удалить'
         } only %}
     {% endif %}
@@ -41,9 +43,10 @@
         {% if not employee.administrator and firstLoginPending %}
             <p>После назначения администратором потребуется выдать новый код первого входа.</p>
         {% endif %}
+        {% set action = employee.administrator ? 'revoke' : 'grant' %}
         {% include 'common/post_action.html.twig' with {
-            url: path('admin_employee_set_administrator', {id: employee.id, action: employee.administrator ? 'revoke' : 'grant'}),
-            token: 'employee_administrator_' ~ (employee.administrator ? 'revoke' : 'grant'),
+            url: path('admin_employee_set_administrator', {id: employee.id, action: action}),
+            token: 'employee_administrator_' ~ action,
             label: employee.administrator ? 'Снять права администратора' : 'Назначить администратором'
         } only %}
     {% endif %}

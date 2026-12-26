@@ -4,7 +4,7 @@ export default class extends Controller {
     connect() {
         if (!this.element.querySelector('[data-action="checklist#add"]')) {
             this.element.insertAdjacentHTML('beforeend',
-                '<button type="button" data-action="checklist#add">Добавить пункт</button>'
+                '<button class="btn btn-sm btn-outline-primary" type="button" data-action="checklist#add">Добавить пункт</button>'
             );
         }
 
@@ -19,7 +19,24 @@ export default class extends Controller {
         this.removed = this.form?.querySelector('[data-removed-checklist-items]');
         this.nextRemovedIndex = this.removed ? this.nextCollectionIndex(this.removed, 'input') : 0;
         this.service = this.form?.querySelector('[data-task-service]');
-        this.onServiceChange = () => this.applyService();
+        if (!this.service) {
+            return;
+        }
+
+        this.warning = document.createElement('p');
+        this.warning.className = 'alert alert-warning mt-2';
+        this.warning.dataset.turboTemporary = '';
+        this.warning.setAttribute('role', 'status');
+        this.warning.hidden = true;
+        this.clearButton = document.createElement('button');
+        this.clearButton.className = 'btn btn-sm btn-outline-secondary mt-2';
+        this.clearButton.dataset.turboTemporary = '';
+        this.clearButton.type = 'button';
+        this.clearButton.textContent = 'Очистить данные услуги';
+        this.clearButton.hidden = true;
+        this.clearButton.addEventListener('click', () => this.clearService());
+        this.service.after(this.warning, this.clearButton);
+        this.onServiceChange = () => this.loadService();
         this.service?.addEventListener('change', this.onServiceChange);
     }
 
@@ -35,6 +52,10 @@ export default class extends Controller {
     }
 
     disconnect() {
+        this.pending?.abort();
+        this.service?.setCustomValidity('');
+        this.warning?.remove();
+        this.clearButton?.remove();
         this.service?.removeEventListener('change', this.onServiceChange);
     }
 
@@ -51,26 +72,101 @@ export default class extends Controller {
         this.element.querySelector('[data-action="checklist#add"]').before(template.content);
     }
 
-    applyService() {
-        const json = this.service.selectedOptions[0]?.dataset.taskDefaults;
-        if (!json) {
+    async loadService() {
+        this.pending?.abort();
+        this.service.setCustomValidity('');
+        this.warning.hidden = true;
+        this.clearButton.hidden = true;
+        if (!this.service.value) {
+            this.clearButton.hidden = false;
             return;
         }
 
-        const defaults = JSON.parse(json);
-        for (const field of ['name', 'description', 'requiredPosition', 'employeePay', 'clientPrice']) {
-            const input = this.form.querySelector(`[name$="[${field}]"]`);
-            const value = defaults[field];
-            if (value !== null && (field === 'employeePay' || field === 'clientPrice')) {
-                const kopecks = String(value).padStart(3, '0');
-                input.value = kopecks.slice(0, -2) + ',' + kopecks.slice(-2);
-            } else {
-                input.value = value ?? '';
+        const url = this.service.dataset.serviceUrl.replace(/0$/, this.service.value);
+        const request = new AbortController();
+        this.pending = request;
+        this.service.setCustomValidity('Дождитесь загрузки услуги');
+        try {
+            const response = await fetch(url, {
+                signal: request.signal,
+                headers: { Accept: 'application/json' },
+            });
+            const data = await response.json();
+            if (request.signal.aborted) {
+                return;
+            }
+            if (!response.ok) {
+                this.showServiceError(data?.error);
+                return;
+            }
+
+            this.applyService(data);
+            this.service.setCustomValidity('');
+        } catch {
+            if (!request.signal.aborted) {
+                this.showServiceError();
             }
         }
+    }
+
+    showServiceError(message) {
+        const error = typeof message === 'string' && message.trim()
+            ? message
+            : 'Не удалось загрузить услугу. Выберите её заново';
+        this.service.setCustomValidity(error);
+        this.warning.textContent = error;
+        this.warning.hidden = false;
+    }
+
+    clearService() {
+        if (!window.confirm('Очистить название, описание, суммы, должность и чек-лист задачи?')) {
+            return;
+        }
+        this.applyService({ items: [] });
+        this.clearButton.hidden = true;
+    }
+
+    setPosition(input, serviceData) {
+        const { requiredPositionId, requiredPositionName, positionArchived } = serviceData;
+        const select = input.tomselect;
+        if (positionArchived) {
+            this.warning.textContent = 'Должность услуги недоступна. Выберите другую или оставьте поле пустым';
+            this.warning.hidden = false;
+        }
+        if (!requiredPositionId || positionArchived) {
+            select?.clear();
+            input.value = '';
+            return;
+        }
+
+        const value = String(requiredPositionId);
+        if (select) {
+            select.addOption({ value, text: requiredPositionName });
+            select.setValue(value);
+        } else {
+            input.add(new Option(requiredPositionName, value, false, true));
+        }
+    }
+
+    formatAmount(value) {
+        if (value == null) {
+            return '';
+        }
+
+        const kopecks = String(value).padStart(3, '0');
+        return kopecks.slice(0, -2) + ',' + kopecks.slice(-2);
+    }
+
+    applyService(serviceData) {
+        const input = name => this.form.querySelector(`[name$="[${name}]"]`);
+        input('name').value = serviceData.name ?? '';
+        input('description').value = serviceData.description ?? '';
+        input('employeePay').value = this.formatAmount(serviceData.employeePay);
+        input('clientPrice').value = this.formatAmount(serviceData.clientPrice);
+        this.setPosition(input('requiredPositionId'), serviceData);
 
         this.element.querySelectorAll('[data-checklist-row]').forEach(row => row.remove());
-        defaults.items.forEach(text => this.insertRow(text));
+        serviceData.items.forEach(text => this.insertRow(text));
         this.updateRows();
     }
 
@@ -112,9 +208,9 @@ export default class extends Controller {
 
             if (!row.querySelector('[data-action="checklist#remove"]')) {
                 row.insertAdjacentHTML('beforeend',
-                    '<button type="button" data-action="checklist#move" data-offset="-1" aria-label="Поднять пункт">↑</button>' +
-                    '<button type="button" data-action="checklist#move" data-offset="1" aria-label="Опустить пункт">↓</button>' +
-                    '<button type="button" data-action="checklist#remove">Удалить</button>'
+                    '<button class="btn btn-sm btn-outline-secondary" type="button" data-action="checklist#move" data-offset="-1" aria-label="Поднять пункт">↑</button>' +
+                    '<button class="btn btn-sm btn-outline-secondary" type="button" data-action="checklist#move" data-offset="1" aria-label="Опустить пункт">↓</button>' +
+                    '<button class="btn btn-sm btn-outline-danger" type="button" data-action="checklist#remove">Удалить</button>'
                 );
             }
             row.querySelector('[data-offset="-1"]').disabled = index === 0;

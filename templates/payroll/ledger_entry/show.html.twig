@@ -3,14 +3,14 @@
 {% block title %}Запись № {{ ledger.id }}{% endblock %}
 
 {% block body %}
-    <h1>{{ block('title') }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     <p>{{ ledger.type.title }}</p>
-    <dl>
-        <dt>Дата</dt>
-        <dd>{{ ledger.createdAt|date('d.m.Y H:i') }}</dd>
-        <dt>Сумма</dt>
-        <dd>{{ ledger.type.sign() > 0 ? '+' : '−' }}{{ ledger.amount|money }} ₽</dd>
-        <dt>Комментарий</dt>
-        <dd>{{ ledger.comment|default('—') }}</dd>
+    <dl class="row gy-2 mb-4">
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Дата</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ ledger.createdAt|date('d.m.Y H:i') }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Сумма</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ ledger.type.sign() > 0 ? '+' : '−' }}{{ ledger.amount|money }} ₽</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Комментарий</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ ledger.comment|default('—') }}</dd>
     </dl>
 {% endblock %}

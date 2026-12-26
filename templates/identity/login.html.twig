@@ -3,15 +3,15 @@
 {% block title %}Вход{% endblock %}
 
 {% block body %}
-    <h1>Вход в систему смен</h1>
+    <h1 class="h3 fw-semibold mb-4">Вход в систему смен</h1>
     {% if error %}
-        <p role="alert">{{ error.messageKey|trans(error.messageData, 'security', 'ru') }}</p>
+        <p class="alert alert-danger" role="alert">{{ error.messageKey|trans(error.messageData, 'security', 'ru') }}</p>
     {% endif %}
     <form class="login-form" method="post" action="{{ path('login') }}">
-        <label>
+        <label class="form-label d-block mb-3">
             Электронная почта
             <input
-                class="username-input"
+                class="username-input form-control"
                 type="email"
                 name="_username"
                 value="{{ last_username }}"
@@ -19,14 +19,17 @@
                 autocomplete="username"
             >
         </label>
-        <label>
+        <label class="form-label d-block mb-3">
             Пароль
-            <input class="password-input" type="password" name="_password" required autocomplete="current-password">
+            <input class="password-input form-control" type="password" name="_password" required autocomplete="current-password">
         </label>
         <input class="csrf-token-input" type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
-        <button>Войти</button>
+        <button class="btn btn-primary w-100 mb-3">Войти</button>
     </form>
-    <p>
+    <p class="mb-0 text-center">
         <a href="{{ path('first_login') }}">Первый вход по коду приглашения</a>
+    </p>
+    <p class="mt-2 mb-0 text-center">
+        <a href="{{ path('root_login') }}" data-turbo="false">Вход суперадминистратора</a>
     </p>
 {% endblock %}

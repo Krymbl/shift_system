@@ -3,31 +3,30 @@
 {% block title %}Точка № {{ location.id }}{% endblock %}
 
 {% block body %}
-    <h1>{{ block('title') }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     <p>{{ location.name }}</p>
-    <dl>
-        <dt>Адрес</dt>
-        <dd>{{ location.address|default('—') }}</dd>
-        <dt>Телефон</dt>
-        <dd>{{ location.phone|default('—') }}</dd>
+    <dl class="row gy-2 mb-4">
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Адрес</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ location.address|default('—') }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Телефон</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ location.phone|default('—') }}</dd>
     </dl>
     {% if location.closedAt %}
         <p>Закрыта {{ location.closedAt|date('d.m.Y') }}</p>
     {% else %}
-        <a href="{{ path('admin_location_edit', {id: location.id}) }}">Редактировать</a>
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_location_edit', {id: location.id}) }}">Редактировать</a>
     {% endif %}
     {% set action = location.closed ? 'reopen' : 'close' %}
-    <form
-        class="location-status-form"
-        method="post"
-        action="{{ path('admin_location_change_status', {id: location.id, action: action}) }}"
-    >
-        <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('location_' ~ action) }}">
-        <button>{{ location.closed ? 'Открыть' : 'Закрыть' }}</button>
-    </form>
+    {% include 'common/post_action.html.twig' with {
+        url: path('admin_location_change_status', {id: location.id, action: action}),
+        token: 'location_' ~ action,
+        variant: location.closed ? 'success' : 'outline-secondary',
+        label: location.closed ? 'Открыть' : 'Закрыть'
+    } only %}
     {% include 'common/post_action.html.twig' with {
         url: path('admin_location_delete', {id: location.id}),
         token: 'location_delete',
+        variant: 'outline-danger',
         label: 'Удалить'
     } only %}
 {% endblock %}

@@ -1,9 +1,9 @@
 {% extends 'base.html.twig' %}
 
 {% block body %}
-    <h1>{{ block('title') }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     {{ form_start(form) }}
     {{ form_widget(form) }}
-    <button>Сохранить</button>
+    <button class="btn btn-primary">Сохранить</button>
     {{ form_end(form) }}
 {% endblock %}

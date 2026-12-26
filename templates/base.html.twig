@@ -7,58 +7,119 @@
             {% block title %}Система смен{% endblock %}
         </title>
         {% block stylesheets %}
+            <link rel="stylesheet" href="{{ asset('bootstrap/bootstrap.min.css') }}">
         {% endblock %}
         {% block javascripts %}
+            <script defer src="{{ asset('bootstrap/bootstrap.bundle.min.js') }}"></script>
             {% block importmap %}{{ importmap('app') }}{% endblock %}
         {% endblock %}
     </head>
-    <body>
+    <body class="bg-body-tertiary">
         {% if app.user %}
-            <nav aria-label="Личный кабинет">
-                <a href="{{ path('profile_show') }}">Мой профиль</a>
-                {% if is_granted('ROLE_ADMIN') or is_granted('ROLE_SUPER_ADMIN') %}
-                    <a href="{{ path('admin_user_list') }}">Пользователи</a>
-                    <a href="{{ path('admin_location_list') }}">Точки</a>
-                    <a href="{{ path('admin_department_list') }}">Отделы</a>
-                    <a href="{{ path('admin_position_list') }}">Должности</a>
-                    <a href="{{ path('admin_employee_list') }}">Сотрудники</a>
-                    <a href="{{ path('admin_employee-assignment_list') }}">Назначения</a>
-                    <a href="{{ path('admin_client_list') }}">Клиенты</a>
-                    <a href="{{ path('admin_product_list') }}">Товары</a>
-                    <a href="{{ path('admin_service-type_list') }}">Услуги</a>
-                    <a href="{{ path('admin_task_list') }}">Задачи</a>
-                    <a href="{{ path('admin_shift_list') }}">Смены</a>
-                    <a href="{{ path('admin_work-order_list') }}">Заказы</a>
-                    <a href="{{ path('admin_work-object_list') }}">Объекты работ</a>
-                    <a href="{{ path('admin_ledger-entry_create', {mode: 'bonus'}) }}">Премия</a>
-                    <a href="{{ path('admin_ledger-entry_create', {mode: 'penalty'}) }}">Штраф</a>
-                    <a href="{{ path('admin_ledger-entry_create_correction') }}">Корректировка</a>
-                {% endif %}
-                {% if is_granted('ROLE_CLIENT') %}
-                    <a href="{{ path('work-order_mine') }}">Мои заказы</a>
-                {% endif %}
-                {% if is_granted('ROLE_EMPLOYEE') %}
-                    <a href="{{ path('task_mine') }}">Мои задачи</a>
-                    <a href="{{ path('shift_mine') }}">Мои смены</a>
-                    <a href="{{ path('ledger-entry_mine') }}">Мои начисления</a>
-                {% endif %}
-                <form class="logout-form" method="post" action="{{ path('logout') }}">
-                    <input class="csrf-token-input" type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
-                    <button>Выйти</button>
-                </form>
+            <nav class="navbar navbar-expand-xl shadow-sm" data-bs-theme="dark" aria-label="Основная навигация">
+                <div class="container-xl">
+                    <a class="navbar-brand fw-semibold" href="{{ path('profile_show') }}">Система смен</a>
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainMenu"
+                            aria-controls="mainMenu" aria-expanded="false" aria-label="Меню">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                    <div class="collapse navbar-collapse" id="mainMenu">
+                        <div class="navbar-nav me-auto">
+                            {% if is_granted('ROLE_EMPLOYEE') or is_granted('ROLE_CLIENT') %}
+                                <div class="nav-item dropdown">
+                                    <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Личный кабинет
+                                    </button>
+                                    <div class="dropdown-menu" data-bs-theme="light">
+                                        <a class="dropdown-item" href="{{ path('profile_show') }}">Мой профиль</a>
+                                        {% if is_granted('ROLE_CLIENT') %}
+                                            <a class="dropdown-item" href="{{ path('work-order_mine') }}">Мои заказы</a>
+                                        {% endif %}
+                                        {% if is_granted('ROLE_EMPLOYEE') %}
+                                            <a class="dropdown-item" href="{{ path('task_mine') }}">Мои задачи</a>
+                                            <a class="dropdown-item" href="{{ path('shift_mine') }}">Мои смены</a>
+                                            <a class="dropdown-item" href="{{ path('ledger-entry_mine') }}">Мои начисления</a>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            {% else %}
+                                <a class="nav-link" href="{{ path('profile_show') }}">Мой профиль</a>
+                            {% endif %}
+                            {% if is_granted('ROLE_ADMIN') or is_granted('ROLE_SUPER_ADMIN') %}
+                                <div class="nav-item dropdown">
+                                    <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Организация
+                                    </button>
+                                    <div class="dropdown-menu" data-bs-theme="light">
+                                        <a class="dropdown-item" href="{{ path('admin_location_list') }}">Точки</a>
+                                        <a class="dropdown-item" href="{{ path('admin_department_list') }}">Отделы</a>
+                                        <a class="dropdown-item" href="{{ path('admin_position_list') }}">Должности</a>
+                                        <a class="dropdown-item" href="{{ path('admin_employee_list') }}">Сотрудники</a>
+                                        <a class="dropdown-item" href="{{ path('admin_employee-assignment_list') }}">Назначения</a>
+                                        <a class="dropdown-item" href="{{ path('admin_user_list') }}">Пользователи</a>
+                                    </div>
+                                </div>
+                                <div class="nav-item dropdown">
+                                    <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Каталог
+                                    </button>
+                                    <div class="dropdown-menu" data-bs-theme="light">
+                                        <a class="dropdown-item" href="{{ path('admin_product_list') }}">Товары</a>
+                                        <a class="dropdown-item" href="{{ path('admin_service-type_list') }}">Услуги</a>
+                                    </div>
+                                </div>
+                                <div class="nav-item dropdown">
+                                    <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Задачи и смены
+                                    </button>
+                                    <div class="dropdown-menu" data-bs-theme="light">
+                                        <a class="dropdown-item" href="{{ path('admin_task_list') }}">Задачи</a>
+                                        <a class="dropdown-item" href="{{ path('admin_shift_list') }}">Смены</a>
+                                    </div>
+                                </div>
+                                <div class="nav-item dropdown">
+                                    <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Заказы
+                                    </button>
+                                    <div class="dropdown-menu" data-bs-theme="light">
+                                        <a class="dropdown-item" href="{{ path('admin_work-order_list') }}">Заказы</a>
+                                        <a class="dropdown-item" href="{{ path('admin_client_list') }}">Клиенты</a>
+                                        <a class="dropdown-item" href="{{ path('admin_work-object_list') }}">Объекты работ</a>
+                                    </div>
+                                </div>
+                                <div class="nav-item dropdown">
+                                    <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Начисления
+                                    </button>
+                                    <div class="dropdown-menu" data-bs-theme="light">
+                                        <a class="dropdown-item" href="{{ path('admin_ledger-entry_create', {mode: 'bonus'}) }}">Премия</a>
+                                        <a class="dropdown-item" href="{{ path('admin_ledger-entry_create', {mode: 'penalty'}) }}">Штраф</a>
+                                        <a class="dropdown-item" href="{{ path('admin_ledger-entry_create_correction') }}">Корректировка</a>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </div>
+                        <form class="logout-form" method="post" action="{{ path('logout') }}">
+                            <input class="csrf-token-input" type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+                            <button class="btn btn-sm btn-outline-light">Выйти</button>
+                        </form>
+                    </div>
+                </div>
             </nav>
         {% endif %}
-        <main>
-            {% for category, messages in app.flashes %}
-                {% for message in messages %}
-                    <p role="{{ category == 'error' ? 'alert' : 'status' }}">{{ message }}</p>
+        <div class="container-xl py-4">
+            <main class="bg-body rounded-3 border shadow-sm p-3 p-md-4 {{ app.user ? '' : 'col-md-8 col-lg-5 mx-auto mt-md-5' }}">
+                {% for category, messages in app.flashes %}
+                    {% for message in messages %}
+                        <p data-turbo-temporary class="alert alert-{{ category == 'error' ? 'danger' : category }}" role="{{ category == 'error' ? 'alert' : 'status' }}">{{ message }}</p>
+                    {% endfor %}
                 {% endfor %}
-            {% endfor %}
-            {% block body %}
-            {% endblock %}
-            {% if page is defined %}
-                {% include 'common/pagination.html.twig' %}
-            {% endif %}
-        </main>
+                {% block body %}
+                {% endblock %}
+                {% if page is defined %}
+                    {% include 'common/pagination.html.twig' %}
+                {% endif %}
+            </main>
+        </div>
     </body>
 </html>

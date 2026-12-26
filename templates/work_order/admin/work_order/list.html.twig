@@ -3,24 +3,23 @@
 {% block title %}Заказ-наряды{% endblock %}
 
 {% block body %}
-    <h1>Заказ-наряды</h1>
+    <h1 class="h3 fw-semibold mb-4">Заказ-наряды</h1>
     {% include 'common/filters.html.twig' %}
 
     {% if page is defined %}
         {% set listParams = {page: page.pageNumber, (form.vars.name): app.request.query.all(form.vars.name)} %}
-        <a href="{{ path('admin_work-order_create') }}">Создать заказ</a>
-        ·
-        <a href="{{ path('admin_work-order-product_create') }}">Добавить товар</a>
-        <ul>
+        <a class="btn btn-primary" href="{{ path('admin_work-order_create') }}">Создать заказ</a>
+        <a class="btn btn-primary" href="{{ path('admin_work-order-product_create') }}">Добавить товар</a>
+        <ul class="list-group list-group-flush my-3">
             {% for workOrder in page.items %}
-                <li>
-                    <a href="{{ path('admin_work-order_show', {id: workOrder.id}) }}">№ {{ workOrder.id }}</a>
-                    · {{ workOrder.location.name }} · {{ workOrder.status.title }}
+                <li class="list-group-item py-3">
+                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_work-order_show', {id: workOrder.id}) }}">№ {{ workOrder.id }}</a>
+                    · {{ workOrder.location.name }} {% include 'common/status.html.twig' with {status: workOrder.status} only %}
                     {% if workOrder.status.value == 'open' %}
-                        <a href="{{ path('admin_work-order_edit', {id: workOrder.id}) }}">Редактировать</a>
+                        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_work-order_edit', {id: workOrder.id}) }}">Редактировать</a>
                         {% for action, label in {'close':'Закрыть','cancel':'Отменить'} %}
                             <form
-                                class="work-order-action-form"
+                                class="work-order-action-form d-inline-block my-1 align-middle"
                                 method="post"
                                 action="{{ path('admin_work-order_change_status', listParams|merge({id: workOrder.id, action: action})) }}"
                             >
@@ -30,16 +29,16 @@
                                     name="_token"
                                     value="{{ csrf_token('work-order_' ~ action) }}"
                                 >
-                                <button>{{ label }}</button>
+                                <button class="btn btn-sm btn-{{ action == 'close' ? 'success' : 'outline-danger' }}">{{ label }}</button>
                             </form>
                         {% endfor %}
                     {% elseif workOrder.status.value == 'closed' %}
                         · {{ workOrder.finalPriceSnapshot|money }} ₽
                         {% if workOrder.paidAt %}
-                            · Оплачен
+                            <span class="badge text-bg-success">Оплачен</span>
                         {% else %}
                             <form
-                                class="work-order-action-form"
+                                class="work-order-action-form d-inline-block my-1 align-middle"
                                 method="post"
                                 action="{{ path('admin_work-order_pay', listParams|merge({id: workOrder.id})) }}"
                             >
@@ -49,21 +48,21 @@
                                     name="_token"
                                     value="{{ csrf_token('work-order_pay') }}"
                                 >
-                                <label>
+                                <label class="form-label">
                                     Способ оплаты
-                                    <select class="method-input" name="method">
-                                        <option value="cash">Наличные</option>
-                                        <option value="card">Карта</option>
-                                        <option value="transfer">Перевод</option>
+                                    <select class="method-input form-select form-select-sm" name="method">
+                                        {% for method in paymentMethods %}
+                                            <option value="{{ method.value }}">{{ method.title }}</option>
+                                        {% endfor %}
                                     </select>
                                 </label>
-                                <button>Принять оплату</button>
+                                <button class="btn btn-sm btn-success">Принять оплату</button>
                             </form>
                         {% endif %}
                     {% endif %}
                 </li>
             {% else %}
-                <li>Заказов пока нет</li>
+                <li class="list-group-item text-body-secondary py-4">Заказов пока нет</li>
             {% endfor %}
         </ul>
     {% endif %}

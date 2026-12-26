@@ -3,30 +3,31 @@
 {% block title %}Назначение № {{ assignment.id }}{% endblock %}
 
 {% block body %}
-    <h1>{{ block('title') }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     <p>{{ assignment.position.name }}</p>
-    <dl>
-        <dt>Сотрудник</dt>
-        <dd>{{ assignment.employee.user.fullName }}</dd>
-        <dt>Точка</dt>
-        <dd>{{ assignment.department.location.name }}</dd>
-        <dt>Отдел</dt>
-        <dd>{{ assignment.department.name }}</dd>
-        <dt>Ставка за час</dt>
-        <dd>{{ assignment.hourlyRate|money }} ₽</dd>
-        <dt>Начало</dt>
-        <dd>{{ assignment.startedAt|date('d.m.Y') }}</dd>
+    <dl class="row gy-2 mb-4">
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Сотрудник</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ assignment.employee.user.fullName }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Точка</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ assignment.department.location.name }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Отдел</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ assignment.department.name }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Ставка за час</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ assignment.hourlyRate|money }} ₽</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Начало</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ assignment.startedAt|date('d.m.Y') }}</dd>
     </dl>
     {% if assignment.endedAt %}
         <p>Завершено {{ assignment.endedAt|date('d.m.Y') }}</p>
     {% elseif canManageAssignments %}
-        <a href="{{ path('admin_employee-assignment_edit', {id: assignment.id}) }}">Редактировать</a>
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_employee-assignment_edit', {id: assignment.id}) }}">Редактировать</a>
     {% endif %}
     {% if assignment.ended ? canManageAssignments : canEndAssignment %}
         {% set action = assignment.ended ? 'reinstate' : 'end' %}
         {% include 'common/post_action.html.twig' with {
             url: path('admin_employee-assignment_change_status', {id: assignment.id, action: action}),
             token: 'employee-assignment_' ~ action,
+            variant: assignment.ended ? 'success' : 'outline-secondary',
             label: assignment.ended ? 'Восстановить' : 'Завершить'
         } only %}
     {% endif %}
@@ -34,10 +35,11 @@
         {% include 'common/post_action.html.twig' with {
             url: path('admin_employee-assignment_delete', {id: assignment.id}),
             token: 'employee-assignment_delete',
+            variant: 'outline-danger',
             label: 'Удалить'
         } only %}
     {% endif %}
     {% if not assignment.ended and canManageAssignments %}
-        <a href="{{ path('admin_employee-assignment_transfer', {id: assignment.id}) }}">Перевести сотрудника</a>
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_employee-assignment_transfer', {id: assignment.id}) }}">Перевести сотрудника</a>
     {% endif %}
 {% endblock %}

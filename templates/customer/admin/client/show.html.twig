@@ -3,25 +3,26 @@
 {% block title %}Клиент № {{ client.id }}{% endblock %}
 
 {% block body %}
-    <h1>{{ block('title') }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     <p>{{ client.lastName }}</p>
-    <a href="{{ path('admin_user_show', {id: userId}) }}">Учётная запись</a>
-    <dl>
-        <dt>Имя</dt>
-        <dd>{{ client.firstName|default('—') }}</dd>
-        <dt>Почта</dt>
-        <dd>{{ client.email|default('—') }}</dd>
-        <dt>Телефон</dt>
-        <dd>{{ client.phone|default('—') }}</dd>
-        <dt>Примечание</dt>
-        <dd>{{ client.note|default('—') }}</dd>
+    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_user_show', {id: userId}) }}">Учётная запись</a>
+    <dl class="row gy-2 mb-4">
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Имя</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ client.firstName|default('—') }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Почта</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ client.email|default('—') }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Телефон</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ client.phone|default('—') }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Примечание</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ client.note|default('—') }}</dd>
     </dl>
-    <a href="{{ path('admin_client_edit', {id: client.id}) }}">Редактировать</a>
+    <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_client_edit', {id: client.id}) }}">Редактировать</a>
     {% if canDelete %}
         <p>Учётная запись тоже удалится, если первый пароль ещё не установлен и других связанных данных нет.</p>
         {% include 'common/post_action.html.twig' with {
             url: path('admin_client_delete', {id: client.id}),
             token: 'client_delete',
+            variant: 'outline-danger',
             label: 'Удалить'
         } only %}
     {% endif %}

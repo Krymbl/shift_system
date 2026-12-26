@@ -1,0 +1,14 @@
+{% set colors = {
+    new: 'primary',
+    requested: 'warning',
+    assigned: 'info',
+    open: 'primary',
+    in_progress: 'primary',
+    submitted: 'warning',
+    accepted: 'success',
+    closed: 'success',
+    forced_closed: 'warning',
+    cancelled: 'secondary',
+    rejected: 'danger'
+} %}
+<span class="badge text-bg-{{ colors[status.value] }}">{{ status.title }}</span>

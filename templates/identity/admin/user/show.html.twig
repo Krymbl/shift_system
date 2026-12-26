@@ -3,16 +3,20 @@
 {% block title %}{{ user.lastName }} {{ user.firstName }}{% endblock %}
 
 {% block body %}
-    <h1>{{ block('title') }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     <p>{{ user.email }}</p>
     <p>
-        Статус: {{ user.deactivatedAt ? 'Деактивирована' : (user.firstLoginPending ? 'Ожидает первого входа' : 'Активна') }}
+        Статус: <span class="badge text-bg-{{ user.deactivatedAt ? 'secondary' : (user.firstLoginPending ? 'warning' : 'success') }}">{{ user.deactivatedAt ? 'Деактивирована' : (user.firstLoginPending ? 'Ожидает первого входа' : 'Активна') }}</span>
     </p>
+    {% if is_granted('ROLE_SUPER_ADMIN') and canEdit %}
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_user_edit', {id: user.id}) }}">Редактировать</a>
+    {% endif %}
     {% if canIssueCode %}
         {% include 'common/post_action.html.twig' with {
             url: path('admin_user_issue_first_login_code', {id: user.id}),
             token: 'first_login_code_' ~ user.id,
-            label: 'Выдать код первого входа'
+            variant: 'primary',
+            label: 'Выдать код и отправить на почту'
         } only %}
     {% endif %}
     {% if canChangeStatus %}
@@ -20,19 +24,21 @@
         {% include 'common/post_action.html.twig' with {
             url: path('admin_user_change_status', {id: user.id, action: action}),
             token: 'user_' ~ action,
+            variant: user.deactivatedAt ? 'success' : 'outline-secondary',
             label: user.deactivatedAt ? 'Активировать' : 'Деактивировать'
         } only %}
     {% endif %}
     {% if canLinkEmployee %}
-        <a href="{{ path('admin_employee_link', {userId: user.id}) }}">Привязать сотрудника</a>
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_employee_link', {userId: user.id}) }}">Привязать сотрудника</a>
     {% endif %}
     {% if canLinkClient %}
-        <a href="{{ path('admin_client_link', {userId: user.id}) }}">Привязать клиента</a>
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_client_link', {userId: user.id}) }}">Привязать клиента</a>
     {% endif %}
     {% if canDelete %}
         {% include 'common/post_action.html.twig' with {
             url: path('admin_user_delete', {id: user.id}),
             token: 'user_delete',
+            variant: 'outline-danger',
             label: 'Удалить учётную запись'
         } only %}
     {% endif %}

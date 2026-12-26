@@ -3,9 +3,9 @@
 {% block title %}Корректировка начисления{% endblock %}
 
 {% block body %}
-    <h1>{{ block('title') }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     <form class="employee-select-form" method="get">
         {{ form_row(form) }}
-        <button>Продолжить</button>
+        <button class="btn btn-primary">Продолжить</button>
     </form>
 {% endblock %}

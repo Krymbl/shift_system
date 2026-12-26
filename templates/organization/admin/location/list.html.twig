@@ -3,25 +3,25 @@
 {% block title %}Точки{% endblock %}
 
 {% block body %}
-    <h1>{{ block('title') }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     {% include 'common/filters.html.twig' %}
 
     {% if page is defined %}
         {% if is_granted('ROLE_SUPER_ADMIN') %}
             <p>
-                <a href="{{ path('admin_location_create') }}">Создать</a>
+                <a class="btn btn-primary" href="{{ path('admin_location_create') }}">Создать</a>
             </p>
         {% endif %}
-        <ul>
+        <ul class="list-group list-group-flush my-3">
             {% for location in page.items %}
-                <li>
-                    <a href="{{ path('admin_location_show', {id: location.id}) }}">№ {{ location.id }} · {{ location.name }}</a>
+                <li class="list-group-item py-3">
+                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_location_show', {id: location.id}) }}">№ {{ location.id }} · {{ location.name }}</a>
                     {% if location.closedAt %}
-                        · Закрыта
+                        <span class="badge text-bg-secondary">Закрыта</span>
                     {% endif %}
                 </li>
             {% else %}
-                <li>Записей пока нет</li>
+                <li class="list-group-item text-body-secondary py-4">Записей пока нет</li>
             {% endfor %}
         </ul>
     {% endif %}

@@ -3,24 +3,24 @@
 {% block title %}{{ admin ? 'Смены сотрудников' : 'Мои смены' }}{% endblock %}
 
 {% block body %}
-    <h1>{{ block('title') }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     {% include 'common/filters.html.twig' %}
 
     {% if page is defined %}
         {% set listParams = {page: page.pageNumber, (form.vars.name): app.request.query.all(form.vars.name)} %}
         {% for assignment in assignments|default([]) %}
-            <form class="shift-action-form" action="{{ path('shift_request', listParams|merge({id: assignment.id})) }}" method="post">
+            <form class="shift-action-form d-inline-block my-1 align-middle" action="{{ path('shift_request', listParams|merge({id: assignment.id})) }}" method="post">
                 <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_request') }}">
-                <button>
+                <button class="btn btn-primary">
                     Подать заявку · {{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}
                 </button>
             </form>
         {% endfor %}
-        <ul>
+        <ul class="list-group list-group-flush my-3">
             {% for shift in page.items %}
                 {% set assignment = shift.employeeAssignment %}
-                <li>
-                    <strong>№ {{ shift.id }} · {{ shift.status.title }}</strong>
+                <li class="list-group-item py-3">
+                    <strong>№ {{ shift.id }} {% include 'common/status.html.twig' with {status: shift.status} only %}</strong>
                     {% if admin %}
                         · {{ shift.employee.user.fullName }}
                     {% endif %}
@@ -40,23 +40,23 @@
                     {% if admin and shift.open %}
                         {% set warning = warnings[shift.id]|default(null) %}
                         <form
-                            class="shift-action-form"
+                            class="shift-action-form d-inline-block my-1 align-middle"
                             method="post"
                             action="{{ path('admin_shift_close', listParams|merge({id: shift.id})) }}"
                         >
                             <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_close') }}">
                             {% if warning %}
-                                <p>
+                                <p class="alert alert-warning">
                                     Эти задачи вернутся в статус «Новая» без оплаты за задачу. Почасовая оплата сохранится.
                                 </p>
-                                <ul>
+                                <ul class="list-group list-group-flush my-3">
                                     {% for task in warning.tasks %}
-                                        <li>№ {{ task.id }} · {{ task.name }} · {{ task.status.title }}</li>
+                                        <li class="list-group-item py-3">№ {{ task.id }} · {{ task.name }} {% include 'common/status.html.twig' with {status: task.status} only %}</li>
                                     {% endfor %}
                                 </ul>
-                                <label>
+                                <label class="form-label">
                                     <input
-                                        class="confirmed-input"
+                                        class="confirmed-input form-check-input"
                                         type="checkbox"
                                         name="confirmed"
                                         value="{{ warning.confirmation }}"
@@ -65,12 +65,12 @@
                                     Подтверждаю возврат задач
                                 </label>
                             {% endif %}
-                            <button>{{ warning ? 'Закрыть принудительно' : 'Закрыть смену' }}</button>
+                            <button class="btn btn-sm btn-{{ warning ? 'outline-danger' : 'success' }}">{{ warning ? 'Закрыть принудительно' : 'Закрыть смену' }}</button>
                         </form>
                     {% elseif admin and shift.status.value == 'requested' %}
                         {% for action, label in {'approve': 'Открыть смену', 'reject': 'Отклонить заявку'} %}
                             <form
-                                class="shift-action-form"
+                                class="shift-action-form d-inline-block my-1 align-middle"
                                 method="post"
                                 action="{{ path('admin_shift_' ~ action, listParams|merge({id: shift.id})) }}"
                             >
@@ -80,23 +80,23 @@
                                     name="_token"
                                     value="{{ csrf_token('shift_' ~ action) }}"
                                 >
-                                <button>{{ label }}</button>
+                                <button class="btn btn-sm btn-{{ action == 'approve' ? 'success' : 'outline-danger' }}">{{ label }}</button>
                             </form>
                         {% endfor %}
                     {% elseif not admin and shift.status.value == 'requested' %}
-                        <form class="shift-action-form" method="post" action="{{ path('shift_withdraw', listParams|merge({id: shift.id})) }}">
+                        <form class="shift-action-form d-inline-block my-1 align-middle" method="post" action="{{ path('shift_withdraw', listParams|merge({id: shift.id})) }}">
                             <input
                                 class="token-input"
                                 type="hidden"
                                 name="_token"
                                 value="{{ csrf_token('shift_withdraw') }}"
                             >
-                            <button>Отозвать заявку</button>
+                            <button class="btn btn-sm btn-outline-danger">Отозвать заявку</button>
                         </form>
                     {% endif %}
                 </li>
             {% else %}
-                <li>Смен пока нет</li>
+                <li class="list-group-item text-body-secondary py-4">Смен пока нет</li>
             {% endfor %}
         </ul>
     {% endif %}

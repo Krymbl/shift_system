@@ -11,7 +11,6 @@ use Symfony\Component\HttpFoundation\Request;
 
 final readonly class AutocompleteHttpHelper
 {
-    //todo вынести все с autocomplete из common в common/autocomplete
     public function __construct(
         #[Autowire('%app.autocomplete.page_size%')]
         private int $pageSize,

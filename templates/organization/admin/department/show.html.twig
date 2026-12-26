@@ -3,26 +3,28 @@
 {% block title %}Отдел № {{ department.id }}{% endblock %}
 
 {% block body %}
-    <h1>{{ block('title') }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     <p>{{ department.name }}</p>
-    <dl>
-        <dt>Точка</dt>
-        <dd>{{ department.location.name|default('—') }}</dd>
+    <dl class="row gy-2 mb-4">
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Точка</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ department.location.name|default('—') }}</dd>
     </dl>
     {% if department.closedAt %}
         <p>Закрыт {{ department.closedAt|date('d.m.Y') }}</p>
     {% else %}
-        <a href="{{ path('admin_department_edit', {id: department.id}) }}">Редактировать</a>
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_department_edit', {id: department.id}) }}">Редактировать</a>
     {% endif %}
     {% set action = department.closed ? 'reopen' : 'close' %}
     {% include 'common/post_action.html.twig' with {
         url: path('admin_department_change_status', {id: department.id, action: action}),
         token: 'department_' ~ action,
+        variant: department.closed ? 'success' : 'outline-secondary',
         label: department.closed ? 'Открыть' : 'Закрыть'
     } only %}
     {% include 'common/post_action.html.twig' with {
         url: path('admin_department_delete', {id: department.id}),
         token: 'department_delete',
+        variant: 'outline-danger',
         label: 'Удалить'
     } only %}
 {% endblock %}

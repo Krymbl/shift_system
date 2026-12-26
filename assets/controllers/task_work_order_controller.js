@@ -17,15 +17,21 @@ export default class extends Controller {
     }
 
     filterOrders() {
-        for (const option of this.element.options) {
-            const unavailable = option.value !== '' && option.dataset.locationId !== this.locationSelect.value;
-            option.hidden = unavailable;
-            option.disabled = unavailable;
-        }
-
-        if (this.element.selectedOptions[0]?.disabled) {
+        const locationId = this.locationSelect.value;
+        const attribute = 'data-symfony--ux-autocomplete--autocomplete-url-value';
+        const url = new URL(this.element.getAttribute(attribute), window.location.origin);
+        const previousLocation = url.searchParams.get('locationId');
+        if (this.element.value && (!locationId || (previousLocation !== null && previousLocation !== locationId))) {
+            this.element.tomselect?.clear();
             this.element.value = '';
         }
+
+        if (previousLocation !== locationId) {
+            this.element.tomselect?.clearOptions();
+        }
+        url.searchParams.set('locationId', locationId);
+        this.element.setAttribute(attribute, url.pathname + url.search);
+        this.element.disabled = !locationId;
         this.updatePrice();
     }
 

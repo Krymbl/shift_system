@@ -3,40 +3,40 @@
 {% block title %}Задача № {{ task.id }}{% endblock %}
 
 {% block body %}
-    <h1>{{ block('title') }} · {{ task.name }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }} · {{ task.name }}</h1>
     <p>{{ task.description }}</p>
-    <dl>
-        <dt>Статус</dt>
-        <dd>{{ task.status.title }}</dd>
-        <dt>Точка</dt>
-        <dd>{{ task.location.name }}</dd>
-        <dt>Заказ-наряд</dt>
-        <dd>{{ task.workOrder ? '№ ' ~ task.workOrder.id : 'Внутренняя задача' }}</dd>
-        <dt>Услуга</dt>
-        <dd>{{ task.serviceType?.name ?? 'Разовая задача' }}</dd>
-        <dt>Рекомендуемая должность</dt>
-        <dd>{{ task.requiredPosition?.name ?? '—' }}</dd>
-        <dt>Исполнитель и смена</dt>
-        <dd>{{ task.shift ? task.shift.employee.user.fullName ~ ' · № ' ~ task.shift.id : '—' }}</dd>
-        <dt>Дедлайн</dt>
-        <dd>{{ task.deadlineAt ? task.deadlineAt|date('d.m.Y H:i') : '—' }}</dd>
-        <dt>Оплата сотруднику</dt>
-        <dd>{{ task.employeePaySnapshot|money }} ₽</dd>
-        <dt>Цена для клиента</dt>
-        <dd>
+    <dl class="row gy-2 mb-4">
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Статус</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{% include 'common/status.html.twig' with {status: task.status} only %}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Точка</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ task.location.name }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Заказ-наряд</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ task.workOrder ? '№ ' ~ task.workOrder.id : 'Внутренняя задача' }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Услуга</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ task.serviceType?.name ?? 'Разовая задача' }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Рекомендуемая должность</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ task.requiredPosition?.name ?? '—' }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Исполнитель и смена</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ task.shift ? task.shift.employee.user.fullName ~ ' · № ' ~ task.shift.id : '—' }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Дедлайн</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ task.deadlineAt ? task.deadlineAt|date('d.m.Y H:i') : '—' }}</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Оплата сотруднику</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ task.employeePaySnapshot|money }} ₽</dd>
+        <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Цена для клиента</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0">
             {{ task.clientPriceSnapshot is null ? '—' : task.clientPriceSnapshot|money ~ ' ₽' }}
         </dd>
     </dl>
     {% if task.taskChecklistItems is not empty %}
-        <h2>Чек-лист</h2>
-        <ol>
+        <h2 class="h5 fw-semibold mt-4 mb-3">Чек-лист</h2>
+        <ol class="list-group list-group-numbered my-3">
             {% for item in task.taskChecklistItems %}
-                <li>{{ item.text }} · {{ item.checked ? 'Выполнено' : 'Ожидает' }}</li>
+                <li class="list-group-item py-3">{{ item.text }} · {{ item.checked ? 'Выполнено' : 'Ожидает' }}</li>
             {% endfor %}
         </ol>
     {% endif %}
     {% if task.status.allowsEditing() %}
-        <a href="{{ path('admin_task_edit', {id: task.id}) }}">Редактировать</a>
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_task_edit', {id: task.id}) }}">Редактировать</a>
     {% endif %}
     {% set actions = {
         'new': {'assign': 'Назначить', 'cancel': 'Отменить'},
@@ -50,7 +50,7 @@
             <p>На точке нет открытых смен.</p>
         {% else %}
             <form
-                class="task-action-form"
+                class="task-action-form my-2"
                 method="post"
                 action="{{ path('admin_task_change_status', {id: task.id, action: action}) }}"
             >
@@ -58,17 +58,17 @@
                 <input class="change-id-input" type="hidden" name="lastChangeId" value="{{ (changes|last).id ?? 0 }}">
                 {% if action == 'assign' %}
                     {{ form_row(shiftForm) }}
-                    <label>
-                        <input class="confirmed-input" type="checkbox" name="confirmed" value="1">
+                    <label class="form-label">
+                        <input class="confirmed-input form-check-input" type="checkbox" name="confirmed" value="1">
                         Разрешить другую должность
                     </label>
                 {% elseif action == 'return' %}
-                    <label>
+                    <label class="form-label">
                         Причина возврата
-                        <input class="comment-input" required name="comment">
+                        <input class="comment-input form-control" required name="comment">
                     </label>
                 {% endif %}
-                <button>{{ label }}</button>
+                <button class="btn btn-sm btn-{{ {accept: 'success', cancel: 'outline-danger'}[action]|default('outline-primary') }}">{{ label }}</button>
             </form>
         {% endif %}
     {% endfor %}
@@ -76,14 +76,15 @@
         {% include 'common/post_action.html.twig' with {
             url: path('admin_task_delete', {id: task.id}),
             token: 'task_delete',
+            variant: 'outline-danger',
             label: 'Удалить'
         } only %}
     {% endif %}
-    <h2>История статусов</h2>
-    <ol>
+    <h2 class="h5 fw-semibold mt-4 mb-3">История статусов</h2>
+    <ol class="list-group list-group-numbered my-3">
         {% for change in changes %}
-            <li>
-                {{ change.createdAt|date('d.m.Y H:i') }} · {{ change.toStatus.title }}
+            <li class="list-group-item py-3">
+                {{ change.createdAt|date('d.m.Y H:i') }} · {% include 'common/status.html.twig' with {status: change.toStatus} only %}
                 {% if change.changedBy %}
                     · {{ change.changedBy.fullName }}
                 {% endif %}

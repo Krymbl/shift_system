@@ -1,62 +1,33 @@
-* {
-    box-sizing: border-box;
-}
-
-body {
-    margin: 0 auto;
-    max-width: 64rem;
-    padding: 1rem;
-    font: 1rem/1.5 system-ui, sans-serif;
-    color: #24292c;
-}
-
-nav {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 1rem;
-    padding-bottom: 0.75rem;
-    border-bottom: 1px solid #ddd;
+.navbar {
+    background-color: #152e50;
 }
 
 main {
-    margin-block: 1.5rem;
+    overflow-wrap: anywhere;
 }
 
-a {
-    color: #195895;
+main > form:not(.action-form, [class*="-action-form"], .filter-form) {
+    max-width: 46rem;
 }
 
-form > div,
-label {
-    margin-block: 0.6rem;
+.ts-wrapper.form-select {
+    padding: 0;
+    background-image: none;
+    border: 0;
 }
 
-label {
-    display: block;
-}
-
-input,
-select,
-textarea,
-button {
-    max-width: 100%;
-    padding: 0.35rem 0.5rem;
+.ts-wrapper .ts-control {
+    min-height: 2.375rem;
     font: inherit;
+    border-radius: var(--bs-border-radius);
 }
 
-button {
-    cursor: pointer;
+[data-checklist-row] {
+    padding: 1rem;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
 }
 
-dt {
-    font-weight: 600;
-}
-
-dd {
-    margin: 0 0 0.6rem;
-}
-
-[role="alert"] {
-    color: #922626;
+[data-checklist-row] button + button {
+    margin-left: .375rem;
 }

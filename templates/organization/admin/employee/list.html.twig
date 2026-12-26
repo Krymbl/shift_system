@@ -3,21 +3,21 @@
 {% block title %}Сотрудники{% endblock %}
 
 {% block body %}
-    <h1>{{ block('title') }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     {% include 'common/filters.html.twig' %}
 
     {% if page is defined %}
-        <p><a href="{{ path('admin_employee_create') }}">Создать</a></p>
-        <ul>
+        <p><a class="btn btn-primary" href="{{ path('admin_employee_create') }}">Создать</a></p>
+        <ul class="list-group list-group-flush my-3">
             {% for employee in page.items %}
-                <li>
-                    <a href="{{ path('admin_employee_show', {id: employee.id}) }}">№ {{ employee.id }} · {{ employee.user.fullName }}</a>
+                <li class="list-group-item py-3">
+                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_employee_show', {id: employee.id}) }}">№ {{ employee.id }} · {{ employee.user.fullName }}</a>
                     {% if employee.firedAt %}
-                        · Уволен
+                        <span class="badge text-bg-secondary">Уволен</span>
                     {% endif %}
                 </li>
             {% else %}
-                <li>Записей пока нет</li>
+                <li class="list-group-item text-body-secondary py-4">Записей пока нет</li>
             {% endfor %}
         </ul>
     {% endif %}

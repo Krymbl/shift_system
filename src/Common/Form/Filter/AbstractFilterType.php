@@ -7,6 +7,7 @@ namespace App\Common\Form\Filter;
 use App\Common\Dto\Filter\AbstractFilterDto;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
+use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\SearchType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -31,6 +32,19 @@ abstract class AbstractFilterType extends AbstractType
                 'placeholder' => $placeholder,
                 'maxlength' => AbstractFilterDto::SEARCH_MAX_LENGTH,
             ],
+        ]);
+    }
+
+    protected function addStatus(FormBuilderInterface $builder, string $enumClass): void
+    {
+        $builder->add('status', EnumType::class, [
+            'class' => $enumClass,
+            'choice_label' => 'title',
+            'label' => 'Статус',
+            'placeholder' => 'Все',
+            'required' => false,
+            'invalid_message' => 'Выберите значение из списка',
+            'attr' => ['class' => 'status-input'],
         ]);
     }
 

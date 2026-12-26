@@ -3,7 +3,7 @@
 {% block title %}{{ {'bonus': 'Премия', 'penalty': 'Штраф', 'correction': 'Корректировка', 'payout': 'Выплата'}[mode|default('payout')] }}{% endblock %}
 
 {% block body %}
-    <h1>{{ block('title') }}</h1>
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     {% if mode|default('payout') == 'correction' %}
         <p>{{ employee.user.fullName }}</p>
         {% if originalEntry %}
@@ -18,6 +18,6 @@
     {% endif %}
     {{ form_start(form) }}
     {{ form_widget(form) }}
-    <button>Сохранить</button>
+    <button class="btn btn-primary">Сохранить</button>
     {{ form_end(form) }}
 {% endblock %}

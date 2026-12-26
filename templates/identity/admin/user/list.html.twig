@@ -1,24 +1,24 @@
 {% extends 'base.html.twig' %}
 
 {% block body %}
-    <h1>Пользователи</h1>
+    <h1 class="h3 fw-semibold mb-4">Пользователи</h1>
     {% include 'common/filters.html.twig' %}
 
     {% if page is defined %}
-        <ul>
+        <ul class="list-group list-group-flush my-3">
             {% for user in page.items %}
-                <li>
-                    <a href="{{ path('admin_user_show', {id: user.id}) }}">
+                <li class="list-group-item py-3">
+                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_user_show', {id: user.id}) }}">
                         {{ user.lastName }} {{ user.firstName }} · {{ user.email }}
                     </a>
                     {% if user.deactivatedAt %}
-                        <span>Деактивирован</span>
+                        <span class="badge text-bg-secondary">Деактивирован</span>
                     {% elseif user.firstLoginPending %}
-                        <span>Ожидает первого входа</span>
+                        <span class="badge text-bg-warning">Ожидает первого входа</span>
                     {% endif %}
                 </li>
             {% else %}
-                <li>Пользователи не найдены</li>
+                <li class="list-group-item text-body-secondary py-4">Пользователи не найдены</li>
             {% endfor %}
         </ul>
     {% endif %}
