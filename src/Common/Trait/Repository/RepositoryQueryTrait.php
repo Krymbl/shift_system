@@ -72,13 +72,24 @@ trait RepositoryQueryTrait
     }
 
     /** @param list<string> $fields */
-    private function applySearch(QueryBuilder $query, ?string $search, array $fields): void
-    {
+    private function applySearch(
+        QueryBuilder $query,
+        ?string $search,
+        array $fields,
+        bool $searchById = false,
+    ): void {
         if ($search === null || $search === '') {
             return;
         }
 
-        $query->andWhere($this->textSearch($query, $search, $fields));
+        $condition = $this->textSearch($query, $search, $fields);
+        if ($searchById && ctype_digit($search)) {
+            $alias = $query->getRootAliases()[0];
+            $condition = $query->expr()->orX($alias . '.id = :searchId', $condition);
+            $query->setParameter('searchId', (int) $search);
+        }
+
+        $query->andWhere($condition);
     }
 
     /** @param list<string> $fields */

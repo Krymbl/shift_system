@@ -31,6 +31,11 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\Pagination\WindowPage;
+use Psr\Log\LoggerInterface;
+use Symfony\Bridge\Twig\Mime\TemplatedEmail;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -46,6 +51,13 @@ final readonly class UserService
         private UserRepository $repository,
         private UserPasswordHasherInterface $passwordHasher,
         private EntityManagerInterface $entityManager,
+        private LoggerInterface $auditLogger,
+        private MailerInterface $mailer,
+        private UrlGeneratorInterface $urlGenerator,
+        #[Autowire('%env(MAILER_FROM)%')]
+        private string $sender,
+        #[Autowire('%env(DEFAULT_URI)%')]
+        private string $baseUri,
     ) {
     }
 
@@ -156,7 +168,11 @@ final readonly class UserService
             $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
             if (!$this->managementPolicy->canDeactivate($actor, $user)) {
-                throw new UserDeactivationNotAllowedException();
+                throw new UserDeactivationNotAllowedException(
+                    $user->isDeactivated()
+                        ? 'Учётная запись уже деактивирована'
+                        : 'Нельзя деактивировать учётную запись действующего сотрудника'
+                );
             }
 
             if ($user->isFirstLoginPending()) {
@@ -252,6 +268,22 @@ final readonly class UserService
         });
     }
 
+    public function sendFirstLoginCode(User $user, string $code): void
+    {
+        $email = new TemplatedEmail()
+            ->from($this->sender)
+            ->to($user->getEmail())
+            ->subject('Первый вход в систему смен')
+            ->htmlTemplate('identity/email/first_login.html.twig')
+            ->context([
+                'firstName' => $user->getFirstName(),
+                'code' => $code,
+                'loginUrl' => rtrim($this->baseUri, '/') . $this->urlGenerator->generate('first_login'),
+            ]);
+
+        $this->mailer->send($email);
+    }
+
     private function generateFirstLoginCode(User $user): string
     {
         $code = bin2hex(random_bytes(24));
@@ -263,9 +295,9 @@ final readonly class UserService
     /**
      * @throws InvalidFirstLoginCodeException
      */
-    public function setInitialPassword(UserFirstLoginDto $dto): void
+    public function setInitialPassword(UserFirstLoginDto $dto): User
     {
-        $this->entityManager->wrapInTransaction(function () use ($dto): void {
+        return $this->entityManager->wrapInTransaction(function () use ($dto): User {
             $user = $this->repository->findByEmail($dto->email, LockMode::PESSIMISTIC_WRITE)
                 ?? throw new InvalidFirstLoginCodeException();
 
@@ -279,13 +311,15 @@ final readonly class UserService
             }
 
             $user->setPassword($this->passwordHasher->hashPassword($user, $dto->password));
+
+            return $user;
         });
     }
 
     /**
      * @throws UserDeactivatedException
      */
-    private function ensureActive(User $user): void
+    public function ensureActive(User $user): void
     {
         if ($user->isDeactivated()) {
             throw new UserDeactivatedException();
@@ -294,22 +328,18 @@ final readonly class UserService
 
     /**
      * @throws UserDeactivatedException
-     * @throws UserNotFoundException
      */
-    public function setAdministrator(int $id, bool $enabled): void
+    public function setAdministrator(User $user, bool $enabled): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id, $enabled): void {
-            $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
-            if ($enabled) {
-                $this->ensureActive($user);
-                if (!$user->isAdmin() && $user->isFirstLoginPending()) {
-                    $user->setPassword(User::FIRST_LOGIN_PENDING);
-                }
-                $user->addRole(Role::ADMIN);
-            } else {
-                $user->removeRole(Role::ADMIN);
+        if ($enabled) {
+            $this->ensureActive($user);
+            if (!$user->isAdmin() && $user->isFirstLoginPending()) {
+                $user->setPassword(User::FIRST_LOGIN_PENDING);
             }
-        });
+            $user->addRole(Role::ADMIN);
+        } else {
+            $user->removeRole(Role::ADMIN);
+        }
     }
 
     /**
@@ -319,9 +349,15 @@ final readonly class UserService
     public function createSuperAdmin(UserSaveDto $dto): string
     {
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($dto): string {
-                return $this->generateFirstLoginCode($this->create($dto, Role::SUPER_ADMIN));
+            [$user, $code] = $this->entityManager->wrapInTransaction(function () use ($dto): array {
+                $user = $this->create($dto, Role::SUPER_ADMIN);
+
+                return [$user, $this->generateFirstLoginCode($user)];
             });
+
+            $this->auditLogger->info('Создан суперадминистратор', ['userId' => $user->getId()]);
+
+            return $code;
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }

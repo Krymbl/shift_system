@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Dto;
 
+use App\Common\Util\Normalizer;
 use App\Identity\Entity\User;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Security\Core\Validator\Constraints\UserPassword;
@@ -27,7 +28,7 @@ final class UserUpdateEmailDto
         maxMessage: 'Почта должна содержать не больше {{ limit }} символов',
     )]
     public ?string $email = null {
-        set => $value === null ? null : mb_strtolower(trim($value));
+        set => Normalizer::normalizeEmail($value);
     }
 
     #[Assert\NotBlank(message: 'Введите текущий пароль')]

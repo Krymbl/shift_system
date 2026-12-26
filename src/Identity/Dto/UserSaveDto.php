@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\Dto;
 
 use App\Common\Util\Normalizer;
+use App\Common\Validator\Phone;
 use App\Identity\Entity\User;
 use App\Identity\Enum\Gender;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
@@ -12,7 +13,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 #[UniqueEntity(
     fields: ['email'],
-    message: 'Пользователь с такой почтой уже существует',
+    message: 'Пользователь с такой почтой уже существует. Для привязки профиля откройте карточку пользователя',
     entityClass: User::class,
     errorPath: 'email',
     identifierFieldNames: ['id'],
@@ -37,14 +38,11 @@ final class UserSaveDto
         groups: ['create']
     )]
     public ?string $email = null {
-        set => $value === null ? null : mb_strtolower(trim($value));
+        set => Normalizer::normalizeEmail($value);
     }
 
     #[Assert\NotBlank(message: 'Телефон обязателен')]
-    #[Assert\Regex(
-        pattern: '/^\+\d{11,15}$/D',
-        message: 'Проверьте номер телефона, например +7 900 255-45-36 или 8 900 255-45-36'
-    )]
+    #[Phone]
     public ?string $phone = null {
         set => Normalizer::normalizePhone($value);
     }

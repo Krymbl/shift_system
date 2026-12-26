@@ -101,13 +101,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
 
     public function getFullName(): string
     {
-        $result = $this->firstName.' '.$this->lastName;
-
-        if ($this->patronymic !== null) {
-            $result .= ' '.$this->patronymic;
-        }
-
-        return $result;
+        return trim($this->lastName . ' ' . $this->firstName . ' ' . $this->patronymic);
     }
 
     public function isFirstLoginPending(): bool
@@ -127,7 +121,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
 
     public function setEmail(string $email): void
     {
-        $this->email = mb_strtolower(trim($email));
+        $this->email = Normalizer::normalizeEmail($email);
     }
 
     public function getPhone(): string

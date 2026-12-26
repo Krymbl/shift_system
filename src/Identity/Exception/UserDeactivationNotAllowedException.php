@@ -11,8 +11,8 @@ final class UserDeactivationNotAllowedException extends AbstractBusinessExceptio
 {
     protected const int STATUS_CODE = Response::HTTP_CONFLICT;
 
-    public function __construct()
+    public function __construct(string $message)
     {
-        parent::__construct('Нельзя деактивировать эту учётную запись');
+        parent::__construct($message);
     }
 }

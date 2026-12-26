@@ -6,20 +6,28 @@ namespace App\Identity\Controller\Admin;
 
 use App\Identity\Dto\Filter\UserFilterDto;
 use App\Identity\Dto\UserDto;
+use App\Identity\Dto\UserSaveDto;
 use App\Identity\Entity\User;
 use App\Identity\Exception\FirstLoginCodeUnavailableException;
 use App\Identity\Exception\UserActivationNotAllowedException;
 use App\Identity\Exception\UserDeactivationNotAllowedException;
+use App\Identity\Exception\UserDeactivatedException;
 use App\Identity\Exception\UserDeletionNotAllowedException;
 use App\Identity\Exception\UserHasRelatedDataException;
 use App\Identity\Exception\UserNotFoundException;
+use App\Identity\Exception\UserPhoneAlreadyTakenException;
 use App\Identity\Form\Filter\UserFilterType;
-use App\Identity\Security\UserManagementPolicy;
+use App\Identity\Form\UserSaveType;
 use App\Identity\Service\UserService;
 use App\Identity\Voter\UserVoter;
+use Doctrine\DBAL\Exception as DatabaseException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Component\Messenger\Exception\ExceptionInterface as MessengerException;
+use Symfony\Component\Mime\Exception\RfcComplianceException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -30,7 +38,6 @@ final class UserController extends AbstractController
 {
     public function __construct(
         private readonly UserService $service,
-        private readonly UserManagementPolicy $managementPolicy,
     ) {
     }
 
@@ -52,24 +59,17 @@ final class UserController extends AbstractController
             throw $this->createAccessDeniedException('Недействительный CSRF-токен');
         }
         $account = $this->service->getById($id);
-        try {
-            $this->denyAccessUnlessGranted(UserVoter::ISSUE_FIRST_LOGIN_CODE, $account);
-        } catch (AccessDeniedException $e) {
-            if (!$this->managementPolicy->canManage($actor, $account)) {
-                throw $e;
-            }
-
-            $this->addFlash('error', new FirstLoginCodeUnavailableException()->getMessage());
-
-            return $this->redirectToRoute('admin_user_show', ['id' => $id]);
-        }
+        $this->denyAccessUnlessGranted(UserVoter::MANAGE, $account);
 
         try {
             $code = $this->service->issueFirstLoginCode($id, $actor);
-            $this->addFlash(
-                'success',
-                'Передайте пользователю код первого входа лично. Код действует сутки: ' . $code
-            );
+            $this->addFlash('success', 'Код первого входа действует сутки: ' . $code);
+            try {
+                $this->service->sendFirstLoginCode($account, $code);
+                $this->addFlash('success', 'Письмо с кодом поставлено в очередь');
+            } catch (TransportExceptionInterface | MessengerException | DatabaseException | RfcComplianceException) {
+                $this->addFlash('warning', 'Не удалось отправить письмо. Передайте код пользователю лично');
+            }
         } catch (FirstLoginCodeUnavailableException $e) {
             $this->addFlash('error', $e->getMessage());
         }
@@ -87,6 +87,7 @@ final class UserController extends AbstractController
 
         return $this->render('identity/admin/user/show.html.twig', [
             'user' => UserDto::fromUser($user),
+            'canEdit' => !$user->isDeactivated() && $this->isGranted(UserVoter::EDIT, $user),
             'canDelete' => $this->isGranted(UserVoter::DELETE, $user),
             'canLinkEmployee' => $this->isGranted(UserVoter::LINK_EMPLOYEE, $user),
             'canLinkClient' => $this->isGranted(UserVoter::LINK_CLIENT, $user),
@@ -96,6 +97,39 @@ final class UserController extends AbstractController
                 $user,
             ),
         ]);
+    }
+
+    /**
+     * @throws AccessDeniedException
+     * @throws UserNotFoundException
+     */
+    #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    public function edit(int $id, Request $request, #[CurrentUser] User $actor): Response
+    {
+        $account = $this->service->getById($id);
+        $this->denyAccessUnlessGranted(UserVoter::EDIT, $account);
+
+        try {
+            $this->service->ensureActive($account);
+            $dto = UserSaveDto::fromUser($account);
+            $form = $this->createForm(UserSaveType::class, $dto);
+            $form->handleRequest($request);
+
+            if ($form->isSubmitted() && $form->isValid()) {
+                $this->service->update($id, $dto, $actor);
+                $this->addFlash('success', 'Данные пользователя обновлены');
+
+                return $this->redirectToRoute('admin_user_show', ['id' => $id]);
+            }
+        } catch (UserPhoneAlreadyTakenException $e) {
+            $form->get('phone')->addError(new FormError($e->getMessage()));
+        } catch (UserDeactivatedException $e) {
+            $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('admin_user_show', ['id' => $id], Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->render('identity/admin/user/edit.html.twig', ['form' => $form, 'id' => $id]);
     }
 
     #[Route(path: '/', name: 'list', methods: ['GET'])]
@@ -136,23 +170,7 @@ final class UserController extends AbstractController
         }
 
         $account = $this->service->getById($id);
-        $attribute = $action === 'activate' ? UserVoter::ACTIVATE : UserVoter::DEACTIVATE;
-        try {
-            $this->denyAccessUnlessGranted($attribute, $account);
-        } catch (AccessDeniedException $e) {
-            if (!$actor->isSuperAdmin() || $actor->isDeactivated() || $actor->getId() === $id) {
-                throw $e;
-            }
-
-            $message = match (true) {
-                $action === 'activate' => 'Учётная запись уже активна',
-                $account->isDeactivated() => 'Учётная запись уже деактивирована',
-                default => 'Нельзя деактивировать учётную запись действующего сотрудника',
-            };
-            $this->addFlash('error', $message);
-
-            return $this->redirectToRoute('admin_user_show', ['id' => $id]);
-        }
+        $this->denyAccessUnlessGranted(UserVoter::CHANGE_STATUS, $account);
 
         try {
             if ($action === 'activate') {
@@ -174,30 +192,21 @@ final class UserController extends AbstractController
     /**
      * @throws AccessDeniedException
      * @throws UserNotFoundException
-     * todo возможный аякс
      */
     #[Route(path: '/{id}/delete', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsCsrfTokenValid(id: 'user_delete')]
     public function delete(int $id, #[CurrentUser] User $actor): Response
     {
         $account = $this->service->getById($id);
-        try {
-            $this->denyAccessUnlessGranted(UserVoter::DELETE, $account);
-        } catch (AccessDeniedException $e) {
-            if ($actor->getId() === $id || !$this->managementPolicy->canManage($actor, $account)) {
-                throw $e;
-            }
-
-            $this->addFlash('error', new UserDeletionNotAllowedException()->getMessage());
-
-            return $this->redirectToRoute('admin_user_show', ['id' => $id]);
-        }
+        $this->denyAccessUnlessGranted(UserVoter::MANAGE, $account);
 
         try {
             $this->service->delete($id, $actor);
             $this->addFlash('success', 'Учётная запись удалена');
         } catch (UserDeletionNotAllowedException | UserHasRelatedDataException $e) {
             $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('admin_user_show', ['id' => $id]);
         }
 
         return $this->redirectToRoute('admin_user_list');

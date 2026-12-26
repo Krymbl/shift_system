@@ -24,12 +24,13 @@ final readonly class UserManagementPolicy
         );
     }
 
+    public function canManageOther(User $actor, User $account): bool
+    {
+        return $actor->getId() !== $account->getId() && $this->canManage($actor, $account);
+    }
+
     public function canEdit(User $actor, User $account): bool
     {
-        if ($account->isDeactivated()) {
-            return false;
-        }
-
         return $actor->getId() === $account->getId()
             ? !$actor->isDeactivated()
             : $this->canManage($actor, $account);
@@ -37,9 +38,7 @@ final readonly class UserManagementPolicy
 
     public function canDeleteProfile(User $actor, User $account): bool
     {
-        return $actor->getId() !== $account->getId()
-            && $account->isFirstLoginPending()
-            && $this->canManage($actor, $account);
+        return $this->canManageOther($actor, $account) && $account->isFirstLoginPending();
     }
 
     public function canDeleteAccount(User $actor, User $account): bool
@@ -47,19 +46,20 @@ final readonly class UserManagementPolicy
         return $this->canDeleteProfile($actor, $account) && !$account->hasProfiles();
     }
 
+    public function canChangeStatus(User $actor, User $account): bool
+    {
+        return $actor->isSuperAdmin() && $this->canManageOther($actor, $account);
+    }
+
     public function canActivate(User $actor, User $account): bool
     {
-        return $actor->isSuperAdmin()
-            && !$actor->isDeactivated()
-            && $account->isDeactivated();
+        return $this->canChangeStatus($actor, $account) && $account->isDeactivated();
     }
 
     public function canDeactivate(User $actor, User $account): bool
     {
-        return $actor->isSuperAdmin()
-            && !$actor->isDeactivated()
+        return $this->canChangeStatus($actor, $account)
             && !$account->isDeactivated()
-            && $actor->getId() !== $account->getId()
             && !$this->employeeService->hasActiveEmployment($account);
     }
 

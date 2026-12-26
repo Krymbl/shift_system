@@ -13,6 +13,6 @@ final class UserActivationNotAllowedException extends AbstractBusinessException
 
     public function __construct()
     {
-        parent::__construct('Нельзя активировать эту учётную запись');
+        parent::__construct('Учётная запись уже активна');
     }
 }

@@ -7,6 +7,7 @@ namespace App\Identity\Repository;
 use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
+use App\Common\Util\Normalizer;
 use App\Identity\Dto\Filter\UserFilterDto;
 use App\Identity\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -76,7 +77,7 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
     {
         $query = $this->createQueryBuilder('u')
             ->where('u.email = :email')
-            ->setParameter('email', mb_strtolower(trim($email)))
+            ->setParameter('email', Normalizer::normalizeEmail($email))
             ->getQuery();
 
         $this->applyLock($query, $lockMode);
@@ -139,7 +140,7 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
 
     public function loadUserByIdentifier(string $identifier): ?User
     {
-        return $this->findOneBy(['email' => mb_strtolower(trim($identifier))]);
+        return $this->findByEmail($identifier);
     }
 
     /**

@@ -11,12 +11,18 @@ use Symfony\Component\Security\Core\Exception\CustomUserMessageAccountStatusExce
 use Symfony\Component\Security\Core\User\UserCheckerInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
-final class UserChecker implements UserCheckerInterface
+final readonly class UserChecker implements UserCheckerInterface
 {
+    public function __construct(
+        private bool $rootOnly = false
+    )
+    {
+    }
+
     /** @throws BadCredentialsException */
     public function checkPreAuth(UserInterface $user): void
     {
-        if ($user instanceof User && $user->isFirstLoginPending()) {
+        if ($user instanceof User && ($user->isFirstLoginPending() || $user->isSuperAdmin() !== $this->rootOnly)) {
             throw new BadCredentialsException();
         }
     }

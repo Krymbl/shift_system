@@ -13,6 +13,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 /** @extends Voter<string, User> */
 final class UserVoter extends Voter
 {
+    public const string MANAGE = 'user_manage';
+    public const string CHANGE_STATUS = 'user_change_status';
     public const string EDIT = 'user_edit';
     public const string DELETE = 'user_delete';
     public const string ACTIVATE = 'user_activate';
@@ -30,6 +32,8 @@ final class UserVoter extends Voter
     {
         return $subject instanceof User
             && in_array($attribute, [
+                self::MANAGE,
+                self::CHANGE_STATUS,
                 self::EDIT,
                 self::DELETE,
                 self::ACTIVATE,
@@ -48,6 +52,8 @@ final class UserVoter extends Voter
         }
 
         return match ($attribute) {
+            self::MANAGE => $this->managementPolicy->canManage($actor, $subject),
+            self::CHANGE_STATUS => $this->managementPolicy->canChangeStatus($actor, $subject),
             self::EDIT => $this->managementPolicy->canEdit($actor, $subject),
             self::DELETE => $this->managementPolicy->canDeleteAccount($actor, $subject),
             self::ACTIVATE => $this->managementPolicy->canActivate($actor, $subject),

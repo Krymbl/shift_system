@@ -72,7 +72,7 @@ final class UserSaveType extends AbstractType
             ->add('gender', EnumType::class, [
                 'label' => 'Пол',
                 'class' => Gender::class,
-                'choice_label' => fn (Gender $gender) => $gender->getTitle(),
+                'choice_label' => 'title',
                 'placeholder' => '- Не выбрано -',
                 'required' => false,
                 'attr' => [

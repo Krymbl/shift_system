@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Service\Autocomplete;
 
+use App\Common\Autocomplete\AutocompleteFormatter;
 use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Identity\Repository\UserRepository;
 
@@ -39,7 +40,7 @@ final readonly class UserAutocompleteService
      */
     private function formatChoice(array $row): array
     {
-        $name = trim($row['lastName'] . ' ' . $row['firstName'] . ' ' . $row['patronymic']);
+        $name = AutocompleteFormatter::fullName($row);
 
         return [
             'value' => (string) $row['id'],

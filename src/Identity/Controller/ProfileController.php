@@ -65,6 +65,8 @@ final class ProfileController extends AbstractController
                 $form->get('phone')->addError(new FormError($e->getMessage()));
             } catch (UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
+
+                return $this->redirectToRoute('profile_show', [], Response::HTTP_SEE_OTHER);
             }
         }
 
@@ -94,6 +96,8 @@ final class ProfileController extends AbstractController
                 $form->get('currentPassword')->addError(new FormError($e->getMessage()));
             } catch (UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
+
+                return $this->redirectToRoute('profile_show', [], Response::HTTP_SEE_OTHER);
             }
         }
 
@@ -124,6 +128,8 @@ final class ProfileController extends AbstractController
                 $form->get('email')->addError(new FormError($e->getMessage()));
             } catch (UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
+
+                return $this->redirectToRoute('profile_show', [], Response::HTTP_SEE_OTHER);
             }
         }
 

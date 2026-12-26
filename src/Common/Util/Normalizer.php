@@ -6,6 +6,11 @@ namespace App\Common\Util;
 
 final class Normalizer
 {
+    public static function normalizeEmail(?string $email): ?string
+    {
+        return $email === null ? null : mb_strtolower(trim($email));
+    }
+
     public static function normalizePhone(?string $phone): ?string
     {
         if ($phone === null) {

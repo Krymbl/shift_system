@@ -9,6 +9,7 @@ use App\Identity\Exception\InvalidFirstLoginCodeException;
 use App\Identity\Form\UserFirstLoginType;
 use App\Identity\Service\UserService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -29,12 +30,12 @@ final class FirstLoginController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->service->setInitialPassword($dto);
+                $user = $this->service->setInitialPassword($dto);
                 $this->addFlash('success', 'Пароль установлен. Теперь можно войти');
 
-                return $this->redirectToRoute('login');
+                return $this->redirectToRoute($user->isSuperAdmin() ? 'root_login' : 'login');
             } catch (InvalidFirstLoginCodeException $e) {
-                $this->addFlash('error', $e->getMessage());
+                $form->addError(new FormError($e->getMessage()));
             }
         }
 
