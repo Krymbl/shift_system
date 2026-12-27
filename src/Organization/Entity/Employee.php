@@ -74,11 +74,6 @@ class Employee
         return $this->hiredAt;
     }
 
-    public function setHiredAt(\DateTimeImmutable $hiredAt): void
-    {
-        $this->hiredAt = $hiredAt;
-    }
-
     public function isFired(): bool
     {
         return $this->firedAt !== null;

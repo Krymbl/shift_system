@@ -10,7 +10,6 @@ use App\Identity\Exception\UserDeactivatedException;
 use App\Identity\Exception\UserEmailAlreadyTakenException;
 use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Exception\UserPhoneAlreadyTakenException;
-use App\Identity\Security\UserManagementPolicy;
 use App\Identity\Service\UserService;
 use App\Identity\Voter\UserVoter;
 use App\Organization\Dto\EmployeeDto;
@@ -47,7 +46,6 @@ final class EmployeeController extends AbstractController
     public function __construct(
         private readonly EmployeeService $service,
         private readonly UserService $userService,
-        private readonly UserManagementPolicy $managementPolicy,
     ) {
     }
 
@@ -61,7 +59,12 @@ final class EmployeeController extends AbstractController
         requirements: ['id' => '\d+', 'action' => 'grant|revoke'],
         methods: ['POST'],
     )]
-    public function setAdministrator(int $id, string $action, Request $request): Response
+    public function setAdministrator(
+        int $id,
+        string $action,
+        Request $request,
+        #[CurrentUser] User $actor,
+    ): Response
     {
         $tokenId = 'employee_administrator_' . $action;
 
@@ -70,7 +73,7 @@ final class EmployeeController extends AbstractController
         }
 
         try {
-            $this->service->setAdministrator($id, $action === 'grant');
+            $this->service->setAdministrator($id, $action === 'grant', $actor);
             $this->addFlash('success', $action === 'grant' ? 'Права администратора выданы' : 'Права администратора сняты');
         } catch (EmployeeFiredException | UserDeactivatedException $e) {
             $this->addFlash('error', $e->getMessage());
@@ -86,12 +89,13 @@ final class EmployeeController extends AbstractController
     public function show(int $id): Response
     {
         $employee = $this->service->getById($id, withUser: true);
+        $account = $employee->getUser();
 
         return $this->render('organization/admin/employee/show.html.twig', [
             'employee' => EmployeeDto::fromEmployee($employee),
-            'userId' => $employee->getUser()->getId(),
-            'firstLoginPending' => $employee->getUser()->isFirstLoginPending(),
-            'canEdit' => $this->isGranted(UserVoter::EDIT, $employee->getUser()),
+            'userId' => $account->getId(),
+            'firstLoginPending' => $account->isFirstLoginPending(),
+            'canEdit' => !$account->isDeactivated() && $this->isGranted(UserVoter::EDIT, $account),
             'canChangeStatus' => $this->isGranted(
                 $employee->isFired() ? EmployeeVoter::REINSTATE : EmployeeVoter::FIRE,
                 $employee,
@@ -154,20 +158,13 @@ final class EmployeeController extends AbstractController
     {
         $employee = $this->service->getById($id, withUser: true);
         $account = $employee->getUser();
+        $this->denyAccessUnlessGranted(UserVoter::EDIT, $account);
+
         try {
-            $this->denyAccessUnlessGranted(UserVoter::EDIT, $account);
-        } catch (AccessDeniedException $e) {
-            if (!$account->isDeactivated() || !$this->managementPolicy->canManage($user, $account)) {
-                throw $e;
-            }
-
-            $this->addFlash('error', new UserDeactivatedException()->getMessage());
-
-            return $this->redirectToRoute('admin_employee_show', ['id' => $id]);
-        }
-
-        if ($employee->isFired()) {
-            $this->addFlash('error', new EmployeeFiredException()->getMessage());
+            $this->userService->ensureActive($account);
+            $this->service->ensureEmployed($employee);
+        } catch (UserDeactivatedException | EmployeeFiredException $e) {
+            $this->addFlash('error', $e->getMessage());
 
             return $this->redirectToRoute('admin_employee_show', ['id' => $id]);
         }
@@ -189,6 +186,8 @@ final class EmployeeController extends AbstractController
                 $form->get('user')->get('phone')->addError(new FormError($e->getMessage()));
             } catch (EmployeeFiredException | UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
+
+                return $this->redirectToRoute('admin_employee_show', ['id' => $id], Response::HTTP_SEE_OTHER);
             }
         }
 
@@ -205,17 +204,13 @@ final class EmployeeController extends AbstractController
     public function link(int $userId, Request $request, #[CurrentUser] User $actor): Response
     {
         $user = $this->userService->getById($userId);
-        try {
-            $this->denyAccessUnlessGranted(UserVoter::LINK_EMPLOYEE, $user);
-        } catch (AccessDeniedException $e) {
-            if (!$this->managementPolicy->canManage($actor, $user)) {
-                throw $e;
-            }
+        $this->denyAccessUnlessGranted(UserVoter::MANAGE, $user);
 
-            $error = $user->isDeactivated()
-                ? new UserDeactivatedException()
-                : new EmployeeAlreadyExistsException();
-            $this->addFlash('error', $error->getMessage());
+        if (!$this->isGranted(UserVoter::LINK_EMPLOYEE, $user)) {
+            $this->addFlash(
+                'error',
+                $user->isDeactivated() ? 'Пользователь деактивирован' : 'Профиль сотрудника уже привязан'
+            );
 
             return $this->redirectToRoute('admin_user_show', ['id' => $userId]);
         }
@@ -232,6 +227,8 @@ final class EmployeeController extends AbstractController
                 return $this->redirectToRoute('admin_employee_show', ['id' => $employee->getId()]);
             } catch (EmployeeAlreadyExistsException | EmployeeLinkNotAllowedException $e) {
                 $this->addFlash('error', $e->getMessage());
+
+                return $this->redirectToRoute('admin_user_show', ['id' => $userId], Response::HTTP_SEE_OTHER);
             }
         }
 
@@ -250,24 +247,15 @@ final class EmployeeController extends AbstractController
     public function delete(int $id, #[CurrentUser] User $user): Response
     {
         $employee = $this->service->getById($id, withUser: true);
-        try {
-            $this->denyAccessUnlessGranted(EmployeeVoter::DELETE, $employee);
-        } catch (AccessDeniedException $e) {
-            $account = $employee->getUser();
-            if ($user->getId() === $account->getId() || !$this->managementPolicy->canManage($user, $account)) {
-                throw $e;
-            }
-
-            $this->addFlash('error', 'Удалить профиль можно только до первого входа пользователя');
-
-            return $this->redirectToRoute('admin_employee_show', ['id' => $id]);
-        }
+        $this->denyAccessUnlessGranted(UserVoter::MANAGE, $employee->getUser());
 
         try {
             $this->service->delete($id, $user);
             $this->addFlash('success', "Успешно удален сотрудник с id $id");
         } catch (EmployeeDeletionNotAllowedException | EmployeeHasRelatedDataException $e) {
             $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('admin_employee_show', ['id' => $id]);
         }
 
         return $this->redirectToRoute('admin_employee_list');
@@ -285,7 +273,6 @@ final class EmployeeController extends AbstractController
     )]
     public function changeStatus(int $id, string $action, Request $request, #[CurrentUser] User $user): Response
     {
-        $attribute = $action === 'fire' ? EmployeeVoter::FIRE : EmployeeVoter::REINSTATE;
         $tokenId = 'employee_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
@@ -293,24 +280,7 @@ final class EmployeeController extends AbstractController
         }
 
         $employee = $this->service->getById($id, withUser: true);
-        try {
-            $this->denyAccessUnlessGranted($attribute, $employee);
-        } catch (AccessDeniedException $e) {
-            $account = $employee->getUser();
-            if ($user->getId() === $account->getId() || !$this->managementPolicy->canManage($user, $account)) {
-                throw $e;
-            }
-
-            $message = match (true) {
-                $action === 'fire' && $employee->isFired() => new EmployeeAlreadyFiredException()->getMessage(),
-                $action === 'reinstate' && !$employee->isFired() => 'Сотрудник уже работает',
-                $action === 'reinstate' && $account->isDeactivated() => 'Сначала активируйте учётную запись сотрудника',
-                default => throw $e,
-            };
-            $this->addFlash('error', $message);
-
-            return $this->redirectToRoute('admin_employee_show', ['id' => $id]);
-        }
+        $this->denyAccessUnlessGranted(UserVoter::MANAGE, $employee->getUser());
 
         try {
             if ($action === 'reinstate') {

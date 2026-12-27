@@ -22,7 +22,7 @@ final readonly class EmployeeManagementPolicy
     public function canFire(User $actor, Employee $employee): bool
     {
         $account = $employee->getUser();
-        if ($actor->getId() === $account->getId() || !$this->managementPolicy->canManage($actor, $account)) {
+        if (!$this->managementPolicy->canManageOther($actor, $account)) {
             return false;
         }
         if ($actor->isSuperAdmin()) {
@@ -41,8 +41,7 @@ final readonly class EmployeeManagementPolicy
 
         return $employee->isFired()
             && !$account->isDeactivated()
-            && $actor->getId() !== $account->getId()
-            && $this->managementPolicy->canManage($actor, $account);
+            && $this->managementPolicy->canManageOther($actor, $account);
     }
 
     public function canManageAssignments(User $actor, Employee $employee): bool

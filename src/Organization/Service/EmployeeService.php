@@ -34,10 +34,11 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\Pagination\WindowPage;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
-final readonly class EmployeeService
+readonly class EmployeeService
 {
     private const array UNIQUE_EXCEPTIONS = [
         'employee_user_unique' => EmployeeAlreadyExistsException::class,
@@ -53,6 +54,7 @@ final readonly class EmployeeService
         private UserService $userService,
         private UserManagementPolicy $managementPolicy,
         private EntityManagerInterface $entityManager,
+        private LoggerInterface $auditLogger,
     ) {
     }
 
@@ -159,7 +161,7 @@ final readonly class EmployeeService
      */
     public function fire(int $id, User $actor): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id, $actor): void {
+        $wasAdmin = $this->entityManager->wrapInTransaction(function () use ($id, $actor): bool {
             $employee = $this->getById($id, LockMode::PESSIMISTIC_WRITE, withUser: true);
 
             if ($employee->isFired()) {
@@ -176,10 +178,15 @@ final readonly class EmployeeService
             $firedAt = new \DateTimeImmutable();
             $this->employeeAssignmentService->endForEmployee($employee, $firedAt);
             $employee->setFiredAt($firedAt);
-            if ($employee->getUser()->isAdmin()) {
-                $this->userService->setAdministrator($employee->getUser()->getId(), false);
-            }
+            $wasAdmin = $employee->getUser()->isAdmin();
+            $this->userService->setAdministrator($employee->getUser(), false);
+
+            return $wasAdmin;
         });
+
+        if ($wasAdmin) {
+            $this->logAdministratorChange($id, false, $actor);
+        }
     }
 
     /**
@@ -192,7 +199,11 @@ final readonly class EmployeeService
             $employee = $this->getById($id, LockMode::PESSIMISTIC_WRITE, withUser: true);
 
             if (!$this->employeePolicy->canReinstate($actor, $employee)) {
-                throw new EmployeeReinstatementNotAllowedException();
+                throw new EmployeeReinstatementNotAllowedException(match (true) {
+                    !$employee->isFired() => 'Сотрудник уже работает',
+                    $employee->getUser()->isDeactivated() => 'Сначала активируйте учётную запись сотрудника',
+                    default => 'Восстановление этого сотрудника недоступно',
+                });
             }
 
             $employee->setFiredAt(null);
@@ -242,15 +253,31 @@ final readonly class EmployeeService
      * @throws EmployeeNotFoundException
      * @throws UserDeactivatedException
      */
-    public function setAdministrator(int $id, bool $enabled): void
+    public function setAdministrator(int $id, bool $enabled, User $actor): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id, $enabled): void {
-            $employee = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
+        $changed = $this->entityManager->wrapInTransaction(function () use ($id, $enabled): bool {
+            $employee = $this->getById($id, LockMode::PESSIMISTIC_WRITE, withUser: true);
             if ($enabled) {
                 $this->ensureEmployed($employee);
             }
-            $this->userService->setAdministrator($employee->getUser()->getId(), $enabled);
+            $changed = $employee->getUser()->isAdmin() !== $enabled;
+            $this->userService->setAdministrator($employee->getUser(), $enabled);
+
+            return $changed;
         });
+
+        if ($changed) {
+            $this->logAdministratorChange($id, $enabled, $actor);
+        }
+    }
+
+    private function logAdministratorChange(int $id, bool $enabled, User $actor): void
+    {
+        $this->auditLogger->info('Изменены права администратора', [
+            'actorId' => $actor->getId(),
+            'employeeId' => $id,
+            'enabled' => $enabled,
+        ]);
     }
 
     private function mapUniqueViolation(

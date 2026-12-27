@@ -12,8 +12,9 @@ final class EmployeeReinstatementNotAllowedException extends AbstractBusinessExc
     protected const int STATUS_CODE = Response::HTTP_CONFLICT;
 
     public function __construct(
-        ?\Throwable $previous = null
+        string $message,
+        ?\Throwable $previous = null,
     ) {
-        parent::__construct('Восстановление сотрудника недоступно', $previous);
+        parent::__construct($message, $previous);
     }
 }

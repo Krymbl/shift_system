@@ -205,6 +205,8 @@ final class EmployeeAssignmentController extends AbstractController
                 return $this->redirectToRoute('admin_employee-assignment_show', ['id' => $id]);
             } catch (EmployeeAssignmentEndedException $e) {
                 $this->addFlash('error', $e->getMessage());
+
+                return $this->redirectToRoute('admin_employee-assignment_show', ['id' => $id], Response::HTTP_SEE_OTHER);
             }
         }
 

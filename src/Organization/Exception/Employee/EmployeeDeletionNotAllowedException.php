@@ -13,6 +13,6 @@ final class EmployeeDeletionNotAllowedException extends AbstractBusinessExceptio
 
     public function __construct()
     {
-        parent::__construct('Вам недоступно удаление этого сотрудника');
+        parent::__construct('Удалить профиль можно только до первого входа пользователя');
     }
 }

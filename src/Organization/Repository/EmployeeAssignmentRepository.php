@@ -62,17 +62,7 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
 
     public function findByIdWithRelations(int $id): ?EmployeeAssignment
     {
-        return $this->createQueryBuilder('ea')
-            ->innerJoin('ea.employee', 'e')
-            ->addSelect('e')
-            ->innerJoin('e.user', 'u')
-            ->addSelect('u')
-            ->innerJoin('ea.position', 'p')
-            ->addSelect('p')
-            ->innerJoin('ea.department', 'd')
-            ->addSelect('d')
-            ->innerJoin('d.location', 'l')
-            ->addSelect('l')
+        return $this->createQueryBuilderWithRelations()
             ->where('ea.id = :id')
             ->setParameter('id', $id)
             ->getQuery()
@@ -86,13 +76,7 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
             return $this->emptyPage();
         }
 
-        $query = $this->createQueryBuilder('ea')
-            ->innerJoin('ea.employee', 'e')
-            ->innerJoin('e.user', 'u')
-            ->innerJoin('ea.position', 'p')
-            ->innerJoin('ea.department', 'd')
-            ->innerJoin('d.location', 'l')
-            ->addSelect('e', 'u', 'p', 'd', 'l')
+        $query = $this->createQueryBuilderWithRelations()
             ->orderBy('ea.createdAt', 'DESC')
             ->addOrderBy('ea.id', 'DESC');
 
@@ -199,6 +183,17 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
             ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult() !== null;
+    }
+
+    private function createQueryBuilderWithRelations(): QueryBuilder
+    {
+        return $this->createQueryBuilder('ea')
+            ->innerJoin('ea.employee', 'e')
+            ->innerJoin('e.user', 'u')
+            ->innerJoin('ea.position', 'p')
+            ->innerJoin('ea.department', 'd')
+            ->innerJoin('d.location', 'l')
+            ->addSelect('e', 'u', 'p', 'd', 'l');
     }
 
     private function createActiveAssignmentQueryBuilder(User $user): QueryBuilder

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Organization\Service\Autocomplete;
 
+use App\Common\Autocomplete\AutocompleteFormatter;
 use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Identity\Entity\User;
 use App\Organization\Enum\Autocomplete\EmployeeSearchScope;
@@ -47,7 +48,7 @@ final readonly class EmployeeAutocompleteService
     /** @return array{value: string, text: string} */
     private function formatChoice(array $row): array
     {
-        $name = trim($row['lastName'] . ' ' . $row['firstName'] . ' ' . $row['patronymic']);
+        $name = AutocompleteFormatter::fullUserName($row);
 
         return [
             'value' => (string) $row['id'],
