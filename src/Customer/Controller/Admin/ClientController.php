@@ -24,7 +24,6 @@ use App\Identity\Exception\UserDeactivatedException;
 use App\Identity\Exception\UserEmailAlreadyTakenException;
 use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Exception\UserPhoneAlreadyTakenException;
-use App\Identity\Security\UserManagementPolicy;
 use App\Identity\Service\UserService;
 use App\Identity\Voter\UserVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -42,7 +41,6 @@ final class ClientController extends AbstractController
     public function __construct(
         private readonly ClientService $service,
         private readonly UserService $userService,
-        private readonly UserManagementPolicy $managementPolicy,
     ) {
     }
 
@@ -114,7 +112,8 @@ final class ClientController extends AbstractController
     public function edit(int $id, Request $request, #[CurrentUser] User $user): Response
     {
         $client = $this->service->getById($id, withUser: true);
-        $canEditUser = $this->isGranted(UserVoter::EDIT, $client->getUser());
+        $account = $client->getUser();
+        $canEditUser = !$account->isDeactivated() && $this->isGranted(UserVoter::EDIT, $account);
         $dto = ClientSaveDto::fromClient($client, $canEditUser);
 
         $form = $this->createForm(ClientSaveType::class, $dto, [
@@ -133,6 +132,8 @@ final class ClientController extends AbstractController
                 $form->get('user')->get('phone')->addError(new FormError($e->getMessage()));
             } catch (UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
+
+                return $this->redirectToRoute('admin_client_show', ['id' => $id], Response::HTTP_SEE_OTHER);
             }
         }
 
@@ -149,17 +150,13 @@ final class ClientController extends AbstractController
     public function link(int $userId, Request $request, #[CurrentUser] User $actor): Response
     {
         $user = $this->userService->getById($userId);
-        try {
-            $this->denyAccessUnlessGranted(UserVoter::LINK_CLIENT, $user);
-        } catch (AccessDeniedException $e) {
-            if (!$this->managementPolicy->canManage($actor, $user)) {
-                throw $e;
-            }
+        $this->denyAccessUnlessGranted(UserVoter::MANAGE, $user);
 
-            $error = $user->isDeactivated()
-                ? new UserDeactivatedException()
-                : new ClientAlreadyExistsException();
-            $this->addFlash('error', $error->getMessage());
+        if (!$this->isGranted(UserVoter::LINK_CLIENT, $user)) {
+            $this->addFlash(
+                'error',
+                $user->isDeactivated() ? 'Пользователь деактивирован' : 'Профиль клиента уже привязан'
+            );
 
             return $this->redirectToRoute('admin_user_show', ['id' => $userId]);
         }
@@ -176,6 +173,8 @@ final class ClientController extends AbstractController
                 return $this->redirectToRoute('admin_client_show', ['id' => $client->getId()]);
             } catch (ClientAlreadyExistsException | ClientLinkNotAllowedException $e) {
                 $this->addFlash('error', $e->getMessage());
+
+                return $this->redirectToRoute('admin_user_show', ['id' => $userId], Response::HTTP_SEE_OTHER);
             }
         }
 
@@ -194,24 +193,15 @@ final class ClientController extends AbstractController
     public function delete(int $id, #[CurrentUser] User $user): Response
     {
         $client = $this->service->getById($id, withUser: true);
-        try {
-            $this->denyAccessUnlessGranted(ClientVoter::DELETE, $client);
+        $this->denyAccessUnlessGranted(UserVoter::MANAGE, $client->getUser());
 
+        try {
             $this->service->delete($id, $user);
             $this->addFlash('success', "Успешно удален клиент с id $id");
 
             return $this->redirectToRoute('admin_client_list');
         } catch (ClientDeletionNotAllowedException | ClientHasRelatedDataException $e) {
             $this->addFlash('error', $e->getMessage());
-        } catch (AccessDeniedException $e) {
-            $account = $client->getUser();
-            if ($user->getId() === $account->getId() || !$this->managementPolicy->canManage($user, $account)) {
-                throw $e;
-            }
-
-            $this->addFlash('error', 'Удалить профиль можно только до первого входа пользователя');
-
-            return $this->redirectToRoute('admin_client_show', ['id' => $id]);
         }
 
         return $this->redirectToRoute('admin_client_show', ['id' => $id]);

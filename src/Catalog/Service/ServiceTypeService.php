@@ -187,11 +187,12 @@ final readonly class ServiceTypeService
      */
     public function getById(int $id, ?LockMode $lockMode = null, bool $withChecklistItems = false): ServiceType
     {
-        if (!$withChecklistItems || $lockMode !== null) {
-            $serviceType = $this->repository->find($id, $lockMode) ?? throw new ServiceTypeNotFoundException();
-            if (!$withChecklistItems) {
-                return $serviceType;
-            }
+        if (!$withChecklistItems) {
+            return $this->repository->find($id, $lockMode) ?? throw new ServiceTypeNotFoundException();
+        }
+
+        if ($lockMode !== null) {
+            $this->repository->find($id, $lockMode) ?? throw new ServiceTypeNotFoundException();
         }
 
         return $this->repository->findByIdWithRelations($id) ?? throw new ServiceTypeNotFoundException();

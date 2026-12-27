@@ -13,6 +13,6 @@ final class ClientDeletionNotAllowedException extends AbstractBusinessException
 
     public function __construct()
     {
-        parent::__construct('Вам недоступно удаление этого клиента');
+        parent::__construct('Удалить профиль можно только до первого входа пользователя');
     }
 }

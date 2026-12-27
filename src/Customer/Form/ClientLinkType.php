@@ -24,7 +24,7 @@ final class ClientLinkType extends AbstractType
                 'required' => false,
             ])
             ->add('currentPassword', PasswordType::class, [
-                'label' => 'Текущий пароль учетной записи',
+                'label' => 'Ваш текущий пароль',
                 'attr' => [
                     'class' => 'current-password-input',
                     'placeholder' => 'Пароль',

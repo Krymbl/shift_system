@@ -115,7 +115,6 @@ final class ClientRepository extends ServiceEntityRepository
             ->getOneOrNullResult() !== null;
     }
 
-    //todo добавить фильтрацию
     public function findPage(int $page, ClientFilterDto $filters): WindowPage
     {
         $query = $this->createListQueryBuilder();
