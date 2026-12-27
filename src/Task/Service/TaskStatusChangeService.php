@@ -29,6 +29,15 @@ final readonly class TaskStatusChangeService
         return $this->repository->findAllByTaskId($taskId);
     }
 
+    /**
+     * @param list<Task> $tasks
+     * @return array<int, int>
+     */
+    public function getLatestIdsByTasks(array $tasks): array
+    {
+        return $this->repository->findLatestIdsByTasks($tasks);
+    }
+
     /** @return array<int, TaskStatusChange> */
     public function getLatestByTasks(array $tasks): array
     {

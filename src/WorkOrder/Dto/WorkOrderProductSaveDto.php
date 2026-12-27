@@ -13,7 +13,7 @@ use Symfony\Component\Validator\Constraints\Regex;
 final class WorkOrderProductSaveDto
 {
     #[NotBlank(message: 'Введите количество')]
-    #[Regex(pattern: '/^\d{1,7}(?:\.\d{1,3})?$/D', message: 'Укажите не более трёх знаков после запятой')]
+    #[Regex(pattern: '/^\d{1,7}(?:\.\d{1,2})?$/D', message: 'Введите до семи цифр до запятой и до двух после')]
     #[Positive(message: 'Количество должно быть больше нуля')]
     public ?string $quantity = null {
         set => $value === null ? null : str_replace(',', '.', trim($value));

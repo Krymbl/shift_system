@@ -10,29 +10,15 @@ use App\WorkOrder\Entity\WorkOrderProduct;
 
 final readonly class WorkOrderDetailsDto
 {
-    public WorkOrder $order;
-
-    /** @var list<Task> $tasks  */
-    public array $tasks;
-
-    /** @var list<WorkOrderProduct> $workOrderProducts */
-    public array $workOrderProducts;
-
-    public ?int $total;
-
     /**
      * @param list<Task> $tasks
      * @param list<WorkOrderProduct> $workOrderProducts
      */
     public function __construct(
-        WorkOrder $order,
-        array $tasks,
-        array $workOrderProducts,
-        ?int $total,
+        public WorkOrder $order,
+        public array $tasks,
+        public array $workOrderProducts,
+        public ?int $total,
     ) {
-        $this->order = $order;
-        $this->tasks = $tasks;
-        $this->workOrderProducts = $workOrderProducts;
-        $this->total = $total;
     }
 }

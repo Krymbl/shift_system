@@ -27,9 +27,7 @@ final class LedgerEntrySaveDto
     public ?LedgerEntryType $type = null;
 
     #[Assert\NotBlank(message: 'Укажите основание записи')]
-    public ?string $comment = null {
-        set => $value === null ? null : trim($value);
-    }
+    public ?string $comment = null;
 
     #[Assert\NotNull(message: 'Выберите сотрудника')]
     public ?int $employeeId = null;

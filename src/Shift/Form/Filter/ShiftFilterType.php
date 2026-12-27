@@ -9,7 +9,6 @@ use App\Organization\Enum\Autocomplete\EmployeeSearchScope;
 use App\Organization\Form\Autocomplete\EmployeeAutocompleteType;
 use App\Shift\Dto\Filter\ShiftFilterDto;
 use App\Shift\Enum\ShiftStatus;
-use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -25,15 +24,7 @@ final class ShiftFilterType extends AbstractFilterType
             ]);
         }
         $this->addSearch($builder, 'Номер, точка, отдел или должность', 'Номер смены или название');
-        $builder->add('status', EnumType::class, [
-            'class' => ShiftStatus::class,
-            'choice_label' => static fn (ShiftStatus $choice): string => $choice->getTitle(),
-            'label' => 'Статус',
-            'placeholder' => 'Все',
-            'required' => false,
-            'invalid_message' => 'Выберите значение из списка',
-            'attr' => ['class' => 'status-input'],
-        ]);
+        $this->addStatus($builder, ShiftStatus::class);
         $this->addSorting($builder, ShiftFilterDto::SORT_FIELDS);
     }
 

@@ -78,12 +78,6 @@ final class WorkObjectRepository extends ServiceEntityRepository
         return $this->paginate($query, $page);
     }
 
-    private function createActiveListQueryBuilder(): QueryBuilder
-    {
-        return $this->createListQueryBuilder()
-            ->andWhere('wob.archivedAt IS NULL');
-    }
-
     private function applyObjectSearch(QueryBuilder $query, ?string $search): void
     {
         $identifier = Normalizer::normalizeIdentifier($search);
@@ -133,8 +127,8 @@ final class WorkObjectRepository extends ServiceEntityRepository
 
     private function createAutocompleteQueryBuilder(): QueryBuilder
     {
-        $query = $this->createActiveListQueryBuilder();
-
-        return $query->select(...self::AUTOCOMPLETE_FIELDS);
+        return $this->createListQueryBuilder()
+            ->select(...self::AUTOCOMPLETE_FIELDS)
+            ->andWhere('wob.archivedAt IS NULL');
     }
 }

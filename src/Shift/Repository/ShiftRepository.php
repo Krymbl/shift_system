@@ -182,19 +182,6 @@ final class ShiftRepository extends ServiceEntityRepository
             ->getOneOrNullResult() !== null;
     }
 
-    /** @param list<string> $fields */
-    private function applyShiftSearch(QueryBuilder $query, ?string $search, array $fields): void
-    {
-        if ($search !== null && ctype_digit($search)) {
-            $query->andWhere('s.id = :searchId')
-                ->setParameter('searchId', (int) $search);
-
-            return;
-        }
-
-        $this->applySearch($query, $search, $fields);
-    }
-
     private function applyFilters(QueryBuilder $query, ShiftFilterDto $filters): void
     {
         if ($filters->employeeId !== null) {
@@ -207,7 +194,7 @@ final class ShiftRepository extends ServiceEntityRepository
                 ->setParameter('status', $filters->status);
         }
 
-        $this->applyShiftSearch($query, $filters->search, ['l.name', 'd.name', 'p.name']);
+        $this->applySearch($query, $filters->search, ['l.name', 'd.name', 'p.name'], searchById: true);
         $this->applySort($query, $filters->sort, ShiftFilterDto::SORT_FIELDS);
     }
 
@@ -215,7 +202,12 @@ final class ShiftRepository extends ServiceEntityRepository
     public function findForAutocomplete(AutocompleteQueryDto $criteria, int $locationId): array
     {
         $query = $this->createAutocompleteQueryBuilder($locationId);
-        $this->applyShiftSearch($query, $criteria->search, ['u.lastName', 'u.firstName', 'u.patronymic', 'p.name']);
+        $this->applySearch(
+            $query,
+            $criteria->search,
+            ['u.lastName', 'u.firstName', 'u.patronymic', 'p.name'],
+            searchById: true,
+        );
 
         return $this->autocompleteResults($query, $criteria);
     }

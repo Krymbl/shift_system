@@ -40,7 +40,7 @@ final readonly class UserAutocompleteService
      */
     private function formatChoice(array $row): array
     {
-        $name = AutocompleteFormatter::fullName($row);
+        $name = AutocompleteFormatter::fullUserName($row);
 
         return [
             'value' => (string) $row['id'],

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\WorkOrder\Dto;
 
+use App\Common\Util\Normalizer;
 use App\WorkOrder\Entity\WorkObject;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -14,7 +15,9 @@ final class WorkObjectSaveDto
     public ?string $clientName = null;
 
     #[Assert\Length(max: 50)]
-    public ?string $identifier = null;
+    public ?string $identifier = null {
+        set => Normalizer::normalizeIdentifier($value);
+    }
 
     /** @var array<string, string|null> */
     #[Assert\All([new Assert\Length(max: 255)])]

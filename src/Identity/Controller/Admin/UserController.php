@@ -20,14 +20,10 @@ use App\Identity\Form\Filter\UserFilterType;
 use App\Identity\Form\UserSaveType;
 use App\Identity\Service\UserService;
 use App\Identity\Voter\UserVoter;
-use Doctrine\DBAL\Exception as DatabaseException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
-use Symfony\Component\Messenger\Exception\ExceptionInterface as MessengerException;
-use Symfony\Component\Mime\Exception\RfcComplianceException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -62,13 +58,13 @@ final class UserController extends AbstractController
         $this->denyAccessUnlessGranted(UserVoter::MANAGE, $account);
 
         try {
-            $code = $this->service->issueFirstLoginCode($id, $actor);
-            $this->addFlash('success', 'Код первого входа действует сутки: ' . $code);
-            try {
-                $this->service->sendFirstLoginCode($account, $code);
+            $result = $this->service->issueFirstLoginCode($id, $actor);
+            $this->addFlash('success', 'Код первого входа действует сутки: ' . $result->code);
+
+            if ($result->emailQueued) {
                 $this->addFlash('success', 'Письмо с кодом поставлено в очередь');
-            } catch (TransportExceptionInterface | MessengerException | DatabaseException | RfcComplianceException) {
-                $this->addFlash('warning', 'Не удалось отправить письмо. Передайте код пользователю лично');
+            } else {
+                $this->addFlash('warning', 'Не удалось поставить письмо в очередь. Передайте код пользователю лично');
             }
         } catch (FirstLoginCodeUnavailableException $e) {
             $this->addFlash('error', $e->getMessage());

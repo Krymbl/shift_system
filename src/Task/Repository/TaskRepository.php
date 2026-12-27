@@ -62,7 +62,7 @@ final class TaskRepository extends ServiceEntityRepository
 
     /**
      * @param list<Shift> $shifts
-     * @return list<Task>
+     * @return list<Task> По возрастанию ID для подтверждения закрытия смены
      */
     public function findUnfinishedByShifts(array $shifts, ?LockMode $lockMode = null): array
     {
@@ -136,9 +136,9 @@ final class TaskRepository extends ServiceEntityRepository
         return $query->getQuery()->getOneOrNullResult() !== null;
     }
 
-    public function findAcceptedTotalByWorkOrder(WorkOrder $order): string
+    public function findAcceptedTotalByWorkOrder(WorkOrder $order): int
     {
-        return (string) $this->createQueryBuilder('t')
+        return (int) $this->createQueryBuilder('t')
             ->select('COALESCE(SUM(t.clientPriceSnapshot), 0)')
             ->where('t.workOrder = :order')
             ->andWhere('t.status = :status')
@@ -167,18 +167,6 @@ final class TaskRepository extends ServiceEntityRepository
         return $this->findBy(['workOrder' => $order], ['id' => 'ASC']);
     }
 
-    private function applyTaskSearch(QueryBuilder $query, ?string $search): void
-    {
-        if ($search !== null && ctype_digit($search)) {
-            $query->andWhere('t.id = :searchId')
-                ->setParameter('searchId', (int) $search);
-
-            return;
-        }
-
-        $this->applySearch($query, $search, self::SEARCH_FIELDS);
-    }
-
     private function applyFilters(QueryBuilder $query, TaskFilterDto $filters): void
     {
         if ($filters->taskId !== null) {
@@ -191,7 +179,7 @@ final class TaskRepository extends ServiceEntityRepository
                 ->setParameter('status', $filters->status);
         }
 
-        $this->applyTaskSearch($query, $filters->search);
+        $this->applySearch($query, $filters->search, self::SEARCH_FIELDS, searchById: true);
         $this->applySort($query, $filters->sort, TaskFilterDto::SORT_FIELDS);
     }
 
@@ -218,7 +206,7 @@ final class TaskRepository extends ServiceEntityRepository
     public function findForAutocomplete(AutocompleteQueryDto $criteria, ?array $locationIds): array
     {
         $query = $this->createListQueryBuilder($locationIds);
-        $this->applyTaskSearch($query, $criteria->search);
+        $this->applySearch($query, $criteria->search, self::SEARCH_FIELDS, searchById: true);
 
         $query->select(...self::AUTOCOMPLETE_FIELDS);
 

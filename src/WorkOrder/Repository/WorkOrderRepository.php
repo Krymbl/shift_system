@@ -128,19 +128,6 @@ final class WorkOrderRepository extends ServiceEntityRepository
         return $query;
     }
 
-    /** @param list<string> $fields */
-    private function applyWorkOrderSearch(QueryBuilder $query, ?string $search, array $fields): void
-    {
-        if ($search !== null && ctype_digit($search)) {
-            $query->andWhere('wo.id = :searchId')
-                ->setParameter('searchId', (int) $search);
-
-            return;
-        }
-
-        $this->applySearch($query, $search, $fields);
-    }
-
     private function applyFilters(QueryBuilder $query, WorkOrderFilterDto $filters): void
     {
         if ($filters->clientId !== null) {
@@ -153,7 +140,7 @@ final class WorkOrderRepository extends ServiceEntityRepository
                 ->setParameter('status', $filters->status);
         }
 
-        $this->applyWorkOrderSearch($query, $filters->search, ['l.name']);
+        $this->applySearch($query, $filters->search, ['l.name'], searchById: true);
         $this->applySort($query, $filters->sort, WorkOrderFilterDto::SORT_FIELDS);
     }
 
@@ -161,7 +148,12 @@ final class WorkOrderRepository extends ServiceEntityRepository
     public function findForAutocomplete(AutocompleteQueryDto $criteria, ?array $locationIds): array
     {
         $query = $this->createAutocompleteQueryBuilder($locationIds);
-        $this->applyWorkOrderSearch($query, $criteria->search, ['l.name', 'u.lastName', 'u.firstName', 'u.patronymic']);
+        $this->applySearch(
+            $query,
+            $criteria->search,
+            ['l.name', 'u.lastName', 'u.firstName', 'u.patronymic'],
+            searchById: true,
+        );
 
         return $this->autocompleteResults($query, $criteria);
     }

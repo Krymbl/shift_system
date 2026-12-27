@@ -237,6 +237,7 @@ final readonly class LedgerEntryService
         return $this->repository->findPageByUser($user, $page, $filters);
     }
 
+    /** @return list<array{employee_id: int, balance: int, journal: int}> */
     public function getBalanceDiscrepancies(): array
     {
         return $this->repository->findBalanceDiscrepancies();

@@ -10,7 +10,7 @@ use App\Organization\Security\EmployeeOwnershipPolicy;
 use App\Organization\Service\EmployeeAssignmentService;
 use App\Payroll\Enum\LedgerEntryType;
 
-final readonly class LedgerEntryPolicy
+readonly class LedgerEntryPolicy
 {
     public function __construct(
         private EmployeeAssignmentService $employeeAssignmentService,
@@ -18,7 +18,7 @@ final readonly class LedgerEntryPolicy
     ) {
     }
 
-    public function canManage(User $actor): bool
+    private function canManage(User $actor): bool
     {
         return !$actor->isDeactivated()
             && ($actor->isAdmin() || $actor->isSuperAdmin());
@@ -34,11 +34,6 @@ final readonly class LedgerEntryPolicy
             $actor->getId() !== $employee->getUser()->getId()
             && $this->employeeAssignmentService->sharesActiveLocation($actor, $employee)
         );
-    }
-
-    public function canCreatePayout(User $actor): bool
-    {
-        return !$actor->isDeactivated() && $actor->isEmployee();
     }
 
     public function canCreate(User $actor, LedgerEntryType $type, Employee $employee): bool

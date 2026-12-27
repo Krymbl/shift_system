@@ -106,7 +106,7 @@ final class ShiftController extends AbstractController
      * @throws ShiftNotFoundException
      */
     #[Route(path: '/{id}/withdraw', name: 'withdraw', requirements: ['id' => '\d+'], methods: ['POST'])]
-    #[IsCsrfTokenValid(id: 'withdraw')]
+    #[IsCsrfTokenValid(id: 'shift_withdraw')]
     public function withdraw(int $id, Request $request): Response
     {
         $page = max(1, $request->query->getInt('page', 1));
@@ -126,6 +126,4 @@ final class ShiftController extends AbstractController
             'shift_filter' => $filters,
         ]);
     }
-
-    //todo добавить возможность закрыть заявку сотруднику на смену
 }

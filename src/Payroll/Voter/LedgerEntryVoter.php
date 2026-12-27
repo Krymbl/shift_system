@@ -11,11 +11,9 @@ use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
-/** @extends Voter<string, Employee|null> */
+/** @extends Voter<string, Employee> */
 final class LedgerEntryVoter extends Voter
 {
-    public const string MANAGE = 'ledger_entry_manage';
-    public const string CREATE_PAYOUT = 'ledger_entry_create_payout';
     public const string CREATE_FOR_EMPLOYEE = 'ledger_entry_create_for_employee';
 
     public function __construct(
@@ -25,25 +23,13 @@ final class LedgerEntryVoter extends Voter
 
     protected function supports(string $attribute, mixed $subject): bool
     {
-        return match ($attribute) {
-            self::MANAGE, self::CREATE_PAYOUT => $subject === null,
-            self::CREATE_FOR_EMPLOYEE => $subject instanceof Employee,
-            default => false,
-        };
+        return $attribute === self::CREATE_FOR_EMPLOYEE && $subject instanceof Employee;
     }
 
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
     {
         $actor = $token->getUser();
-        if (!$actor instanceof User) {
-            return false;
-        }
 
-        return match ($attribute) {
-            self::MANAGE => $this->policy->canManage($actor),
-            self::CREATE_PAYOUT => $this->policy->canCreatePayout($actor),
-            self::CREATE_FOR_EMPLOYEE => $this->policy->canManageEmployeeLedger($actor, $subject),
-            default => false,
-        };
+        return $actor instanceof User && $this->policy->canManageEmployeeLedger($actor, $subject);
     }
 }

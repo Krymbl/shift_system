@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\WorkOrder\Service\Autocomplete;
 
+use App\Common\Autocomplete\AutocompleteFormatter;
 use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\WorkOrder\Repository\WorkObjectRepository;
 
@@ -36,7 +37,7 @@ final readonly class WorkObjectAutocompleteService
     /** @return array{value: string, text: string, clientId: string, clientName: string} */
     private function formatChoice(array $row): array
     {
-        $name = trim($row['lastName'] . ' ' . $row['firstName'] . ' ' . $row['patronymic']);
+        $name = AutocompleteFormatter::fullUserName($row);
 
         return [
             'value' => (string) $row['id'],

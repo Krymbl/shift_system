@@ -199,11 +199,6 @@ class WorkOrder
         return $this->client;
     }
 
-    public function setClient(?Client $client): void
-    {
-        $this->client = $client;
-    }
-
     public function getWorkObject(): ?WorkObject
     {
         return $this->workObject;

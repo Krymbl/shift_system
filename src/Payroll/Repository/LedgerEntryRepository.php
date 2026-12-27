@@ -23,7 +23,7 @@ use Doctrine\Persistence\ManagerRegistry;
 /**
  * @extends ServiceEntityRepository<LedgerEntry>
  */
-final class LedgerEntryRepository extends ServiceEntityRepository
+class LedgerEntryRepository extends ServiceEntityRepository
 {
     use PaginationTrait;
     use RepositoryQueryTrait;
@@ -48,7 +48,7 @@ final class LedgerEntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return list<array{employee_id: int, balance: string, journal: string}>
+     * @return list<array{employee_id: int, balance: int, journal: int}>
      */
     public function findBalanceDiscrepancies(): array
     {
@@ -75,8 +75,8 @@ final class LedgerEntryRepository extends ServiceEntityRepository
 
         return array_map(static fn (array $row): array => [
             'employee_id' => (int) $row['employee_id'],
-            'balance' => (string) $row['balance'],
-            'journal' => (string) $row['journal'],
+            'balance' => (int) $row['balance'],
+            'journal' => (int) $row['journal'],
         ], $rows);
     }
 
@@ -154,14 +154,7 @@ final class LedgerEntryRepository extends ServiceEntityRepository
                 ->setParameter('type', $filters->type);
         }
 
-        $search = $filters->search;
-        if ($search !== null && ctype_digit($search)) {
-            $query->andWhere('le.id = :searchId')
-                ->setParameter('searchId', (int) $search);
-        } else {
-            $this->applySearch($query, $search, ['le.comment']);
-        }
-
+        $this->applySearch($query, $filters->search, ['le.comment'], searchById: true);
         $this->applySort($query, $filters->sort, LedgerEntryFilterDto::SORT_FIELDS);
     }
 }

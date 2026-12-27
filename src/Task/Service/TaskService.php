@@ -222,11 +222,12 @@ final readonly class TaskService
     /** @throws TaskNotFoundException */
     public function getById(int $id, ?LockMode $lockMode = null, bool $withChecklistItems = false): Task
     {
-        if (!$withChecklistItems || $lockMode !== null) {
-            $task = $this->repository->find($id, $lockMode) ?? throw new TaskNotFoundException();
-            if (!$withChecklistItems) {
-                return $task;
-            }
+        if (!$withChecklistItems) {
+            return $this->repository->find($id, $lockMode) ?? throw new TaskNotFoundException();
+        }
+
+        if ($lockMode !== null) {
+            $this->repository->find($id, $lockMode) ?? throw new TaskNotFoundException();
         }
 
         return $this->repository->findByIdWithChecklistItems($id) ?? throw new TaskNotFoundException();
@@ -297,7 +298,7 @@ final readonly class TaskService
         return $this->repository->hasTasksExcludingStatuses($order, TaskStatus::CANCELLED);
     }
 
-    public function getAcceptedTotalByWorkOrder(WorkOrder $order): string
+    public function getAcceptedTotalByWorkOrder(WorkOrder $order): int
     {
         return $this->repository->findAcceptedTotalByWorkOrder($order);
     }

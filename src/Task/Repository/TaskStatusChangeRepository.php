@@ -54,6 +54,27 @@ final class TaskStatusChangeRepository extends ServiceEntityRepository
         return $id === null ? null : (int) $id;
     }
 
+    /**
+     * @param list<Task> $tasks
+     * @return array<int, int>
+     */
+    public function findLatestIdsByTasks(array $tasks): array
+    {
+        if ($tasks === []) {
+            return [];
+        }
+
+        $rows = $this->createQueryBuilder('tsc')
+            ->select('IDENTITY(tsc.task) AS taskId', 'MAX(tsc.id) AS changeId')
+            ->where('tsc.task IN (:tasks)')
+            ->setParameter('tasks', $tasks)
+            ->groupBy('tsc.task')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map('intval', array_column($rows, 'changeId', 'taskId'));
+    }
+
     /** @return array<int, TaskStatusChange> */
     public function findLatestByTasks(array $tasks): array
     {

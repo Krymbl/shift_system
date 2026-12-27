@@ -6,6 +6,7 @@ namespace App\Identity\Service;
 
 use App\Common\Util\UniqueViolationMapper;
 use App\Identity\Dto\Filter\UserFilterDto;
+use App\Identity\Dto\FirstLoginCodeDto;
 use App\Identity\Dto\UserDto;
 use App\Identity\Dto\UserFirstLoginDto;
 use App\Identity\Dto\UserSaveDto;
@@ -32,10 +33,6 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Psr\Log\LoggerInterface;
-use Symfony\Bridge\Twig\Mime\TemplatedEmail;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\Mailer\MailerInterface;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -49,15 +46,10 @@ final readonly class UserService
     public function __construct(
         private UserManagementPolicy $managementPolicy,
         private UserRepository $repository,
+        private UserMailer $userMailer,
         private UserPasswordHasherInterface $passwordHasher,
         private EntityManagerInterface $entityManager,
         private LoggerInterface $auditLogger,
-        private MailerInterface $mailer,
-        private UrlGeneratorInterface $urlGenerator,
-        #[Autowire('%env(MAILER_FROM)%')]
-        private string $sender,
-        #[Autowire('%env(DEFAULT_URI)%')]
-        private string $baseUri,
     ) {
     }
 
@@ -256,32 +248,20 @@ final readonly class UserService
      * @throws FirstLoginCodeUnavailableException
      * @throws UserNotFoundException
      */
-    public function issueFirstLoginCode(int $id, User $actor): string
+    public function issueFirstLoginCode(int $id, User $actor): FirstLoginCodeDto
     {
-        return $this->entityManager->wrapInTransaction(function () use ($id, $actor): string {
+        [$user, $code] = $this->entityManager->wrapInTransaction(function () use ($id, $actor): array {
             $user = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
             if (!$this->managementPolicy->canIssueFirstLoginCode($actor, $user)) {
                 throw new FirstLoginCodeUnavailableException();
             }
 
-            return $this->generateFirstLoginCode($user);
+            return [$user, $this->generateFirstLoginCode($user)];
         });
-    }
 
-    public function sendFirstLoginCode(User $user, string $code): void
-    {
-        $email = new TemplatedEmail()
-            ->from($this->sender)
-            ->to($user->getEmail())
-            ->subject('Первый вход в систему смен')
-            ->htmlTemplate('identity/email/first_login.html.twig')
-            ->context([
-                'firstName' => $user->getFirstName(),
-                'code' => $code,
-                'loginUrl' => rtrim($this->baseUri, '/') . $this->urlGenerator->generate('first_login'),
-            ]);
+        $emailQueued = $this->userMailer->sendFirstLoginCode($user, $code);
 
-        $this->mailer->send($email);
+        return new FirstLoginCodeDto($code, $emailQueued);
     }
 
     private function generateFirstLoginCode(User $user): string

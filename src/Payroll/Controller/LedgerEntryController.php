@@ -15,13 +15,11 @@ use App\Payroll\Exception\LedgerEntryNotFoundException;
 use App\Payroll\Form\Filter\LedgerEntryFilterType;
 use App\Payroll\Form\LedgerEntrySaveType;
 use App\Payroll\Service\LedgerEntryService;
-use App\Payroll\Voter\LedgerEntryVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 #[Route(path: '/ledger-entry', name: 'ledger-entry_')]
@@ -62,13 +60,11 @@ final class LedgerEntryController extends AbstractController
     }
 
     /**
-     * @throws AccessDeniedException
      * @throws EmployeeNotFoundException
      */
     #[Route(path: '/create/payout', name: 'create_payout', methods: ['GET', 'POST'])]
     public function createPayout(Request $request, #[CurrentUser] User $user): Response
     {
-        $this->denyAccessUnlessGranted(LedgerEntryVoter::CREATE_PAYOUT);
         $dto = new LedgerEntrySaveDto();
         $dto->type = LedgerEntryType::PAYOUT;
         $dto->employeeId = $this->employeeService->getByUser($user)->getId();
