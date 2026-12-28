@@ -1,10 +1,12 @@
 twig:
-    form_themes: ['bootstrap_5_layout.html.twig']
+    form_themes:
+        - 'bootstrap_5_layout.html.twig'
+        - 'common/checklist.html.twig'
     file_name_pattern: '*.twig'
+    date:
+        timezone: Europe/Moscow
+        format: 'd.m.Y H:i'
 
 when@test:
     twig:
         strict_variables: true
-        date:
-            timezone: Europe/Moscow
-            format: 'd.m.Y H:i'

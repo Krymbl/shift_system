@@ -26,3 +26,14 @@
 ###> not need it yet ###
 
 ###> not need it yet ###
+
+###> phpstan/phpstan ###
+phpstan.neon
+phpstan.dist.neon
+###< phpstan/phpstan ###
+
+###> squizlabs/php_codesniffer ###
+/.phpcs-cache
+/phpcs.xml
+phpcs.xml.dist
+###< squizlabs/php_codesniffer ###
