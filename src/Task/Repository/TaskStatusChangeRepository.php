@@ -34,7 +34,10 @@ final class TaskStatusChangeRepository extends ServiceEntityRepository
     {
         return $this->createQueryBuilder('tsc')
             ->leftJoin('tsc.changedBy', 'u')
-            ->addSelect('u')
+            ->leftJoin('tsc.shift', 's')
+            ->leftJoin('s.employee', 'e')
+            ->leftJoin('e.user', 'performer')
+            ->addSelect('u', 's', 'e', 'performer')
             ->where('tsc.task = :taskId')
             ->setParameter('taskId', $taskId)
             ->orderBy('tsc.id', 'ASC')
@@ -99,6 +102,27 @@ final class TaskStatusChangeRepository extends ServiceEntityRepository
         }
 
         return $result;
+    }
+
+    //todo зачем этот метод а
+    /** @param list<Task> $tasks */
+    public function findRemovalStates(array $tasks): array
+    {
+        if (!$tasks) {
+            return [];
+        }
+
+        $rows = $this->createQueryBuilder('c')
+            ->select('IDENTITY(c.task) AS taskId', 'MAX(c.id) AS lastChangeId')
+            ->addSelect('MAX(CASE WHEN c.toStatus = :assigned THEN 1 ELSE 0 END) AS assigned')
+            ->where('c.task IN (:tasks)')
+            ->setParameter('tasks', $tasks)
+            ->setParameter('assigned', TaskStatus::ASSIGNED)
+            ->groupBy('c.task')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_column($rows, null, 'taskId');
     }
 
     public function wasAssigned(Task $task): bool

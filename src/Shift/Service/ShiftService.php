@@ -20,6 +20,7 @@ use App\Organization\Exception\Location\LocationClosedException;
 use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Exception\Position\PositionNotFoundException;
+use App\Organization\Security\EmployeeOwnershipPolicy;
 use App\Organization\Service\EmployeeAssignmentService;
 use App\Shift\Dto\Filter\ShiftFilterDto;
 use App\Shift\Entity\Shift;
@@ -43,6 +44,7 @@ final readonly class ShiftService
     public function __construct(
         #[Autowire(lazy: true)]
         private EmployeeAssignmentService $employeeAssignmentService,
+        private EmployeeOwnershipPolicy $ownership,
         private ShiftRepository $repository,
         private EntityManagerInterface $entityManager,
     ) {
@@ -86,12 +88,20 @@ final readonly class ShiftService
      * @throws ShiftNotFoundException
      * @throws ShiftStateException
      */
-    public function approve(int $id, User $actor): void
+    public function approve(int $id, User $actor, string $confirmedRate = ''): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id, $actor): void {
+        $this->entityManager->wrapInTransaction(function () use ($id, $actor, $confirmedRate): void {
             $shift = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
             $this->ensureRequested($shift);
-            $this->employeeAssignmentService->ensureCanStartShift($shift->getEmployeeAssignment());
+
+            $assignment = $shift->getEmployeeAssignment();
+            $this->employeeAssignmentService->ensureCanStartShift($assignment);
+
+            if ($this->ownership->isOwner($actor, $shift->getEmployee())
+                && $confirmedRate !== (string) $assignment->getHourlyRate()
+            ) {
+                throw new ShiftStateException('Подтвердите открытие собственной смены с актуальной ставкой');
+            }
 
             $shift->open($actor);
         });
@@ -131,6 +141,23 @@ final readonly class ShiftService
         return $this->repository->find($id, $lockMode) ?? throw new ShiftNotFoundException();
     }
 
+    /** @param list<int>|null $locationIds */
+    public function getActiveByUser(User $user, ?array $locationIds = null): ?Shift
+    {
+        return $this->repository->findActiveByUser($user, $locationIds);
+    }
+
+    public function getLatestStatusByUser(User $user): ?ShiftStatus
+    {
+        return $this->repository->findLatestStatusByUser($user);
+    }
+
+    /** @param list<int>|null $locationIds */
+    public function hasHistoryByUser(User $user, ?array $locationIds): bool
+    {
+        return $this->repository->hasHistoryByUser($user, $locationIds);
+    }
+
     public function getPageByUser(User $user, int $page, ShiftFilterDto $filters): WindowPage
     {
         return $this->repository->findPageByUser($user, $page, $filters);
@@ -140,6 +167,11 @@ final readonly class ShiftService
     public function getPageByLocationIds(?array $locationIds, int $page, ShiftFilterDto $filters): WindowPage
     {
         return $this->repository->findPageByLocationIds($locationIds, $page, $filters);
+    }
+
+    public function countFreeAtLocation(int $locationId): int
+    {
+        return $this->repository->countFreeAtLocation($locationId);
     }
 
     public function hasOpenAtLocation(Location $location): bool
@@ -191,5 +223,16 @@ final readonly class ShiftService
         $exception = UniqueViolationMapper::map($e, self::UNIQUE_EXCEPTIONS);
 
         return $exception;
+    }
+
+    public function countOpenAtLocation(Location $location): int
+    {
+        return $this->repository->countOpenAtLocation($location);
+    }
+
+    /** @param list<int>|null $locationIds */
+    public function getOpenForAssignment(int $id, ?array $locationIds): ?Shift
+    {
+        return $this->repository->findOpenForAssignment($id, $locationIds);
     }
 }

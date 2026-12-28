@@ -21,6 +21,7 @@ use App\Task\Exception\TaskChecklistItem\TaskChecklistItemUpdateNotAllowedExcept
 use App\Task\Exception\Task\TaskNotFoundException;
 use App\Task\Exception\Task\TaskTransitionNotAllowedException;
 use App\Task\Exception\Task\TaskWorkOrderException;
+use App\Task\Security\TaskPolicy;
 use App\WorkOrder\Exception\WorkOrder\WorkOrderConflictException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -30,6 +31,7 @@ final readonly class TaskTransitionService
 {
     public function __construct(
         private TaskService $taskService,
+        private TaskPolicy $policy,
         private EmployeeOwnershipPolicy $ownership,
         private TaskChecklistItemService $taskChecklistItemService,
         private ShiftService $shiftService,
@@ -130,11 +132,15 @@ final readonly class TaskTransitionService
      * @throws TaskNotFoundException
      * @throws TaskTransitionNotAllowedException
      */
-    public function accept(Task $task, ?User $user, int $lastChangeId): void
+    public function accept(Task $task, User $user, int $lastChangeId, bool $confirmSelfAcceptance = false): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($task, $user, $lastChangeId): void {
+        $this->entityManager->wrapInTransaction(function () use ($task, $user, $lastChangeId, $confirmSelfAcceptance): void {
             $task = $this->lockAssignedTask($task, $lastChangeId);
             $this->ensureStatus($task, TaskStatus::SUBMITTED);
+
+            if ($this->policy->isPerformer($task, $user) && !$confirmSelfAcceptance) {
+                throw new TaskTransitionNotAllowedException('Подтвердите самостоятельную приёмку работы');
+            }
 
             $task->accept();
             $this->ledgerEntryService->accrueForTask($task);
@@ -200,6 +206,7 @@ final readonly class TaskTransitionService
                 $this->ensureStatus($task, TaskStatus::ASSIGNED, TaskStatus::IN_PROGRESS, TaskStatus::SUBMITTED);
             }
 
+            $this->taskService->ensureOrderOpen($task);
             $previous = $task->getStatus();
             $task->cancel();
             $this->taskStatusChangeService->save($task, $previous, $task->getShift(), $user);

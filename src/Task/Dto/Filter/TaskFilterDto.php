@@ -16,6 +16,10 @@ final class TaskFilterDto extends AbstractFilterDto
         'createdAt' => 'Дата создания',
     ];
 
+    public ?int $employeeId = null;
+    public ?int $locationId = null;
     public ?int $taskId = null;
+    //todo прогресс перевод в enum
+    public ?string $progress = null;
     public ?TaskStatus $status = null;
 }

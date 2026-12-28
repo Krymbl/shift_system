@@ -63,8 +63,6 @@ final class TaskController extends AbstractController
     )]
     public function changeStatus(int $id, string $action, #[CurrentUser] User $user, Request $request): Response
     {
-        $page = max(1, $request->query->getInt('page', 1));
-        $filters = $request->query->all('task_filter');
         $tokenId = 'task_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
@@ -85,10 +83,7 @@ final class TaskController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('task_mine', [
-            'page' => $page,
-            'task_filter' => $filters,
-        ]);
+        return $this->redirectAfterAction($request);
     }
 
     /**
@@ -105,8 +100,6 @@ final class TaskController extends AbstractController
     )]
     public function markChecklistItem(int $id, string $action, #[CurrentUser] User $user, Request $request): Response
     {
-        $page = max(1, $request->query->getInt('page', 1));
-        $filters = $request->query->all('task_filter');
         $tokenId = 'task_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
@@ -132,9 +125,19 @@ final class TaskController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
+        return $this->redirectAfterAction($request);
+    }
+
+    //todo как-то глупо хранить чтоли путь назад
+    private function redirectAfterAction(Request $request): Response
+    {
+        if ($request->query->getString('from') === 'home') {
+            return $this->redirectToRoute('home', [], Response::HTTP_SEE_OTHER);
+        }
+
         return $this->redirectToRoute('task_mine', [
-            'page' => $page,
-            'task_filter' => $filters,
+            'page' => max(1, $request->query->getInt('page', 1)),
+            'task_filter' => $request->query->all('task_filter'),
         ]);
     }
 }

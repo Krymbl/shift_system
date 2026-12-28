@@ -18,9 +18,18 @@ final readonly class TaskStatusChangeService
     ) {
     }
 
-    public function wasAssigned(Task $task): bool
+    /** @param list<Task> $tasks */
+    public function getRemovalStates(array $tasks): array
     {
-        return $this->repository->wasAssigned($task);
+        return $this->repository->findRemovalStates($tasks);
+    }
+
+    /** @param list<TaskStatusChange>|null $changes */
+    public function wasAssigned(Task $task, ?array $changes = null): bool
+    {
+        return $changes === null
+            ? $this->repository->wasAssigned($task)
+            : array_any($changes, static fn (TaskStatusChange $change): bool => $change->getToStatus() === TaskStatus::ASSIGNED);
     }
 
     /** @return list<TaskStatusChange> */

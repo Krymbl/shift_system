@@ -19,6 +19,8 @@ use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
+use Doctrine\ORM\Tools\Pagination\OffsetPaginator;
+use Doctrine\ORM\Tools\Pagination\Window;
 use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -29,6 +31,8 @@ final class TaskRepository extends ServiceEntityRepository
 {
     use PaginationTrait;
     use RepositoryQueryTrait;
+
+    public const array FINISHED_STATUSES = [TaskStatus::ACCEPTED, TaskStatus::CANCELLED];
 
     private const array SEARCH_FIELDS = ['t.name', 't.description'];
     private const array AUTOCOMPLETE_FIELDS = ['t.id', 't.name'];
@@ -64,8 +68,12 @@ final class TaskRepository extends ServiceEntityRepository
      * @param list<Shift> $shifts
      * @return list<Task> По возрастанию ID для подтверждения закрытия смены
      */
-    public function findUnfinishedByShifts(array $shifts, ?LockMode $lockMode = null): array
-    {
+    public function findUnfinishedByShifts(
+        array $shifts,
+        ?LockMode $lockMode = null,
+        bool $withWorkOrder = false,
+        ?int $limit = null,
+    ): array {
         if ($shifts === []) {
             return [];
         }
@@ -80,11 +88,92 @@ final class TaskRepository extends ServiceEntityRepository
                 TaskStatus::SUBMITTED,
             ])
             ->orderBy('t.id', 'ASC')
-            ->getQuery();
+            ->setMaxResults($limit);
 
+        if ($withWorkOrder) {
+            $query->leftJoin('t.workOrder', 'wo')
+                ->leftJoin('wo.workObject', 'obj')
+                ->addSelect('wo', 'obj');
+        }
+
+        $query = $query->getQuery();
         $this->applyLock($query, $lockMode);
 
         return $query->getResult();
+    }
+
+    /** @return WindowPage<Task> */
+    public function findDashboardPage(int $locationId, TaskStatus $status, int $limit): WindowPage
+    {
+        $query = $this->createQueryBuilder('t')
+            ->where('t.location = :locationId')
+            ->andWhere('t.status = :status')
+            ->setParameter('locationId', $locationId)
+            ->setParameter('status', $status)
+            ->orderBy('t.deadlineAt')
+            ->addOrderBy('t.id');
+
+        $query->leftJoin('t.workOrder', 'wo')
+            ->leftJoin('wo.workObject', 'obj')
+            ->addSelect('wo', 'obj');
+
+        if ($status === TaskStatus::NEW) {
+            $query->leftJoin('t.requiredPosition', 'p')->addSelect('p');
+        } else {
+            $query->innerJoin('t.shift', 's')
+                ->innerJoin('s.employee', 'e')
+                ->innerJoin('e.user', 'u')
+                ->addSelect('s', 'e', 'u');
+        }
+
+        return new OffsetPaginator(fetchJoinCollection: false)
+            ->paginate($query, Window::fromPageNumberAndSize(1, $limit));
+    }
+
+    /**
+     * @param list<Shift> $shifts
+     * @return array<int, int>
+     */
+    public function countAcceptedByShifts(array $shifts): array
+    {
+        if ($shifts === []) {
+            return [];
+        }
+
+        $counts = $this->createQueryBuilder('t')
+            ->select('IDENTITY(t.shift) AS shiftId', 'COUNT(t.id) AS total')
+            ->where('t.shift IN (:shifts)')
+            ->andWhere('t.status = :status')
+            ->setParameter('shifts', $shifts)
+            ->setParameter('status', TaskStatus::ACCEPTED)
+            ->groupBy('t.shift')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map('intval', array_column($counts, 'total', 'shiftId'));
+    }
+
+    /** @return list<Task> */
+    public function findUnfinishedByShiftWithChecklist(Shift $shift): array
+    {
+        return $this->createQueryBuilder('t')
+            ->leftJoin('t.taskChecklistItems', 'tci')
+            ->leftJoin('t.workOrder', 'wo')
+            ->leftJoin('wo.workObject', 'obj')
+            ->addSelect('tci', 'wo', 'obj')
+            ->where('t.shift = :shift')
+            ->andWhere('t.status IN (:statuses)')
+            ->setParameter('shift', $shift)
+            ->setParameter('statuses', [
+                TaskStatus::ASSIGNED,
+                TaskStatus::IN_PROGRESS,
+                TaskStatus::SUBMITTED,
+            ])
+            ->orderBy('t.id', 'ASC')
+            ->addOrderBy('tci.position', 'ASC')
+            ->addOrderBy('tci.id', 'ASC')
+            ->getQuery()
+            ->getResult();
     }
 
     public function findPageByUser(User $user, int $page, TaskFilterDto $filters): WindowPage
@@ -93,7 +182,10 @@ final class TaskRepository extends ServiceEntityRepository
             ->join('t.shift', 's')
             ->join('s.employee', 'e')
             ->leftJoin('t.taskChecklistItems', 'tci')
-            ->addSelect('tci')
+            ->join('t.location', 'l')
+            ->leftJoin('t.workOrder', 'wo')
+            ->leftJoin('wo.workObject', 'obj')
+            ->addSelect('tci', 'l', 'wo', 'obj')
             ->where('e.user = :user')
             ->setParameter('user', $user)
             ->orderBy('t.id', 'DESC');
@@ -155,23 +247,68 @@ final class TaskRepository extends ServiceEntityRepository
             return $this->emptyPage();
         }
 
-        $query = $this->createListQueryBuilder($locationIds);
+        $query = $this->createListQueryBuilder($locationIds)
+            ->join('t.location', 'l')
+            ->leftJoin('t.shift', 's')
+            ->leftJoin('s.employee', 'e')
+            ->leftJoin('e.user', 'u')
+            ->leftJoin('t.workOrder', 'wo')
+            ->leftJoin('wo.workObject', 'obj')
+            ->addSelect('l', 's', 'e', 'u', 'wo', 'obj');
         $this->applyFilters($query, $filters);
 
         return $this->paginate($query, $page);
     }
 
-    /** @return list<Task> */
-    public function findAllByWorkOrder(WorkOrder $order): array
+    /**
+     * @param list<WorkOrder> $orders
+     * @return list<Task>
+     */
+    public function findByWorkOrders(array $orders, bool $withEmployee = false): array
     {
-        return $this->findBy(['workOrder' => $order], ['id' => 'ASC']);
+        if ($orders === []) {
+            return [];
+        }
+
+        $query = $this->createQueryBuilder('t')
+            ->where('t.workOrder IN (:orders)')
+            ->setParameter('orders', $orders)
+            ->orderBy('t.id');
+
+        if ($withEmployee) {
+            $query->leftJoin('t.shift', 's')
+                ->leftJoin('s.employee', 'e')
+                ->leftJoin('e.user', 'u')
+                ->addSelect('s', 'e', 'u');
+        }
+
+        return $query->getQuery()->getResult();
     }
 
     private function applyFilters(QueryBuilder $query, TaskFilterDto $filters): void
     {
+        if ($filters->employeeId !== null) {
+            $query->andWhere('s.employee = :employeeId')
+                ->setParameter('employeeId', $filters->employeeId);
+        }
+
+        if ($filters->locationId !== null) {
+            $query->andWhere('t.location = :locationId')
+                ->setParameter('locationId', $filters->locationId);
+        }
+
         if ($filters->taskId !== null) {
             $query->andWhere('t.id = :taskId')
                 ->setParameter('taskId', $filters->taskId);
+        }
+
+        if ($filters->progress !== null) {
+            $query->andWhere('t.status NOT IN (:finished)')
+                ->setParameter('finished', self::FINISHED_STATUSES);
+            if ($filters->progress === 'overdue') {
+                $query->andWhere('t.deadlineAt < :now')
+                    ->setParameter('now', new \DateTimeImmutable());
+            }
         }
 
         if ($filters->status !== null) {
@@ -222,5 +359,107 @@ final class TaskRepository extends ServiceEntityRepository
             ->setParameter('taskId', $id)
             ->getQuery()
             ->getOneOrNullResult();
+    }
+
+    public function countUnfinishedAtLocation(Location $location): int
+    {
+        return (int) $this->createQueryBuilder('t')
+            ->select('COUNT(t.id)')
+            ->where('t.location = :location')
+            ->andWhere('t.status NOT IN (:finished)')
+            ->setParameter('location', $location)
+            ->setParameter('finished', self::FINISHED_STATUSES)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /**
+     * @param list<WorkOrder> $orders
+     * @return array<int, array{total: int, completed: int, estimated: int}>
+     */
+    public function summarizeByWorkOrders(array $orders): array
+    {
+        if ($orders === []) {
+            return [];
+        }
+
+        $rows = $this->createQueryBuilder('t')
+            ->select('IDENTITY(t.workOrder) AS orderId', 'COUNT(t.id) AS total')
+            ->addSelect('SUM(t.clientPriceSnapshot) AS estimated')
+            ->addSelect('SUM(CASE WHEN t.status = :accepted THEN 1 ELSE 0 END) AS completed')
+            ->where('t.workOrder IN (:orders)')
+            ->andWhere('t.status <> :cancelled')
+            ->setParameter('orders', $orders)
+            ->setParameter('accepted', TaskStatus::ACCEPTED)
+            ->setParameter('cancelled', TaskStatus::CANCELLED)
+            ->groupBy('t.workOrder')
+            ->getQuery()
+            ->getArrayResult();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[$row['orderId']] = [
+                'total' => (int) $row['total'],
+                'completed' => (int) $row['completed'],
+                'estimated' => (int) $row['estimated'],
+            ];
+        }
+
+        return $counts;
+    }
+
+    /** @return array<int, array{locationId: int, unfinished: int, unassigned: int, submitted: int, overdue: int}> */
+    public function countUnfinishedByLocation(\DateTimeImmutable $now): array
+    {
+        $rows = $this->createQueryBuilder('t')
+            ->select('IDENTITY(t.location) AS locationId', 'COUNT(t.id) AS unfinished')
+            ->addSelect('SUM(CASE WHEN t.status = :unassigned THEN 1 ELSE 0 END) AS unassigned')
+            ->addSelect('SUM(CASE WHEN t.status = :submitted THEN 1 ELSE 0 END) AS submitted')
+            ->addSelect('SUM(CASE WHEN t.deadlineAt < :now THEN 1 ELSE 0 END) AS overdue')
+            ->where('t.status NOT IN (:finished)')
+            ->setParameter('finished', self::FINISHED_STATUSES)
+            ->setParameter('unassigned', TaskStatus::NEW)
+            ->setParameter('submitted', TaskStatus::SUBMITTED)
+            ->setParameter('now', $now)
+            ->groupBy('t.location')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_column($rows, null, 'locationId');
+    }
+
+    /** @return list<Task> */
+    public function findSubmittedForOverview(int $limit): array
+    {
+        return $this->createOverviewQueryBuilder($limit)
+            ->where('t.status = :status')
+            ->setParameter('status', TaskStatus::SUBMITTED)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /** @return list<Task> */
+    public function findOverdueForOverview(\DateTimeImmutable $now, int $limit): array
+    {
+        return $this->createOverviewQueryBuilder($limit)
+            ->where('t.status NOT IN (:finished)')
+            ->andWhere('t.deadlineAt < :now')
+            ->setParameter('finished', self::FINISHED_STATUSES)
+            ->setParameter('now', $now)
+            ->getQuery()
+            ->getResult();
+    }
+
+    private function createOverviewQueryBuilder(int $limit): QueryBuilder
+    {
+        return $this->createQueryBuilder('t')
+            ->innerJoin('t.location', 'l')
+            ->leftJoin('t.shift', 's')
+            ->leftJoin('s.employee', 'e')
+            ->leftJoin('e.user', 'u')
+            ->addSelect('l', 's', 'e', 'u')
+            ->orderBy('t.deadlineAt')
+            ->addOrderBy('t.id')
+            ->setMaxResults($limit);
     }
 }

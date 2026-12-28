@@ -52,7 +52,7 @@ final class ShiftController extends AbstractController
         if (!$form->isSubmitted() || $form->isValid()) {
             $parameters['page'] = $this->service->getPageByUser($user, $request->query->getInt('page', 1), $filters);
             $parameters['assignments'] = $this->service->hasActiveForUser($user)
-                ? []
+                ? null
                 : $this->employeeAssignmentService->getActiveByUser($user);
         }
 
@@ -76,8 +76,6 @@ final class ShiftController extends AbstractController
     #[IsCsrfTokenValid(id: 'shift_request')]
     public function requestShift(int $id, Request $request): Response
     {
-        $page = max(1, $request->query->getInt('page', 1));
-        $filters = $request->query->all('shift_filter');
         $assignment = $this->employeeAssignmentService->getById($id);
         $this->denyAccessUnlessGranted(ShiftVoter::REQUEST, $assignment);
 
@@ -95,10 +93,7 @@ final class ShiftController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('shift_mine', [
-            'page' => $page,
-            'shift_filter' => $filters,
-        ]);
+        return $this->redirectAfterAction($request);
     }
 
     /**
@@ -109,9 +104,6 @@ final class ShiftController extends AbstractController
     #[IsCsrfTokenValid(id: 'shift_withdraw')]
     public function withdraw(int $id, Request $request): Response
     {
-        $page = max(1, $request->query->getInt('page', 1));
-        $filters = $request->query->all('shift_filter');
-
         try {
             $shift = $this->service->getById($id);
             $this->denyAccessUnlessGranted(ShiftVoter::WITHDRAW, $shift);
@@ -121,9 +113,18 @@ final class ShiftController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
+        return $this->redirectAfterAction($request);
+    }
+
+    private function redirectAfterAction(Request $request): Response
+    {
+        if ($request->query->getString('from') === 'home') {
+            return $this->redirectToRoute('home', [], Response::HTTP_SEE_OTHER);
+        }
+
         return $this->redirectToRoute('shift_mine', [
-            'page' => $page,
-            'shift_filter' => $filters,
+            'page' => max(1, $request->query->getInt('page', 1)),
+            'shift_filter' => $request->query->all('shift_filter'),
         ]);
     }
 }

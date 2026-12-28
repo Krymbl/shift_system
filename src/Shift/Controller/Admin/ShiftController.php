@@ -55,7 +55,7 @@ final class ShiftController extends AbstractController
         ]);
         $form->handleRequest($request);
 
-        $parameters = ['form' => $form, 'admin' => true];
+        $parameters = ['form' => $form, 'admin' => true, 'hasLocations' => $locationIds !== []];
         if (!$form->isSubmitted() || $form->isValid()) {
             $page = $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1), $filters);
             $parameters['page'] = $page;
@@ -78,11 +78,10 @@ final class ShiftController extends AbstractController
     #[IsCsrfTokenValid(id: 'shift_approve')]
     public function approve(int $id, #[CurrentUser] User $user, Request $request): Response
     {
-        $parameters = $this->getListParameters($request);
         $this->denyAccessUnlessGranted(ShiftVoter::MANAGE, $this->service->getById($id));
 
         try {
-            $this->service->approve($id, $user);
+            $this->service->approve($id, $user, $request->request->getString('confirmedRate'));
             $this->addFlash('success', 'Смена открыта');
         } catch (
             ShiftStateException
@@ -95,7 +94,7 @@ final class ShiftController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_shift_list', $parameters);
+        return $this->redirectAfterAction($request);
     }
 
     /**
@@ -111,7 +110,6 @@ final class ShiftController extends AbstractController
     #[IsCsrfTokenValid(id: 'shift_reject')]
     public function reject(int $id, #[CurrentUser] User $user, Request $request): Response
     {
-        $parameters = $this->getListParameters($request);
         $this->denyAccessUnlessGranted(ShiftVoter::MANAGE, $this->service->getById($id));
 
         try {
@@ -121,7 +119,7 @@ final class ShiftController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_shift_list', $parameters);
+        return $this->redirectAfterAction($request);
     }
 
     /**
@@ -141,7 +139,6 @@ final class ShiftController extends AbstractController
         Request $request,
         ShiftClosingService $shiftClosingService,
     ): Response {
-        $parameters = $this->getListParameters($request);
         $this->denyAccessUnlessGranted(ShiftVoter::MANAGE, $this->service->getById($id));
 
         try {
@@ -156,14 +153,21 @@ final class ShiftController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_shift_list', $parameters);
+        return $this->redirectAfterAction($request);
     }
 
-    private function getListParameters(Request $request): array
+    private function redirectAfterAction(Request $request): Response
     {
-        return [
+        if ($request->query->getString('from') === 'home') {
+            return $this->redirectToRoute('home', [
+                'locationId' => $request->query->getInt('locationId'),
+                'page' => max(1, $request->query->getInt('boardPage', 1)),
+            ], Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->redirectToRoute('admin_shift_list', [
             'page' => max(1, $request->query->getInt('page', 1)),
             'shift_filter' => $request->query->all('shift_filter'),
-        ];
+        ]);
     }
 }

@@ -39,6 +39,7 @@ use App\Task\Service\TaskTransitionService;
 use App\Task\Voter\TaskVoter;
 use App\WorkOrder\Exception\WorkOrder\WorkOrderConflictException;
 use App\WorkOrder\Exception\WorkOrder\WorkOrderNotFoundException;
+use App\WorkOrder\Service\WorkOrderService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormFactoryInterface;
@@ -68,14 +69,17 @@ final class TaskController extends AbstractController
      * @throws TaskNotFoundException
      */
     #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(int $id, TaskPolicy $policy): Response
+    public function show(int $id, TaskPolicy $policy, Request $request, #[CurrentUser] User $user): Response
     {
         $task = $this->service->getById($id, withChecklistItems: true);
         $this->denyAccessUnlessGranted(TaskVoter::MANAGE, $task);
 
         $shiftForm = null;
         if ($task->getStatus() === TaskStatus::NEW && $this->shiftService->hasOpenAtLocation($task->getLocation())) {
-            $shiftForm = $this->createShiftForm($task->getLocation()->getId())->createView();
+            $shiftForm = $this->createShiftForm(
+                $task->getLocation()->getId(),
+                $request->query->getInt('shiftId') ?: null,
+            )->createView();
         }
 
         $changes = $this->taskStatusChangeService->getAllByTaskId($id);
@@ -84,7 +88,9 @@ final class TaskController extends AbstractController
             'task' => $task,
             'changes' => $changes,
             'shiftForm' => $shiftForm,
-            'canDelete' => $policy->canDelete($task, $changes),
+            'selfAcceptance' => $task->getStatus() === TaskStatus::SUBMITTED && $policy->isPerformer($task, $user),
+            'canDelete' => $policy->canDelete($task, $this->taskStatusChangeService->wasAssigned($task, $changes)),
+            'canReopen' => $policy->canReopen($task),
         ]);
     }
 
@@ -100,7 +106,12 @@ final class TaskController extends AbstractController
         ]);
         $form->handleRequest($request);
 
-        $parameters = ['form' => $form];
+        $shiftId = $request->query->getString('from') === 'home' ? $request->query->getInt('shiftId') : 0;
+        $parameters = [
+            'form' => $form,
+            'hasLocations' => $locationIds !== [],
+            'assignmentShift' => $shiftId > 0 ? $this->shiftService->getOpenForAssignment($shiftId, $locationIds) : null,
+        ];
         if (!$form->isSubmitted() || $form->isValid()) {
             $parameters['page'] = $this->service->getPageByLocationIds(
                 $locationIds,
@@ -124,11 +135,22 @@ final class TaskController extends AbstractController
         Request $request,
         #[CurrentUser] User $user,
         LocationService $locationService,
+        WorkOrderService $workOrderService,
     ): Response {
+        $locationIds = $this->employeeAssignmentService->getAccessibleLocationIds($user);
         $dto = new TaskSaveDto();
-        $form = $this->createForm(TaskSaveType::class, $dto, [
-            'location_ids' => $this->employeeAssignmentService->getAccessibleLocationIds($user),
-        ]);
+        if ($request->query->has('workOrderId')) {
+            $order = $workOrderService->getOpenById($request->query->getInt('workOrderId'), $locationIds);
+            $dto->workOrderId = $order->getId();
+            $dto->locationId = $order->getLocation()->getId();
+        } elseif ($request->isMethod('GET') && $request->query->has('locationId')) {
+            $dto->locationId = $request->query->getInt('locationId');
+            if (!isset($locationService->getOpenNamesByLocationIds($locationIds)[$dto->locationId])) {
+                throw $this->createAccessDeniedException('Точка недоступна');
+            }
+        }
+
+        $form = $this->createForm(TaskSaveType::class, $dto, ['location_ids' => $locationIds]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -136,6 +158,10 @@ final class TaskController extends AbstractController
                 $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $locationService->getById($dto->locationId));
                 $task = $this->service->create($dto, $user);
                 $this->addFlash('success', 'Задача создана');
+
+                if ($request->query->has('workOrderId')) {
+                    return $this->redirectToRoute('admin_work-order_show', ['id' => $dto->workOrderId]);
+                }
 
                 return $this->redirectToRoute('admin_task_show', ['id' => $task->getId()]);
             } catch (ServiceTypeArchivedException $e) {
@@ -162,6 +188,7 @@ final class TaskController extends AbstractController
     {
         $task = $this->service->getById($id, withChecklistItems: true);
         $this->denyAccessUnlessGranted(TaskVoter::MANAGE, $task);
+        $orderId = $request->query->getString('from') === 'order' ? $task->getWorkOrder()?->getId() : null;
         if (!$task->getStatus()->allowsEditing()) {
             return $this->redirectToRoute('admin_task_show', ['id' => $id]);
         }
@@ -182,6 +209,9 @@ final class TaskController extends AbstractController
             try {
                 $this->service->update($task, $dto);
                 $this->addFlash('success', 'Задача изменена');
+                if ($orderId !== null) {
+                    return $this->redirectToRoute('admin_work-order_show', ['id' => $orderId]);
+                }
 
                 return $this->redirectToRoute('admin_task_show', ['id' => $id]);
             } catch (TaskUpdateNotAllowedException $e) {
@@ -206,19 +236,24 @@ final class TaskController extends AbstractController
      */
     #[Route(path: '/{id}/delete', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsCsrfTokenValid(id: 'task_delete')]
-    public function delete(int $id): Response
+    public function delete(int $id, Request $request): Response
     {
-        $this->denyAccessUnlessGranted(TaskVoter::MANAGE, $this->service->getById($id));
+        $task = $this->service->getById($id);
+        $this->denyAccessUnlessGranted(TaskVoter::MANAGE, $task);
+        $orderId = $request->query->getString('from') === 'order' ? $task->getWorkOrder()?->getId() : null;
         try {
-            $this->service->delete($id);
+            $this->service->delete($id, $request->request->getInt('lastChangeId'));
             $this->addFlash('success', 'Задача удалена');
-
-            return $this->redirectToRoute('admin_task_list');
-        } catch (TaskDeletionNotAllowedException | TaskHasRelatedDataException $e) {
+        } catch (TaskDeletionNotAllowedException | TaskHasRelatedDataException | WorkOrderConflictException $e) {
             $this->addFlash('error', $e->getMessage());
-
-            return $this->redirectToRoute('admin_task_show', ['id' => $id]);
+            if ($orderId === null) {
+                return $this->redirectToRoute('admin_task_show', ['id' => $id]);
+            }
         }
+
+        return $orderId === null
+            ? $this->redirectToRoute('admin_task_list')
+            : $this->redirectToRoute('admin_work-order_show', ['id' => $orderId]);
     }
 
     /**
@@ -243,17 +278,30 @@ final class TaskController extends AbstractController
         $task = $this->service->getById($id);
         $this->denyAccessUnlessGranted(TaskVoter::MANAGE, $task);
         $lastChangeId = $request->request->getInt('lastChangeId');
+        $orderId = $request->query->getString('from') === 'order' ? $task->getWorkOrder()?->getId() : null;
+        $fromHome = $request->query->getString('from') === 'home';
+        $boardPage = $fromHome ? max(1, $request->query->getInt('boardPage', 1)) : null;
+        $shiftId = null;
 
         try {
+            if ($action === 'assign') {
+                $shiftId = $this->getSubmittedShiftId($request, $task->getLocation()->getId());
+            }
+
             match ($action) {
                 'assign' => $this->taskTransitionService->assign(
                     $id,
-                    $this->getSubmittedShiftId($request, $task->getLocation()->getId()),
+                    $shiftId,
                     $user,
                     $lastChangeId,
                     $request->request->getBoolean('confirmed'),
                 ),
-                'accept' => $this->taskTransitionService->accept($task, $user, $lastChangeId),
+                'accept' => $this->taskTransitionService->accept(
+                    $task,
+                    $user,
+                    $lastChangeId,
+                    $request->request->getString('confirmSelfAcceptance') === '1',
+                ),
                 'return' => $this->taskTransitionService->returnToWork(
                     $task,
                     $user,
@@ -274,6 +322,23 @@ final class TaskController extends AbstractController
             | WorkOrderConflictException $e
         ) {
             $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('admin_task_show', [
+                'id' => $id,
+                'from' => $orderId !== null ? 'order' : ($fromHome ? 'home' : null),
+                'boardPage' => $boardPage,
+                'shiftId' => $shiftId,
+            ]);
+        }
+
+        if ($orderId !== null) {
+            return $this->redirectToRoute('admin_work-order_show', ['id' => $orderId]);
+        }
+        if ($fromHome) {
+            return $this->redirectToRoute('home', [
+                'page' => $boardPage,
+                'locationId' => $task->getLocation()->getId(),
+            ], Response::HTTP_SEE_OTHER);
         }
 
         return $this->redirectToRoute('admin_task_show', ['id' => $id]);
@@ -292,11 +357,10 @@ final class TaskController extends AbstractController
         return $form->getData();
     }
 
-    private function createShiftForm(int $locationId): FormInterface
+    private function createShiftForm(int $locationId, ?int $shiftId = null): FormInterface
     {
-        return $this->formFactory->createNamed('shiftId', ShiftAutocompleteType::class, null, [
+        return $this->formFactory->createNamed('shiftId', ShiftAutocompleteType::class, $shiftId, [
             'location_id' => $locationId,
-            'csrf_protection' => false,
             'no_results_found_text' => 'Смены не найдены',
         ]);
     }

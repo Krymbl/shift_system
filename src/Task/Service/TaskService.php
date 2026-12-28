@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Task\Service;
 
+use App\Catalog\Entity\ServiceType;
 use App\Catalog\Exception\ServiceType\ServiceTypeArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
 use App\Catalog\Service\ServiceTypeService;
@@ -41,11 +42,6 @@ use Doctrine\ORM\Tools\Pagination\WindowPage;
 
 final readonly class TaskService
 {
-    private const array FINISHED_STATUSES = [
-        TaskStatus::ACCEPTED,
-        TaskStatus::CANCELLED
-    ];
-
     public function __construct(
         private TaskRepository $repository,
         private TaskPolicy $policy,
@@ -85,27 +81,71 @@ final readonly class TaskService
                 requiredPositionId: $dto->requiredPositionId,
             );
 
-            $task = new Task(
-                name: $dto->name,
-                employeePaySnapshot: $dto->employeePay,
-                location: $relations['location'],
-                createdBy: $createdBy,
-                description: $dto->description,
-                clientPriceSnapshot: $dto->clientPrice,
-                deadlineAt: $dto->deadlineAt,
-                workOrder: $relations['workOrder'],
-                serviceType: $serviceType,
-                requiredPosition: $relations['requiredPosition'],
+            return $this->persistTask(
+                $dto,
+                $createdBy,
+                $relations['location'],
+                $relations['workOrder'],
+                $serviceType,
+                $relations['requiredPosition'],
             );
-
-            $this->repository->save($task, flush: false);
-
-            $this->taskChecklistItemService->createAll($task, $dto->checklistItems);
-
-            $this->taskStatusChangeService->save($task, null, null, $createdBy);
-
-            return $task;
         });
+    }
+
+    /**
+     * @param TaskSaveDto[] $tasks
+     * @throws PositionArchivedException
+     * @throws PositionNotFoundException
+     * @throws ServiceTypeArchivedException
+     * @throws ServiceTypeNotFoundException
+     */
+    public function createForNewOrder(WorkOrder $order, array $tasks, User $createdBy): void
+    {
+        $serviceIds = array_filter(array_column($tasks, 'serviceTypeId'));
+        $positionIds = array_filter(array_column($tasks, 'requiredPositionId'));
+        $services = $this->serviceTypeService->getActiveByIdsForRead($serviceIds);
+        $positions = $this->positionService->getActiveByIdsForRead($positionIds);
+
+        foreach ($tasks as $dto) {
+            $this->persistTask(
+                $dto,
+                $createdBy,
+                $order->getLocation(),
+                $order,
+                $dto->serviceTypeId === null ? null : $services[$dto->serviceTypeId],
+                $dto->requiredPositionId === null ? null : $positions[$dto->requiredPositionId],
+            );
+        }
+    }
+
+    private function persistTask(
+        TaskSaveDto $dto,
+        User $createdBy,
+        Location $location,
+        ?WorkOrder $workOrder,
+        ?ServiceType $serviceType,
+        ?Position $requiredPosition,
+    ): Task {
+        $task = new Task(
+            name: $dto->name,
+            employeePaySnapshot: $dto->employeePay,
+            location: $location,
+            createdBy: $createdBy,
+            description: $dto->description,
+            clientPriceSnapshot: $dto->clientPrice,
+            durationMinutes: $dto->getDurationMinutes(),
+            workOrder: $workOrder,
+            serviceType: $serviceType,
+            requiredPosition: $requiredPosition,
+        );
+
+        $this->repository->save($task, flush: false);
+
+        $this->taskChecklistItemService->createAll($task, $dto->checklistItems);
+
+        $this->taskStatusChangeService->save($task, null, null, $createdBy);
+
+        return $task;
     }
 
     /**
@@ -138,11 +178,13 @@ final readonly class TaskService
                     $dto->removedChecklistItemIds,
                 );
                 $task->setRequiredPosition($relations['requiredPosition']);
+                $task->setDurationMinutes($dto->getDurationMinutes());
+            } else {
+                $task->setDeadlineAt($dto->deadlineAt);
             }
 
             $task->setName($dto->name);
             $task->setDescription($dto->description);
-            $task->setDeadlineAt($dto->deadlineAt);
         });
     }
 
@@ -202,12 +244,16 @@ final readonly class TaskService
      * @throws TaskHasRelatedDataException
      * @throws TaskNotFoundException
      */
-    public function delete(int $id): void
+    public function delete(int $id, ?int $lastChangeId = null): void
     {
         try {
-            $this->entityManager->wrapInTransaction(function () use ($id): void {
+            $this->entityManager->wrapInTransaction(function () use ($id, $lastChangeId): void {
                 $task = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
+                $this->ensureOrderOpen($task);
+                if ($lastChangeId !== null && $this->taskStatusChangeService->getLatestId($task) !== $lastChangeId) {
+                    throw new TaskDeletionNotAllowedException('Статус задачи изменился. Обновите страницу');
+                }
                 if (!$this->policy->canDelete($task)) {
                     throw new TaskDeletionNotAllowedException('Удалить можно только новую задачу, которая ещё не назначалась на смену');
                 }
@@ -216,6 +262,15 @@ final readonly class TaskService
             });
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new TaskHasRelatedDataException($e);
+        }
+    }
+
+    /** @throws WorkOrderConflictException|WorkOrderNotFoundException */
+    public function ensureOrderOpen(Task $task): void
+    {
+        $id = $task->getWorkOrder()?->getId();
+        if ($id !== null) {
+            $this->workOrderService->ensureOpen($this->workOrderService->getById($id, LockMode::PESSIMISTIC_READ));
         }
     }
 
@@ -254,15 +309,35 @@ final readonly class TaskService
         }
     }
 
+    public function getDashboardPage(int $locationId, TaskStatus $status, int $limit): WindowPage
+    {
+        return $this->repository->findDashboardPage($locationId, $status, $limit);
+    }
+
+    /**
+     * @param list<Shift> $shifts
+     * @return array<int, int>
+     */
+    public function countAcceptedByShifts(array $shifts): array
+    {
+        return $this->repository->countAcceptedByShifts($shifts);
+    }
+
+    /** @return list<Task> */
+    public function getUnfinishedByShiftWithChecklist(Shift $shift): array
+    {
+        return $this->repository->findUnfinishedByShiftWithChecklist($shift);
+    }
+
     public function getPageByUser(User $user, int $page, TaskFilterDto $filters): WindowPage
     {
         return $this->repository->findPageByUser($user, $page, $filters);
     }
 
     /** @return list<Task> */
-    public function getUnfinishedByShift(Shift $shift, ?LockMode $lockMode = null): array
+    public function getUnfinishedByShift(Shift $shift, ?LockMode $lockMode = null, ?int $limit = null): array
     {
-        return $this->repository->findUnfinishedByShifts([$shift], $lockMode);
+        return $this->repository->findUnfinishedByShifts([$shift], $lockMode, limit: $limit);
     }
 
     /**
@@ -270,9 +345,9 @@ final readonly class TaskService
      * @return array<int, list<Task>>
      * @throws TaskTransitionNotAllowedException
      */
-    public function getUnfinishedGroupedByShift(array $shifts): array
+    public function getUnfinishedGroupedByShift(array $shifts, bool $withWorkOrder = false): array
     {
-        $tasks = $this->repository->findUnfinishedByShifts($shifts);
+        $tasks = $this->repository->findUnfinishedByShifts($shifts, withWorkOrder: $withWorkOrder);
         $byShift = [];
         foreach ($tasks as $task) {
             $shiftId = $task->getShift()?->getId()
@@ -285,12 +360,12 @@ final readonly class TaskService
 
     public function hasUnfinishedAtLocation(Location $location): bool
     {
-        return $this->repository->hasTasksExcludingStatuses($location, ...self::FINISHED_STATUSES);
+        return $this->repository->hasTasksExcludingStatuses($location, ...TaskRepository::FINISHED_STATUSES);
     }
 
     public function hasUnfinishedForWorkOrder(WorkOrder $order): bool
     {
-        return $this->repository->hasTasksExcludingStatuses($order, ...self::FINISHED_STATUSES);
+        return $this->repository->hasTasksExcludingStatuses($order, ...TaskRepository::FINISHED_STATUSES);
     }
 
     public function hasNonCancelledForWorkOrder(WorkOrder $order): bool
@@ -304,8 +379,36 @@ final readonly class TaskService
     }
 
     /** @return list<Task> */
-    public function getAllByWorkOrder(WorkOrder $order): array
+    public function getAllByWorkOrder(WorkOrder $order, bool $withEmployee = false): array
     {
-        return $this->repository->findAllByWorkOrder($order);
+        return $this->repository->findByWorkOrders([$order], $withEmployee);
+    }
+
+    /**
+     * @param list<WorkOrder> $orders
+     * @return array<int, list<Task>>
+     */
+    public function getGroupedByWorkOrder(array $orders): array
+    {
+        $groups = [];
+        foreach ($this->repository->findByWorkOrders($orders) as $task) {
+            $groups[$task->getWorkOrder()->getId()][] = $task;
+        }
+
+        return $groups;
+    }
+
+    public function countUnfinishedAtLocation(Location $location): int
+    {
+        return $this->repository->countUnfinishedAtLocation($location);
+    }
+
+    /**
+     * @param list<WorkOrder> $orders
+     * @return array<int, array{total: int, completed: int, estimated: int}>
+     */
+    public function summarizeByWorkOrders(array $orders): array
+    {
+        return $this->repository->summarizeByWorkOrders($orders);
     }
 }
