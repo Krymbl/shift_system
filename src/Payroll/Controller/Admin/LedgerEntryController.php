@@ -16,6 +16,7 @@ use App\Payroll\Enum\LedgerEntryType;
 use App\Payroll\Exception\LedgerEntryCreationNotAllowedException;
 use App\Payroll\Exception\LedgerEntryInvalidException;
 use App\Payroll\Exception\LedgerEntryNotFoundException;
+use App\Payroll\Form\Filter\CorrectionFilterType;
 use App\Payroll\Form\LedgerEntrySaveType;
 use App\Payroll\Service\LedgerEntryService;
 use App\Payroll\Voter\LedgerEntryVoter;
@@ -53,7 +54,6 @@ final class LedgerEntryController extends AbstractController
     )]
     public function create(string $mode, Request $request, #[CurrentUser] User $user): Response
     {
-        $this->denyAccessUnlessGranted(LedgerEntryVoter::MANAGE);
         $dto = new LedgerEntrySaveDto();
         $dto->type = LedgerEntryType::from($mode);
 
@@ -71,11 +71,9 @@ final class LedgerEntryController extends AbstractController
     public function createCorrection(Request $request, #[CurrentUser] User $user): Response
     {
         if (!$request->query->has('employeeId')) {
-            $this->denyAccessUnlessGranted(LedgerEntryVoter::MANAGE);
             $form = $this->formFactory->createNamed('employeeId', EmployeeAutocompleteType::class, null, [
                 'actor' => $user,
                 'method' => 'GET',
-                'csrf_protection' => false,
                 'scope' => EmployeeSearchScope::PAYROLL,
                 'location_ids' => $this->employeeAssignmentService->getAccessibleLocationIds($user),
             ]);
@@ -146,36 +144,40 @@ final class LedgerEntryController extends AbstractController
         ]);
     }
 
-    /** @throws BadRequestHttpException */
     private function chooseEntry(Request $request, Employee $employee): Response
     {
-        $search = trim($request->query->getString('entryId'));
-        $entryId = $search === '' ? null : $this->entryId($search);
-        $day = null;
-        if ($entryId === null) {
-            $date = $request->query->getString('date');
-            $date = $date === '' ? date('Y-m-d') : $date;
-            $day = preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $date)
-                ? \DateTimeImmutable::createFromFormat('!Y-m-d', $date)
-                : false;
-            if (!$day || $day->format('Y-m-d') !== $date) {
-                throw new BadRequestHttpException('Некорректная дата');
+        $today = new \DateTimeImmutable('today');
+        $form = $this->formFactory->createNamed('', CorrectionFilterType::class, [
+            'date' => $today,
+        ]);
+        $form->handleRequest($request);
+
+        $search = $form->get('entryId');
+        $entryId = null;
+        if ($search->getData() !== null) {
+            try {
+                $entryId = $this->entryId($search->getData());
+            } catch (BadRequestHttpException $e) {
+                $search->addError(new FormError($e->getMessage()));
             }
         }
 
-        $page = $this->service->getPageByEmployee(
-            $employee,
-            $request->query->getInt('page', 1),
-            $day,
-            $entryId,
-        );
-
-        return $this->render('payroll/admin/ledger_entry/choose_entry.html.twig', [
+        $day = $entryId === null ? $form->get('date')->getData() ?? $today : null;
+        $parameters = [
             'employee' => $employee,
-            'page' => $page,
-            'date' => $day?->format('Y-m-d'),
-            'entryId' => $entryId,
-        ]);
+            'filter' => $form,
+            'hasFilters' => $entryId !== null || $day != $today,
+        ];
+        if ($entryId !== null || !$form->isSubmitted() || $form->isValid()) {
+            $parameters['page'] = $this->service->getPageByEmployee(
+                $employee,
+                $request->query->getInt('page', 1),
+                $day,
+                $entryId,
+            );
+        }
+
+        return $this->render('payroll/admin/ledger_entry/choose_entry.html.twig', $parameters);
     }
 
     /** @throws BadRequestHttpException */

@@ -2,7 +2,7 @@
 
 {% block body %}
     <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
-    {{ form_start(form) }}
+    {{ form_start(form, {attr: form.vars.attr|merge({class: form.vars.attr.class|default('') ~ ' save-form'})}) }}
     {{ form_widget(form) }}
     <button class="btn btn-primary">Сохранить</button>
     {{ form_end(form) }}

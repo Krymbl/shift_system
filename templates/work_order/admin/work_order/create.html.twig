@@ -1,3 +1,114 @@
-{% extends 'common/save.html.twig' %}
+{% extends 'base.html.twig' %}
 
 {% block title %}Создать заказ-наряд{% endblock %}
+
+{% block body %}
+    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
+    {{ form_start(form, {attr: {
+        'data-controller': 'work-order',
+        'data-action': 'invalid->work-order#reveal:capture submit->work-order#submit turbo:submit-end->work-order#unlock'
+    }}) }}
+    {{ form_errors(form) }}
+    <div class="row gx-3">
+        <div class="col-md-4">{{ form_row(form.locationId) }}</div>
+        <div class="col-md-4">{{ form_row(form.clientId) }}</div>
+        <div class="col-md-4">{{ form_row(form.workObjectId) }}</div>
+        <div class="col-12">{{ form_row(form.note) }}</div>
+    </div>
+
+    <div class="row g-3">
+    <div class="col-xl-8">
+    {% for collection in [form.tasks, form.products] %}
+        <section class="mb-4" data-collection="{{ collection.vars.prototype.vars.name }}">
+            <h2 class="h5">{{ collection.vars.label }}</h2>
+            {{ form_errors(collection) }}
+            <template>{{ _self.line(collection.vars.prototype) }}</template>
+            <div data-lines data-action="change->work-order#update input->work-order#update">
+                {% for line in collection %}
+                    {{ _self.line(line) }}
+                {% endfor %}
+            </div>
+            {% do collection.setRendered() %}
+            <button type="button" class="btn btn-sm btn-outline-primary" data-action="work-order#add">
+                {{ collection.vars.name == 'tasks' ? 'Добавить работу' : 'Добавить товар' }}
+            </button>
+        </section>
+    {% endfor %}
+    </div>
+    <div class="col-xl-4">
+        <aside class="border rounded p-3 bg-body-tertiary mb-3">
+            {{ _self.totals() }}
+        </aside>
+    </div>
+    </div>
+    <p class="text-danger" role="alert" data-empty hidden>Добавьте хотя бы одну работу или товар</p>
+    <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-primary" data-turbo-submits-with="Сохранение…">{{ priceChanged|default(false) ? 'Подтвердить расчёт и сохранить' : 'Сохранить' }}</button>
+        <button type="button" class="btn btn-outline-primary" data-action="work-order#preview">Показать клиенту</button>
+    </div>
+    <dialog class="border-0 p-0 w-100 h-100 mw-100 mh-100" aria-labelledby="estimateTitle" data-preview>
+        <div class="container d-flex flex-column h-100 py-3">
+            <div class="d-flex justify-content-between align-items-center gap-2 pb-3 border-bottom">
+                <h2 class="h5 mb-0" id="estimateTitle">Предварительный расчёт</h2>
+                <button class="btn-close" type="button" data-action="work-order#closePreview" aria-label="Закрыть"></button>
+            </div>
+            <div class="overflow-auto flex-grow-1 text-break py-2">
+                <p data-object></p>
+                <div data-items></div>
+                {{ _self.totals() }}
+                <small class="text-body-secondary">Стоимость может измениться при согласовании дополнительных работ или товаров.</small>
+            </div>
+            <div class="border-top pt-3 pb-4 text-end">
+                <button class="btn btn-outline-secondary" type="button" data-action="work-order#closePreview">Вернуться к редактированию</button>
+            </div>
+        </div>
+    </dialog>
+    {{ form_end(form) }}
+{% endblock %}
+
+{% macro totals() %}
+    <div class="d-flex justify-content-between gap-2">Работы <span data-work-sum>0,00 ₽</span></div>
+    <div class="d-flex justify-content-between gap-2">Товары <span data-product-sum>0,00 ₽</span></div>
+    <div class="border-top mt-2 py-2 fw-semibold">Предварительная стоимость
+        <div class="fs-4" aria-live="polite" data-sum>0,00 ₽</div>
+    </div>
+{% endmacro %}
+
+{% macro line(line) %}
+    <div class="border rounded bg-body p-2 mb-2" data-line="{{ line.vars.name }}">
+        {{ form_errors(line) }}
+        <div class="row g-2 align-items-start">
+            {% if line.serviceTypeId is defined %}
+                <div class="col-lg">{{ form_row(line.serviceTypeId) }}</div>
+                <div class="col-sm" data-service-fields>{{ form_row(line.name) }}</div>
+                <div class="col-sm-4 col-lg-3" data-service-fields>{{ form_row(line.clientPrice) }}</div>
+            {% else %}
+                <div class="col-lg">
+                    {{ form_widget(line.expectedPrice) }}
+                    {{ form_row(line.productId) }}
+                    <div class="small text-danger" role="alert" data-duplicate hidden>Товар уже добавлен. Измените количество в первой строке этого товара.</div>
+                </div>
+                <div class="col-8 col-sm-4 col-lg-2">{{ form_row(line.quantity) }}</div>
+                <div class="col-4 col-sm-2 col-lg-1">Ед. изм.<div class="mt-2" data-line-unit>—</div></div>
+                <div class="col-6 col-sm-3 col-lg-2">Цена за ед.<div class="mt-2" data-line-price>—</div></div>
+                <div class="col-6 col-sm-3 col-lg-2">Сумма<div class="mt-2 fw-semibold" data-total aria-live="polite">—</div></div>
+            {% endif %}
+            <div class="col-auto ms-auto align-self-center">
+                <button type="button" class="btn btn-sm btn-outline-danger" data-action="work-order#remove">Убрать</button>
+            </div>
+        </div>
+        {% if line.serviceTypeId is defined %}
+            <details data-service-fields {{ not line.vars.valid ? 'open' }}>
+                <summary class="text-primary small">Дополнительные параметры и чек-лист</summary>
+                <div class="row gx-2 mt-2">
+                    <div class="col-12">{{ form_row(line.description) }}</div>
+                    <div class="col-sm-6 col-xl-3">{{ form_row(line.employeePay) }}</div>
+                    <div class="col-sm-6 col-xl-3">{{ form_row(line.requiredPositionId) }}</div>
+                    <div class="col-sm-6 col-xl-3">{{ form_row(line.hours) }}</div>
+                    <div class="col-sm-6 col-xl-3">{{ form_row(line.minutes) }}</div>
+                </div>
+                {{ form_row(line.checklistItems) }}
+            </details>
+        {% endif %}
+    </div>
+{% endmacro %}

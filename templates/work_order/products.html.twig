@@ -1,0 +1,29 @@
+<ul class="list-group list-group-flush mb-3">
+    {% for item in products %}
+        {% set line = item.line %}
+        <li class="list-group-item px-0 text-break">
+            <div class="d-flex flex-wrap justify-content-between gap-2">
+                {% if manage|default(false) %}
+                    <a href="{{ path('admin_product_show', {id: line.product.id}) }}">{{ line.product.name }}</a>
+                {% else %}
+                    <span>{{ line.product.name }}</span>
+                {% endif %}
+                <strong>{{ item.amount|money }} ₽</strong>
+            </div>
+            <span class="small text-body-secondary">{{ line.quantity|replace({'.': ','}) }} {{ line.product.unit.title }} × {{ line.unitPrice|money }} ₽</span>
+            {% if editable|default(false) %}
+                <div class="d-flex flex-wrap gap-2 align-items-center mt-1">
+                    <a class="btn btn-sm btn-outline-primary" href="{{ path('admin_work-order-product_edit', {id: line.id, from: 'order'}) }}">Изменить количество</a>
+                    {% include 'common/post_action.html.twig' with {
+                        url: path('admin_work-order-product_delete', {id: line.id}),
+                        token: 'work-order-product_delete', fields: {quantity: line.quantity},
+                        confirm: 'Убрать товар «' ~ line.product.name ~ '» из заказа? Количество: ' ~ line.quantity ~ ' ' ~ line.product.unit.title,
+                        variant: 'outline-danger', label: 'Убрать товар'
+                    } only %}
+                </div>
+            {% endif %}
+        </li>
+    {% else %}
+        <li class="list-group-item text-body-secondary">Товаров пока нет</li>
+    {% endfor %}
+</ul>

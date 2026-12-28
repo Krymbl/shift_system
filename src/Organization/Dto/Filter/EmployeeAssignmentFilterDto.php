@@ -15,6 +15,7 @@ final class EmployeeAssignmentFilterDto extends AbstractFilterDto
         'createdAt' => 'Дата создания',
     ];
 
+    public ?int $departmentId = null;
     public ?int $employeeId = null;
     public ?bool $active = null;
 }

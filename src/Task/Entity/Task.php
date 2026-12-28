@@ -94,6 +94,12 @@ class Task
     ])]
     private User $createdBy;
 
+    //task_duration_minutes_check
+    #[ORM\Column(type: 'integer', nullable: true, options: [
+        'comment' => 'Время на выполнение в минутах с момента назначения. Пусто — без ограничения',
+    ])]
+    private ?int $durationMinutes = null;
+
     #[ORM\Column(type: 'datetimetz_immutable', nullable: true, options: [
         'comment' => 'Дедлайн выполнения',
     ])]
@@ -110,7 +116,7 @@ class Task
         User $createdBy,
         ?string $description = null,
         ?int $clientPriceSnapshot = null,
-        ?\DateTimeImmutable $deadlineAt = null,
+        ?int $durationMinutes = null,
         ?WorkOrder $workOrder = null,
         ?ServiceType $serviceType = null,
         ?Position $requiredPosition = null,
@@ -121,7 +127,7 @@ class Task
         $this->createdBy = $createdBy;
         $this->description = $description;
         $this->clientPriceSnapshot = $clientPriceSnapshot;
-        $this->deadlineAt = $deadlineAt;
+        $this->durationMinutes = $durationMinutes;
         $this->workOrder = $workOrder;
         $this->serviceType = $serviceType;
         $this->requiredPosition = $requiredPosition;
@@ -138,6 +144,9 @@ class Task
     {
         $this->shift = $shift;
         $this->status = TaskStatus::ASSIGNED;
+        $this->deadlineAt = $this->durationMinutes === null
+            ? null
+            : (new \DateTimeImmutable())->add(new \DateInterval('PT' . $this->durationMinutes . 'M'));
     }
 
     public function start(): void
@@ -165,9 +174,6 @@ class Task
         $this->status = TaskStatus::CANCELLED;
     }
 
-    /**
-     * Освобождение из смены при её закрытии: задача возвращается в общий пул.
-     */
     public function release(): void
     {
         $this->releaseFromShift();
@@ -181,6 +187,7 @@ class Task
     private function releaseFromShift(): void
     {
         $this->shift = null;
+        $this->deadlineAt = null;
         $this->status = TaskStatus::NEW;
     }
 
@@ -222,6 +229,16 @@ class Task
     public function getClientPriceSnapshot(): ?int
     {
         return $this->clientPriceSnapshot;
+    }
+
+    public function getDurationMinutes(): ?int
+    {
+        return $this->durationMinutes;
+    }
+
+    public function setDurationMinutes(?int $durationMinutes): void
+    {
+        $this->durationMinutes = $durationMinutes;
     }
 
     public function getDeadlineAt(): ?\DateTimeImmutable

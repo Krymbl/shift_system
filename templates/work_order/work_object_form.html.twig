@@ -1,11 +1,3 @@
-{% extends 'base.html.twig' %}
+{% extends 'common/save.html.twig' %}
 
-{% block title %}Объект работ{% endblock %}
-
-{% block body %}
-    <h1 class="h3 fw-semibold mb-4">Объект работ</h1>
-    {{ form_start(form) }}
-    {{ form_widget(form) }}
-    <button class="btn btn-primary">Сохранить</button>
-    {{ form_end(form) }}
-{% endblock %}
+{% block title %}Объект обслуживания{% endblock %}

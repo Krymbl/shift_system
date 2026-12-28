@@ -149,6 +149,23 @@ final readonly class ProductService
     }
 
     /**
+     * @param int[] $ids
+     * @return array<int, Product>
+     * @throws ProductNotFoundException
+     * @throws ProductArchivedException
+     */
+    public function getActiveByIdsForRead(array $ids): array
+    {
+        /** @var array<Product> $items */
+        $items = $this->repository->findByIdsForRead($ids);
+        foreach ($ids as $id) {
+            $this->ensureNotArchived($items[$id] ?? throw new ProductNotFoundException());
+        }
+
+        return $items;
+    }
+
+    /**
      * @throws ProductArchivedException
      */
     public function ensureNotArchived(Product $product): void

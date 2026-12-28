@@ -12,6 +12,9 @@ final class ClientDto
     public int $id;
     public string $email;
     public string $phone;
+    public bool $firstLoginPending;
+    public ?\DateTimeImmutable $deactivatedAt;
+    public int $activeObjectCount = 0;
     public string $lastName;
     public string $firstName;
     public ?string $patronymic = null;
@@ -29,6 +32,8 @@ final class ClientDto
 
         $self->email = $user->getEmail();
         $self->phone = $user->getPhone();
+        $self->firstLoginPending = $user->isFirstLoginPending();
+        $self->deactivatedAt = $user->getDeactivatedAt();
         $self->lastName = $user->getLastName();
         $self->firstName = $user->getFirstName();
         $self->patronymic = $user->getPatronymic();

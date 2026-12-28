@@ -14,7 +14,7 @@ final readonly class ProductAutocompleteService
     ) {
     }
 
-    /** @return list<array{value: string, text: string}> */
+    /** @return list<array{value: string, text: string, price: int, unit: string}> */
     public function search(AutocompleteQueryDto $criteria, bool $includeInactive): array
     {
         if (!$criteria->isValid()) {
@@ -26,18 +26,21 @@ final readonly class ProductAutocompleteService
         return array_map($this->formatChoice(...), $rows);
     }
 
-    public function getChoiceLabel(int $id, bool $includeInactive): ?string
+    /** @return array{value: string, text: string, price: int, unit: string}|null */
+    public function getChoice(int $id, bool $includeInactive): ?array
     {
         $row = $this->repository->findForAutocompleteById($id, $includeInactive);
 
-        return $row === null ? null : $this->formatChoice($row)['text'];
+        return $row === null ? null : $this->formatChoice($row);
     }
 
-    /** @return array{value: string, text: string} */
+    /** @return array{value: string, text: string, price: int, unit: string} */
     private function formatChoice(array $row): array
     {
         return [
             'value' => (string) $row['id'],
+            'price' => $row['price'],
+            'unit' => $row['unit']->getTitle(),
             'text' => $row['name'] . ' · ' . ($row['article'] ?? '№ ' . $row['id']) . ' · ' . $row['unit']->getTitle(),
         ];
     }

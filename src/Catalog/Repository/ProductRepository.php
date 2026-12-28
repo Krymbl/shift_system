@@ -26,7 +26,7 @@ final class ProductRepository extends ServiceEntityRepository
     use RepositoryQueryTrait;
 
     private const array SEARCH_FIELDS = ['p.name', 'p.article'];
-    private const array AUTOCOMPLETE_FIELDS = ['p.id', 'p.name', 'p.article', 'p.unit'];
+    private const array AUTOCOMPLETE_FIELDS = ['p.id', 'p.name', 'p.article', 'p.unit', 'p.price'];
 
     public function __construct(ManagerRegistry $registry)
     {

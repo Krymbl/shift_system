@@ -26,7 +26,12 @@ use App\Identity\Exception\UserNotFoundException;
 use App\Identity\Exception\UserPhoneAlreadyTakenException;
 use App\Identity\Service\UserService;
 use App\Identity\Voter\UserVoter;
+use App\Organization\Service\EmployeeAssignmentService;
+use App\WorkOrder\Dto\Filter\WorkObjectFilterDto;
+use App\WorkOrder\Service\WorkObjectService;
+use App\WorkOrder\Service\WorkOrderService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -41,6 +46,12 @@ final class ClientController extends AbstractController
     public function __construct(
         private readonly ClientService $service,
         private readonly UserService $userService,
+        #[Autowire(lazy: true)]
+        private readonly EmployeeAssignmentService $assignmentService,
+        #[Autowire(lazy: true)]
+        private readonly WorkObjectService $objectService,
+        #[Autowire(lazy: true)]
+        private readonly WorkOrderService $orderService,
     ) {
     }
 
@@ -48,11 +59,21 @@ final class ClientController extends AbstractController
      * @throws ClientNotFoundException
      */
     #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(int $id): Response
-    {
+    public function show(
+        int $id,
+        #[CurrentUser] User $user,
+    ): Response {
         $client = $this->service->getById($id, withUser: true);
 
+        $locationIds = $this->assignmentService->getAccessibleLocationIds($user);
+        $filters = new WorkObjectFilterDto();
+        $filters->clientId = $id;
+        $filters->active = true;
+
         return $this->render('customer/admin/client/show.html.twig', [
+            'objects' => $this->objectService->getPage(1, $filters)->getItems(),
+            'orders' => $this->orderService->getRecentBySubject($client, $locationIds, open: true),
+            'hasLocations' => $locationIds !== [],
             'client' => ClientDto::fromClient($client),
             'userId' => $client->getUser()->getId(),
             'canDelete' => $this->isGranted(ClientVoter::DELETE, $client)

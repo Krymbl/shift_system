@@ -272,6 +272,8 @@ $this->addSql("COMMENT ON CONSTRAINT task_employee_pay_check ON task IS 'Опл�
 
 $this->addSql('ALTER TABLE task ADD CONSTRAINT task_client_price_check CHECK (client_price_snapshot >= 0)');
 $this->addSql("COMMENT ON CONSTRAINT task_client_price_check ON task IS 'Цена для клиента неотрицательная. Пусто у внутренних работ'");
+$this->addSql('ALTER TABLE task ADD CONSTRAINT task_duration_minutes_check CHECK (duration_minutes > 0)');
+$this->addSql("COMMENT ON CONSTRAINT task_duration_minutes_check ON task IS 'Время на выполнение должно быть положительным, если задано'");
 
 $this->addSql("ALTER TABLE task ADD CONSTRAINT task_status_shift_check CHECK (
     (status = 'new' AND shift_id IS NULL)

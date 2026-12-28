@@ -168,4 +168,27 @@ final class ClientRepository extends ServiceEntityRepository
 
         return $this->autocompleteResults($query, $criteria);
     }
+
+    /**
+     * @param list<Client> $clients
+     * @return array<int, int>
+     */
+    public function countActiveObjectsByClient(array $clients): array
+    {
+        if ($clients === []) {
+            return [];
+        }
+
+        $rows = $this->getEntityManager()->createQueryBuilder()
+            ->select('IDENTITY(o.client) AS clientId', 'COUNT(o.id) AS objectCount')
+            ->from(WorkObject::class, 'o')
+            ->where('o.client IN (:clients)')
+            ->andWhere('o.archivedAt IS NULL')
+            ->setParameter('clients', $clients)
+            ->groupBy('o.client')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_column($rows, 'objectCount', 'clientId');
+    }
 }

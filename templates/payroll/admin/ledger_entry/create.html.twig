@@ -16,7 +16,7 @@
         {% endif %}
         <a href="{{ path('admin_ledger-entry_create_correction', {employeeId: employee.id}) }}">Выбрать другую запись</a>
     {% endif %}
-    {{ form_start(form) }}
+    {{ form_start(form, {attr: form.vars.attr|merge({'data-turbo-confirm': 'Провести операцию «' ~ block('title') ~ '»? Проверьте сумму и данные сотрудника.'})}) }}
     {{ form_widget(form) }}
     <button class="btn btn-primary">Сохранить</button>
     {{ form_end(form) }}

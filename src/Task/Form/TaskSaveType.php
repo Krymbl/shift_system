@@ -16,6 +16,7 @@ use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\DateTimeType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
+use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\FormBuilderInterface;
@@ -34,13 +35,14 @@ final class TaskSaveType extends AbstractType
     {
         /** @var TaskSaveDto|null $dto */
         $dto = $options['data'] ?? null;
+        $fromOrder = $options['mode'] === 'create' && $dto?->workOrderId !== null;
         $displayOptions = [
             'mapped' => false,
             'disabled' => true,
             'required' => false,
         ];
 
-        if ($options['mode'] === 'create') {
+        if ($options['mode'] !== 'edit') {
             $builder->add('serviceTypeId', ServiceTypeAutocompleteType::class, [
                 'required' => false,
                 'placeholder' => 'Разовая задача или поиск услуги',
@@ -74,14 +76,19 @@ final class TaskSaveType extends AbstractType
             $builder
                 ->add('locationId', LocationAutocompleteType::class, [
                     'location_ids' => $options['location_ids'],
+                    'disabled' => $fromOrder,
                     'attr' => ['class' => 'location-input', 'data-task-location' => ''],
                 ])
                 ->add('workOrderId', WorkOrderAutocompleteType::class, [
                     'location_ids' => $options['location_ids'],
+                    'disabled' => $fromOrder,
                     'required' => false,
-                    'attr' => ['class' => 'work-order-input', 'data-controller' => 'task-work-order'],
+                    'attr' => $fromOrder ? ['class' => 'work-order-input'] : [
+                        'class' => 'work-order-input',
+                        'data-controller' => 'task-work-order',
+                    ],
                 ]);
-        } else {
+        } elseif ($options['mode'] === 'edit') {
             $builder
                 ->add('locationName', TextType::class, [
                     'label' => 'Точка',
@@ -104,6 +111,19 @@ final class TaskSaveType extends AbstractType
                 'attr' => ['class' => 'required-position-input'],
                 'required' => false,
             ]);
+            $builder->add('hours', IntegerType::class, [
+                'label' => 'Время на выполнение, часы',
+                'required' => false,
+                'invalid_message' => 'Введите целое число часов',
+                'attr' => ['min' => 0, 'step' => 1],
+            ]);
+            $builder->add('minutes', IntegerType::class, [
+                'label' => 'Минуты',
+                'required' => false,
+                'invalid_message' => 'Введите целое число минут',
+                'attr' => ['min' => 0, 'max' => 59, 'step' => 1],
+                'help' => 'Отсчёт начнётся при назначении. Для задачи без дедлайна оставьте оба поля пустыми.',
+            ]);
         } else {
             $builder->add('requiredPositionName', TextType::class, [
                 'label' => 'Рекомендуемая должность',
@@ -111,15 +131,15 @@ final class TaskSaveType extends AbstractType
                 'data' => $dto?->requiredPositionName,
                 'attr' => ['class' => 'required-position-input'],
             ]);
+            $builder->add('deadlineAt', DateTimeType::class, [
+                'attr' => ['class' => 'deadline-at-input'],
+                'label' => 'Дедлайн',
+                'widget' => 'single_text',
+                'input' => 'datetime_immutable',
+                'with_seconds' => true,
+                'required' => false,
+            ]);
         }
-
-        $builder->add('deadlineAt', DateTimeType::class, [
-            'attr' => ['class' => 'deadline-at-input'],
-            'label' => 'Дедлайн',
-            'widget' => 'single_text',
-            'input' => 'datetime_immutable',
-            'required' => false,
-        ]);
 
         foreach (
             [
@@ -132,7 +152,7 @@ final class TaskSaveType extends AbstractType
                 'attr' => [
                     'class' => $field === 'employeePay' ? 'employee-pay-input' : 'client-price-input',
                 ],
-                'required' => $field === 'employeePay',
+                'required' => $field === 'employeePay' || $fromOrder || $options['mode'] === 'order',
                 'disabled' => $options['mode'] === 'edit',
             ]);
         }
@@ -177,12 +197,12 @@ final class TaskSaveType extends AbstractType
                 'mode' => 'create',
                 'location_ids' => [],
                 'validation_groups' => static fn (FormInterface $form): array =>
-                    $form->getConfig()->getOption('mode') === 'create' ? ['Default', 'create'] : ['Default'],
+                    ['Default', $form->getConfig()->getOption('mode')],
                 'editable_instructions' => true,
                 'attr' => ['class' => 'task-save-form'],
             ])
             ->setAllowedTypes('location_ids', ['null', 'int[]'])
-            ->setAllowedValues('mode', ['create', 'edit'])
+            ->setAllowedValues('mode', ['create', 'edit', 'order'])
             ->setAllowedTypes('editable_instructions', 'bool');
     }
 }

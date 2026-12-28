@@ -11,7 +11,8 @@
     {% include 'common/post_action.html.twig' with {
         url: path('admin_work-object_change_status', params|merge({id: object.id, action: action})),
         token: 'work-object_' ~ action,
-        variant: action == 'delete' ? 'outline-danger' : 'outline-secondary',
+        variant: action == 'reinstate' ? 'outline-secondary' : 'outline-danger',
+        confirm: action == 'reinstate' ? null : label ~ ' объект «' ~ object.identifier|default('№ ' ~ object.id) ~ '»?',
         label: label,
     } only %}
 {% endfor %}

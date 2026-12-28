@@ -20,12 +20,14 @@
     {% include 'common/post_action.html.twig' with {
         url: path('admin_location_change_status', {id: location.id, action: action}),
         token: 'location_' ~ action,
-        variant: location.closed ? 'success' : 'outline-secondary',
+        confirm: action == 'close' ? 'Закрыть точку «' ~ location.name ~ '»?' : null,
+        variant: location.closed ? 'success' : 'outline-danger',
         label: location.closed ? 'Открыть' : 'Закрыть'
     } only %}
     {% include 'common/post_action.html.twig' with {
         url: path('admin_location_delete', {id: location.id}),
         token: 'location_delete',
+        confirm: 'Удалить точку «' ~ location.name ~ '»? Восстановить запись будет нельзя.',
         variant: 'outline-danger',
         label: 'Удалить'
     } only %}

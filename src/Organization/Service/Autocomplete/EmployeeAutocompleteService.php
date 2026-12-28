@@ -24,7 +24,7 @@ final readonly class EmployeeAutocompleteService
         EmployeeSearchScope $scope,
         ?User $actor = null,
     ): array {
-        if (!$criteria->isValid(AutocompleteQueryDto::NAME_MIN_LENGTH)) {
+        if (!$criteria->isValid()) {
             return [];
         }
 

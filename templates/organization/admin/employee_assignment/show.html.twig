@@ -27,7 +27,8 @@
         {% include 'common/post_action.html.twig' with {
             url: path('admin_employee-assignment_change_status', {id: assignment.id, action: action}),
             token: 'employee-assignment_' ~ action,
-            variant: assignment.ended ? 'success' : 'outline-secondary',
+            confirm: action == 'end' ? 'Завершить назначение № ' ~ assignment.id ~ '?' : null,
+            variant: assignment.ended ? 'success' : 'outline-danger',
             label: assignment.ended ? 'Восстановить' : 'Завершить'
         } only %}
     {% endif %}
@@ -35,6 +36,7 @@
         {% include 'common/post_action.html.twig' with {
             url: path('admin_employee-assignment_delete', {id: assignment.id}),
             token: 'employee-assignment_delete',
+            confirm: 'Удалить назначение № ' ~ assignment.id ~ '? Восстановить запись будет нельзя.',
             variant: 'outline-danger',
             label: 'Удалить'
         } only %}

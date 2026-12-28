@@ -1,4 +1,7 @@
-<form class="action-form d-inline-block my-1" action="{{ url }}" method="post">
+<form class="action-form d-inline-block my-1" action="{{ url }}" method="post"{% if confirm|default(false) %} data-turbo-confirm="{{ confirm }}"{% endif %}>
+    {% for name, value in fields|default({}) %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}">
+    {% endfor %}
     <input class="token-input" type="hidden" name="_token" value="{{ csrf_token(token) }}">
     <button class="btn btn-sm btn-{{ variant|default('outline-secondary') }}" type="submit">{{ label }}</button>
 </form>

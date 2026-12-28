@@ -66,13 +66,15 @@
         {% include 'common/post_action.html.twig' with {
             url: path('admin_service-type_change_status', {id: serviceType.id, action: action}),
             token: 'service-type_' ~ action,
-            variant: serviceType.archived ? 'success' : 'outline-secondary',
+            confirm: action == 'archive' ? 'Архивировать услугу «' ~ serviceType.name ~ '»?' : null,
+            variant: serviceType.archived ? 'success' : 'outline-danger',
             label: serviceType.archived ? 'Восстановить' : 'Архивировать'
         } only %}
     {% endif %}
     {% include 'common/post_action.html.twig' with {
         url: path('admin_service-type_delete', {id: serviceType.id}),
         token: 'service-type_delete',
+        confirm: 'Удалить услугу «' ~ serviceType.name ~ '»? Восстановить запись будет нельзя.',
         variant: 'outline-danger',
         label: 'Удалить'
     } only %}

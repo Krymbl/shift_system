@@ -1,5 +1,8 @@
-<div>
-    <div>Предварительно за все работы и товары · <strong>{{ summary.estimatedTotal|money }} ₽</strong></div>
-    <div>Включено в итог · <strong>{{ summary.currentTotal|money }} ₽</strong></div>
-    <small class="text-body-secondary">В итог входят принятые работы и товары. Отменённые работы не учитываются.</small>
+<div class="bg-body-tertiary rounded p-3 my-2">
+    <div class="fw-semibold fs-5">Предварительная стоимость · {{ summary.estimatedTotal|money }} ₽</div>
+    <div class="small">Работы · {{ summary.estimatedPrice|money }} ₽ · Товары · {{ summary.productTotal|money }} ₽</div>
+    {% if summary.total %}
+        <div class="small text-body-secondary">Принято работ на {{ summary.acceptedPrice|money }} ₽</div>
+    {% endif %}
+    <div class="small text-body-secondary">Стоимость может измениться при согласовании дополнительных работ или товаров.</div>
 </div>

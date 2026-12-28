@@ -78,6 +78,8 @@ final class ServiceTypeRepository extends ServiceEntityRepository
     public function findPage(int $page, ServiceTypeFilterDto $filters): WindowPage
     {
         $query = $this->createQueryBuilder('st')
+            ->leftJoin('st.requiredPosition', 'p')
+            ->addSelect('p')
             ->orderBy('st.name', 'ASC')
             ->addOrderBy('st.id', 'ASC');
 

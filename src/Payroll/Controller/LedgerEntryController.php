@@ -44,6 +44,9 @@ final class LedgerEntryController extends AbstractController
         ]);
     }
 
+    /**
+     * @throws EmployeeNotFoundException
+     */
     #[Route(path: '/mine', name: 'mine', methods: ['GET'])]
     public function mine(Request $request, #[CurrentUser] User $user): Response
     {
@@ -51,7 +54,10 @@ final class LedgerEntryController extends AbstractController
         $form = $this->createForm(LedgerEntryFilterType::class, $filters);
         $form->handleRequest($request);
 
-        $parameters = ['form' => $form];
+        $parameters = [
+            'form' => $form,
+            'balance' => $this->employeeService->getByUser($user)->getBalance(),
+        ];
         if (!$form->isSubmitted() || $form->isValid()) {
             $parameters['page'] = $this->service->getPageByUser($user, $request->query->getInt('page', 1), $filters);
         }
@@ -67,7 +73,13 @@ final class LedgerEntryController extends AbstractController
     {
         $dto = new LedgerEntrySaveDto();
         $dto->type = LedgerEntryType::PAYOUT;
-        $dto->employeeId = $this->employeeService->getByUser($user)->getId();
+        $employee = $this->employeeService->getByUser($user);
+        if ($request->isMethod('GET') && $employee->getBalance() <= 0) {
+            $this->addFlash('warning', 'Нет доступной суммы для выплаты');
+
+            return $this->redirectToRoute('ledger-entry_mine');
+        }
+        $dto->employeeId = $employee->getId();
 
         $form = $this->createForm(LedgerEntrySaveType::class, $dto);
         $form->handleRequest($request);

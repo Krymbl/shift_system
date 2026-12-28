@@ -18,6 +18,7 @@ final class CorrectionFilterType extends AbstractType
             ->add('date', DateType::class, [
                 'label' => 'Дата',
                 'required' => false,
+                'invalid_message' => 'Некорректная дата',
                 'input' => 'datetime_immutable',
                 'widget' => 'single_text',
                 'attr' => ['class' => 'date-input'],
@@ -25,6 +26,7 @@ final class CorrectionFilterType extends AbstractType
             ->add('entryId', TextType::class, [
                 'label' => 'Номер записи за любую дату',
                 'required' => false,
+                'invalid_message' => 'Некорректный номер записи',
                 'attr' => ['class' => 'entry-id-input', 'inputmode' => 'numeric', 'pattern' => '[0-9]+'],
             ]);
     }
@@ -35,7 +37,7 @@ final class CorrectionFilterType extends AbstractType
             'method' => 'GET',
             'csrf_protection' => false,
             'allow_extra_fields' => true,
-            'attr' => ['class' => 'ledger-entry-filter-form filter-form row g-3 align-items-end mb-3'],
+            'attr' => ['class' => 'ledger-entry-filter-form'],
         ]);
     }
 }

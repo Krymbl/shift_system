@@ -21,37 +21,37 @@
             {% set sections = {} %}
             {% if workspace.current == 'ROLE_EMPLOYEE' %}
                 {% set sections = {'': {
-                    'Мои задачи': path('task_mine'),
-                    'Мои смены': path('shift_mine'),
-                    'Мои начисления': path('ledger-entry_mine'),
+                    'Мои задачи': 'task_mine',
+                    'Мои смены': 'shift_mine',
+                    'Мои начисления': 'ledger-entry_mine',
                 }} %}
             {% elseif workspace.current == 'ROLE_CLIENT' %}
                 {% set sections = {'': {
-                    'Мои объекты': path('work-object_mine'),
-                    'Мои заказы': path('work-order_mine'),
+                    'Мои объекты': 'work-object_mine',
+                    'Мои заказы': 'work-order_mine',
                 }} %}
             {% elseif workspace.current in ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN'] %}
                 {% set sections = {
                     'Организация': {
-                        'Точки': path('admin_location_list'),
-                        'Отделы': path('admin_department_list'),
-                        'Должности': path('admin_position_list'),
-                        'Сотрудники': path('admin_employee_list'),
-                        'Назначения': path('admin_employee-assignment_list'),
-                        'Пользователи': path('admin_user_list'),
+                        'Точки': 'admin_location_list',
+                        'Отделы': 'admin_department_list',
+                        'Должности': 'admin_position_list',
+                        'Сотрудники': 'admin_employee_list',
+                        'Назначения': 'admin_employee-assignment_list',
+                        'Пользователи': 'admin_user_list',
                     },
                     'Каталог': {
-                        'Товары': path('admin_product_list'),
-                        'Услуги': path('admin_service-type_list'),
+                        'Товары': 'admin_product_list',
+                        'Услуги': 'admin_service-type_list',
                     },
                     'Задачи и смены': {
-                        'Задачи': path('admin_task_list'),
-                        'Смены': path('admin_shift_list'),
+                        'Задачи': 'admin_task_list',
+                        'Смены': 'admin_shift_list',
                     },
                     'Заказы': {
-                        'Заказы': path('admin_work-order_list'),
-                        'Клиенты': path('admin_client_list'),
-                        'Объекты работ': path('admin_work-object_list'),
+                        'Заказы': 'admin_work-order_list',
+                        'Клиенты': 'admin_client_list',
+                        'Объекты обслуживания': 'admin_work-object_list',
                     },
                     'Начисления': {
                         'Премия': path('admin_ledger-entry_create', {mode: 'bonus'}),
@@ -76,5 +76,13 @@
                 {% endif %}
             </main>
         </div>
+        <dialog id="actionConfirm" class="border-0 rounded-3 shadow p-4" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+            <h2 class="h5" id="confirmTitle">Подтвердите действие</h2>
+            <p id="confirmMessage"></p>
+            <form method="dialog" class="d-flex flex-wrap justify-content-end gap-2" data-turbo="false">
+                <button class="btn btn-outline-secondary" autofocus>Назад</button>
+                <button class="btn btn-danger" value="confirm">Подтвердить</button>
+            </form>
+        </dialog>
     </body>
 </html>

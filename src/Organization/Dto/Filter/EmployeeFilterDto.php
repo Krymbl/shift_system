@@ -16,6 +16,7 @@ final class EmployeeFilterDto extends AbstractFilterDto
         'balance' => 'Баланс',
     ];
 
+    public ?int $locationId = null;
     public ?int $employeeId = null;
     public ?bool $active = null;
 }

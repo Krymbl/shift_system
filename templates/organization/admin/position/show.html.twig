@@ -14,12 +14,14 @@
     {% include 'common/post_action.html.twig' with {
         url: path('admin_position_change_status', {id: position.id, action: action}),
         token: 'position_' ~ action,
-        variant: position.archived ? 'success' : 'outline-secondary',
-        label: position.archived ? 'Разархивировать' : 'Архивировать'
+        confirm: action == 'archive' ? 'Архивировать должность «' ~ position.name ~ '»?' : null,
+        variant: position.archived ? 'success' : 'outline-danger',
+        label: position.archived ? 'Восстановить' : 'Архивировать'
     } only %}
     {% include 'common/post_action.html.twig' with {
         url: path('admin_position_delete', {id: position.id}),
         token: 'position_delete',
+        confirm: 'Удалить должность «' ~ position.name ~ '»? Восстановить запись будет нельзя.',
         variant: 'outline-danger',
         label: 'Удалить'
     } only %}

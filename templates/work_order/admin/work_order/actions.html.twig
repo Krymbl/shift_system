@@ -1,17 +1,19 @@
 {% if order.status.value == 'open' %}
-    <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_work-order_edit', {id: order.id}) }}">Редактировать</a>
+    <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_work-order_edit', {id: order.id}) }}">Изменить данные заказа</a>
     {% for action, label in {close: 'Закрыть', cancel: 'Отменить'} %}
         {% if action in actions %}
             {% include 'common/post_action.html.twig' with {
                 url: path('admin_work-order_change_status', params|merge({id: order.id, action: action})),
                 token: 'work-order_' ~ action,
                 variant: action == 'close' ? 'success' : 'outline-danger',
+                confirm: label ~ ' заказ № ' ~ order.id ~ '? Изменить его состав после этого будет нельзя.',
                 label: label,
             } only %}
         {% endif %}
     {% endfor %}
 {% elseif order.status.value == 'closed' and not order.paidAt %}
     <form class="work-order-action-form d-inline-block my-1 align-middle" method="post"
+          data-turbo-confirm="Зафиксировать оплату заказа № {{ order.id }} на сумму {{ order.finalPriceSnapshot|money }} ₽ выбранным способом?"
           action="{{ path('admin_work-order_pay', params|merge({id: order.id})) }}">
         <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('work-order_pay') }}">
         <label class="form-label">

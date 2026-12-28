@@ -42,8 +42,10 @@
             Оплачен · {{ order.paidAt|date('d.m.Y H:i') }} · {{ order.paymentMethod.title }}
         {% elseif order.status.value == 'cancelled' %}
             Не требуется
+        {% elseif order.status.value == 'closed' %}
+            Ожидает оплаты
         {% else %}
-            Не оплачен
+            После закрытия заказа
         {% endif %}
     </dd>
 </dl>

@@ -27,12 +27,7 @@ final readonly class ShiftController
     public function autocomplete(Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $locationId = $request->query->getInt('locationId');
-        if ($locationId <= 0) {
-            return $this->autocompleteHttpHelper->response($request, []);
-        }
-
-        $locationIds = $this->assignments->getAccessibleLocationIds($user);
-        if ($locationIds !== null && !in_array($locationId, $locationIds, true)) {
+        if ($locationId <= 0 || $this->assignments->getAccessibleLocationIds($user, $locationId) === []) {
             return $this->autocompleteHttpHelper->response($request, []);
         }
 

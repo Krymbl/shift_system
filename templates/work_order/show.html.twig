@@ -16,92 +16,91 @@
             order: order, params: {from: 'order'}, paymentMethods: paymentMethods, actions: details.statusActions,
         } only %}
     {% else %}
-        <p>{{ order.location.name }}</p>
+        <p class="mb-1">{{ order.location.name }} · Открыт {{ order.createdAt|date('d.m.Y H:i') }}
+            {% if order.closedAt %} · {{ order.status.value == 'cancelled' ? 'Отменён' : 'Закрыт' }} {{ order.closedAt|date('d.m.Y H:i') }}{% endif %}
+        </p>
+        <a href="{{ path('work-order_mine', app.request.query.all('history')|filter((value, key) => key in ['page', 'work_order_filter'])) }}">Мои заказы</a>
     {% endif %}
     {% if not manage and object %}
-        <a href="{{ path('work-object_history', {objectId: object.id}) }}">
+        {% include 'work_order/object_attributes.html.twig' with {object: object, compact: true} only %}
+        <a href="{{ path('work-object_history', app.request.query.all('objectHistory')|filter((value, key) => key in ['page', 'work_order_filter'])|merge({objectId: object.id})) }}">
             История обслуживания · {{ object.identifier|default('Объект № ' ~ object.id) }}
         </a>
     {% endif %}
-    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mt-4">
-        <h2 class="h5 fw-semibold mb-0">Работы</h2>
-        {% if editable %}
-            <a class="btn btn-sm btn-primary" href="{{ path('admin_task_create', {workOrderId: order.id}) }}">Добавить работу</a>
-        {% endif %}
-    </div>
-    {% if manage %}
-        <ul class="list-group list-group-flush my-3">
-            {% for task in details.tasks %}
-                <li class="list-group-item py-3">
-                    <a class="text-break" href="{{ path('admin_task_show', {id: task.id}) }}">№ {{ task.id }} · {{ task.name }}</a>
-                    {% include 'common/status.html.twig' with {status: task.status} only %}
-                    {% if task.shift %}
-                        · <a href="{{ path('admin_employee_show', {id: task.shift.employee.id}) }}">{{ task.shift.employee.user.fullName }}</a>
-                    {% endif %}
-                    {% if task.clientPriceSnapshot is not null %}
-                        · {{ task.clientPriceSnapshot|money }} ₽
-                        {% if order.status.value != 'cancelled' %}
-                            · {{ task.status.value == 'accepted' ? 'Включено в итог' : 'Не включено в итог' }}
-                        {% endif %}
-                    {% endif %}
-                </li>
-            {% else %}
-                <li class="list-group-item text-body-secondary py-4">Работ пока нет</li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        {% include 'work_order/client_tasks.html.twig' with {
-            tasks: details.tasks,
-            progress: details.workSummary,
-            showInclusion: order.status.value != 'cancelled',
-        } only %}
-    {% endif %}
-    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mt-4">
-        <h2 class="h5 fw-semibold mb-0">Товары</h2>
-        {% if editable %}
-            <a class="btn btn-sm btn-primary" href="{{ path('admin_work-order-product_create', {workOrderId: order.id}) }}">Добавить товар</a>
-        {% endif %}
-    </div>
-    <ul class="list-group list-group-flush my-3">
-        {% for line in details.workOrderProducts %}
-            <li class="list-group-item py-3">
-                {% if manage %}
-                    <a href="{{ path('admin_product_show', {id: line.product.id}) }}">{{ line.product.name }}</a>
-                {% else %}
-                    {{ line.product.name }}
-                {% endif %}
-                · {{ line.quantity }} × {{ line.unitPrice|money }} ₽
-                {% if editable %}
-                    <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_work-order-product_edit', {id: line.id, from: 'order'}) }}">Редактировать</a>
-                    {% include 'common/post_action.html.twig' with {
-                        url: path('admin_work-order-product_delete', {id: line.id}),
-                        token: 'work-order-product_delete',
-                        variant: 'outline-danger',
-                        label: 'Удалить строку'
-                    } only %}
-                {% endif %}
-            </li>
-        {% else %}
-            <li class="list-group-item text-body-secondary py-4">Товаров пока нет</li>
-        {% endfor %}
-    </ul>
-    {% if not manage and order.status.value == 'open' %}
+    {% if order.status.value == 'open' %}
         {% include 'work_order/client_totals.html.twig' with {summary: details.workSummary} only %}
-    {% elseif details.total is not null %}
+    {% elseif order.status.value == 'closed' %}
+        <div class="fw-semibold mt-3">Итоговая стоимость · {{ order.finalPriceSnapshot|money }} ₽</div>
+        {% if not manage %}<p>{{ order.paidAt ? 'Оплачен' : 'Ожидает оплаты' }}</p>{% endif %}
+    {% endif %}
+    {% set active = details.tasks|filter(t => t.status.value != 'cancelled') %}
+    {% set cancelled = details.tasks|filter(t => t.status.value == 'cancelled') %}
+    {% if manage or active or cancelled %}
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mt-4">
+            <h2 class="h5 fw-semibold mb-0">Работы</h2>
+            {% if editable %}
+                <a class="btn btn-sm btn-primary" href="{{ path('admin_task_create', {workOrderId: order.id}) }}">Добавить работу</a>
+            {% endif %}
+        </div>
         {% if manage %}
-            <h2 class="h5 fw-semibold mt-4">Стоимость</h2>
-            <dl class="row mb-1">
-                <dt class="col-sm-7 fw-normal">Все работы без отменённых (предварительно)</dt>
-                <dd class="col-sm-5">{{ details.workSummary.estimatedPrice|money }} ₽</dd>
-                <dt class="col-sm-7 fw-normal">Из них принято</dt>
-                <dd class="col-sm-5">{{ details.workSummary.acceptedPrice|money }} ₽</dd>
-                <dt class="col-sm-7 fw-normal">Товары</dt>
-                <dd class="col-sm-5">{{ details.productTotal|money }} ₽</dd>
-            </dl>
+            <ul class="list-group list-group-flush my-3">
+                {% for task in active %}
+                    <li class="list-group-item py-3">
+                        <a class="text-break" href="{{ path('admin_task_show', {id: task.id, from: 'order'}) }}">№ {{ task.id }} · {{ task.name }}</a>
+                        {% include 'common/status.html.twig' with {status: task.status} only %}
+                        {% if task.shift %}
+                            · <a href="{{ path('admin_employee_show', {id: task.shift.employee.id}) }}">{{ task.shift.employee.user.fullName }}</a>
+                        {% endif %}
+                        {% if task.clientPriceSnapshot is not null %}
+                            · {{ task.clientPriceSnapshot|money }} ₽
+                        {% endif %}
+                        {% if editable %}
+                            {% set params = {id: task.id, from: 'order'} %}
+                            <div class="d-flex flex-wrap gap-2 align-items-center">
+                                {% if task.status.allowsEditing() %}
+                                    <a class="btn btn-sm btn-outline-primary" href="{{ path('admin_task_edit', params) }}">Изменить работу</a>
+                                {% endif %}
+                                {% if task.status.value == 'new' %}
+                                    <a class="btn btn-sm btn-primary" href="{{ path('admin_task_show', params) }}#assign">Назначить исполнителя</a>
+                                {% endif %}
+                                {% set removal = removals[task.id] ?? null %}
+                                {% if removal %}
+                                    {% include 'common/post_action.html.twig' with {
+                                        url: removal.delete ? path('admin_task_delete', params) : path('admin_task_change_status', params|merge({action: 'cancel'})),
+                                        token: removal.delete ? 'task_delete' : 'admin_task_cancel',
+                                        fields: {lastChangeId: removal.lastChangeId},
+                                        confirm: removal.delete ? 'Удалить новую работу «' ~ task.name ~ '» без возможности восстановления?' : include('task/admin/task/cancel_warning.html.twig', {task: task}, false)|trim,
+                                        label: removal.delete ? 'Удалить работу' : 'Отменить работу', variant: 'outline-danger'
+                                    } only %}
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                    </li>
+                {% else %}
+                    <li class="list-group-item text-body-secondary py-4">{{ cancelled ? 'Активных работ нет' : 'Работ пока нет' }}</li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            {% include 'work_order/client_tasks.html.twig' with {
+                tasks: active, progress: details.workSummary,
+            } only %}
         {% endif %}
-        <p class="fw-semibold">{{ editable ? 'Текущий итог' : 'Итого' }} · {{ details.total|money }} ₽</p>
-        {% if editable %}
-            <p class="small text-body-secondary">В итог входят только принятые работы и товары</p>
+        {% if cancelled %}
+            <details class="mb-2">
+                <summary>Отменённые работы ({{ cancelled|length }})</summary>
+                {% for task in cancelled %}
+                    <div>{% if manage %}<a href="{{ path('admin_task_show', {id: task.id, from: 'order'}) }}">№ {{ task.id }} · {{ task.name }}</a>{% else %}{{ task.name }} · Отменена{% endif %}</div>
+                {% endfor %}
+            </details>
         {% endif %}
+    {% endif %}
+    {% if manage or details.workOrderProducts %}
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mt-4">
+            <h2 class="h5 fw-semibold mb-0">Товары</h2>
+            {% if editable %}
+                <a class="btn btn-sm btn-primary" href="{{ path('admin_work-order-product_create', {workOrderId: order.id}) }}">Добавить товар</a>
+            {% endif %}
+        </div>
+        {% include 'work_order/products.html.twig' with {products: details.workOrderProducts, manage: manage, editable: editable} only %}
     {% endif %}
 {% endblock %}

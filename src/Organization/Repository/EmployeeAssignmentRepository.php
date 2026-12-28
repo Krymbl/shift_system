@@ -13,10 +13,13 @@ use App\Organization\Entity\Employee;
 use App\Organization\Entity\EmployeeAssignment;
 use App\Organization\Entity\Location;
 use App\Organization\Entity\Position;
+use App\Shift\Entity\Shift;
+use App\Shift\Enum\ShiftStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
@@ -129,7 +132,7 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
     /** @return list<EmployeeAssignment> */
     public function findActiveByUser(User $user): array
     {
-        return $this->createActiveAssignmentQueryBuilder($user)
+        return $this->createActiveAssignmentQueryBuilderForUser($user)
             ->addSelect('d', 'p', 'l')
             ->innerJoin('d.location', 'l')
             ->innerJoin('ea.position', 'p')
@@ -145,7 +148,7 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
 
     public function hasActiveAssignmentAtLocation(User $user, Location $location): bool
     {
-        return $this->createActiveAssignmentQueryBuilder($user)
+        return $this->createActiveAssignmentQueryBuilderForUser($user)
             ->select('ea.id')
             ->andWhere('d.location = :location')
             ->setParameter('location', $location)
@@ -157,7 +160,7 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
     /** @return list<int> */
     public function findActiveLocationIdsByUser(User $user): array
     {
-        $ids = $this->createActiveAssignmentQueryBuilder($user)
+        $ids = $this->createActiveAssignmentQueryBuilderForUser($user)
             ->select('DISTINCT IDENTITY(d.location)')
             ->getQuery()
             ->getSingleColumnResult();
@@ -167,7 +170,7 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
 
     public function sharesActiveLocation(User $actor, Employee $employee): bool
     {
-        $query = $this->createActiveAssignmentQueryBuilder($actor);
+        $query = $this->createActiveAssignmentQueryBuilderForUser($actor);
         $assignments = $this->createQueryBuilder('target')
             ->select('target.id')
             ->join('target.department', 'td')
@@ -196,13 +199,18 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
             ->addSelect('e', 'u', 'p', 'd', 'l');
     }
 
-    private function createActiveAssignmentQueryBuilder(User $user): QueryBuilder
+    private function createActiveAssignmentQueryBuilder(): QueryBuilder
     {
         return $this->createQueryBuilder('ea')
             ->innerJoin('ea.employee', 'e')
             ->innerJoin('ea.department', 'd')
             ->where('e.firedAt IS NULL')
-            ->andWhere('ea.endedAt IS NULL')
+            ->andWhere('ea.endedAt IS NULL');
+    }
+
+    private function createActiveAssignmentQueryBuilderForUser(User $user): QueryBuilder
+    {
+        return $this->createActiveAssignmentQueryBuilder()
             ->andWhere('e.user = :user')
             ->setParameter('user', $user);
     }
@@ -221,6 +229,11 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
 
     private function applyFilters(QueryBuilder $query, EmployeeAssignmentFilterDto $filters): void
     {
+        if ($filters->departmentId !== null) {
+            $query->andWhere('ea.department = :departmentId')
+                ->setParameter('departmentId', $filters->departmentId);
+        }
+
         if ($filters->employeeId !== null) {
             $query->andWhere('ea.employee = :employeeId')
                 ->setParameter('employeeId', $filters->employeeId);
@@ -232,5 +245,59 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
 
         $this->applySearch($query, $filters->search, ['u.lastName', 'u.firstName', 'u.patronymic', 'd.name', 'l.name', 'p.name']);
         $this->applySort($query, $filters->sort, EmployeeAssignmentFilterDto::SORT_FIELDS);
+    }
+
+    public function countEmployeesAtLocation(Location $location): int
+    {
+        return (int) $this->createActiveAssignmentQueryBuilder()
+            ->select('COUNT(DISTINCT e.id)')
+            ->andWhere('d.location = :location')
+            ->setParameter('location', $location)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /**
+     * @param list<Employee> $employees
+     * @param list<int>|null $locationIds
+     * @return list<array{employeeId: int, locationName: string, positionName: string, shiftId: ?int}>
+     */
+    public function findActiveSummaries(array $employees, ?array $locationIds): array
+    {
+        if ($employees === [] || $locationIds === []) {
+            return [];
+        }
+
+        $query = $this->createActiveAssignmentQueryBuilder()
+            ->select('e.id AS employeeId', 'l.name AS locationName', 'p.name AS positionName', 's.id AS shiftId')
+            ->join('d.location', 'l')
+            ->join('ea.position', 'p')
+            ->leftJoin(Shift::class, 's', Join::ON, 's.employeeAssignment = ea AND s.status = :open')
+            ->andWhere('ea.employee IN (:employees)')
+            ->setParameter('employees', $employees)
+            ->setParameter('open', ShiftStatus::OPEN)
+            ->orderBy('l.name')
+            ->addOrderBy('p.name')
+            ->addOrderBy('ea.id');
+
+        if ($locationIds !== null) {
+            $query->andWhere('l.id IN (:locationIds)')
+                ->setParameter('locationIds', $locationIds);
+        }
+
+        return $query->getQuery()
+            ->getArrayResult();
+    }
+
+    /** @return array<int, int> */
+    public function countEmployeesByLocation(): array
+    {
+        $rows = $this->createActiveAssignmentQueryBuilder()
+            ->select('IDENTITY(d.location) AS locationId', 'COUNT(DISTINCT e.id) AS employees')
+            ->groupBy('d.location')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_column($rows, 'employees', 'locationId');
     }
 }

@@ -7,6 +7,7 @@ namespace App\Shift\Form\Filter;
 use App\Common\Form\Filter\AbstractFilterType;
 use App\Organization\Enum\Autocomplete\EmployeeSearchScope;
 use App\Organization\Form\Autocomplete\EmployeeAutocompleteType;
+use App\Organization\Form\Autocomplete\LocationAutocompleteType;
 use App\Shift\Dto\Filter\ShiftFilterDto;
 use App\Shift\Enum\ShiftStatus;
 use Symfony\Component\Form\FormBuilderInterface;
@@ -17,6 +18,11 @@ final class ShiftFilterType extends AbstractFilterType
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         if ($options['admin']) {
+            $builder->add('locationId', LocationAutocompleteType::class, [
+                'required' => false,
+                'location_ids' => $options['location_ids'],
+                'include_inactive' => true,
+            ]);
             $builder->add('employeeId', EmployeeAutocompleteType::class, [
                 'required' => false,
                 'scope' => EmployeeSearchScope::SHIFTS,

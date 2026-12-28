@@ -16,6 +16,7 @@ final class ShiftFilterDto extends AbstractFilterDto
         'status' => 'Статус',
     ];
 
+    public ?int $locationId = null;
     public ?int $employeeId = null;
     public ?ShiftStatus $status = null;
 }

@@ -24,7 +24,7 @@ final class TaskSaveDto
     )]
     public ?string $description = null;
 
-    #[Assert\NotNull(message: 'Выберите точку')]
+    #[Assert\NotNull(message: 'Выберите точку', groups: ['create', 'edit'])]
     public ?int $locationId = null;
     public ?string $locationName = null;
 
@@ -37,6 +37,13 @@ final class TaskSaveDto
     public ?int $requiredPositionId = null;
     public ?string $requiredPositionName = null;
 
+    #[Assert\PositiveOrZero(message: 'Количество часов не может быть отрицательным')]
+    #[Assert\Expression('value * 60 + this.minutes <= 2147483647', message: 'Указана слишком большая длительность')]
+    public ?int $hours = null;
+
+    #[Assert\Range(notInRangeMessage: 'Укажите от 0 до 59 минут', min: 0, max: 59)]
+    public ?int $minutes = null;
+
     public ?\DateTimeImmutable $deadlineAt = null;
 
     #[Assert\NotBlank(message: 'Оплата сотруднику обязательна')]
@@ -44,6 +51,7 @@ final class TaskSaveDto
     #[Assert\LessThanOrEqual(10000000, message: 'Сумма не должна превышать 100 000,00 рублей')]
     public ?int $employeePay = null;
 
+    #[Assert\NotNull(message: 'Укажите цену для клиента', groups: ['order'])]
     #[Assert\When(
         expression: 'this.workOrderId == null',
         constraints: [new Assert\IsNull(message: 'У внутренней задачи нет цены для клиента')],
@@ -66,6 +74,13 @@ final class TaskSaveDto
     #[Assert\All([new Assert\Regex(pattern: '/^[1-9][0-9]*$/D'), new Assert\NotBlank()])]
     public array $removedChecklistItemIds = [];
 
+    public function getDurationMinutes(): ?int
+    {
+        $duration = ($this->hours ?? 0) * 60 + ($this->minutes ?? 0);
+
+        return $duration === 0 ? null : $duration;
+    }
+
     public static function checklistPosition(TaskChecklistItemSaveDto $item): ?int
     {
         return $item->position;
@@ -86,6 +101,11 @@ final class TaskSaveDto
         $dto->serviceTypeName = $serviceType?->getName();
         $dto->requiredPositionId = $task->getRequiredPosition()?->getId();
         $dto->requiredPositionName = $task->getRequiredPosition()?->getName();
+        $duration = $task->getDurationMinutes();
+        if ($duration !== null) {
+            $dto->hours = intdiv($duration, 60);
+            $dto->minutes = $duration % 60;
+        }
         $dto->deadlineAt = $task->getDeadlineAt();
 
         foreach ($task->getTaskChecklistItems() as $item) {

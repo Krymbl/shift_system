@@ -66,10 +66,13 @@
             {% endfor %}
         </ol>
     {% endif %}
-    {% if task.status.allowsEditing() %}
-        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_task_edit', {id: task.id}) }}">Редактировать</a>
-    {% endif %}
     {% set params = {id: task.id} %}
+    {% if task.workOrder and app.request.query.getString('from') == 'order' %}
+        {% set params = params|merge({from: 'order'}) %}
+    {% endif %}
+    {% if task.status.allowsEditing() %}
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_task_edit', params) }}">Редактировать</a>
+    {% endif %}
     {% if app.request.query.getString('from') == 'home' %}
         {% set params = params|merge({from: 'home', boardPage: app.request.query.getInt('boardPage', 1)}) %}
     {% endif %}
@@ -81,22 +84,60 @@
         'cancelled': canReopen ? {'reopen': 'Открыть снова'} : {}
     } %}
     {% for action, label in actions[task.status.value]|default({}) %}
-        {% if action == 'assign' and shiftForm is null %}
+        {% if action == 'accept' and selfAcceptance %}
+            {% embed 'common/confirm_action.html.twig' with {
+                modalId: 'accept-task-' ~ task.id,
+                title: 'Самостоятельная приёмка работы',
+                label: 'Принять свою работу',
+                url: path('admin_task_change_status', params|merge({action: action})),
+                token: 'admin_task_accept',
+                field: 'confirmSelfAcceptance',
+                value: '1',
+                confirmation: 'Подтверждаю выполнение и самостоятельную приёмку работы',
+            } %}
+                {% block details %}
+                    <input type="hidden" name="lastChangeId" value="{{ (changes|last).id ?? 0 }}">
+                    <p class="alert alert-warning">Вы являетесь исполнителем этой задачи. Принимая собственную работу, вы подтверждаете корректность её выполнения и берёте на себя ответственность за результат.</p>
+                    <p class="fw-semibold">№ {{ task.id }} · {{ task.name }}</p>
+                    {% if task.workOrder %}<p class="mb-1">Заказ-наряд № {{ task.workOrder.id }}</p>{% endif %}
+                    {% if task.clientPriceSnapshot is not null %}
+                        <p class="mb-1">Цена для клиента · {{ task.clientPriceSnapshot|money }} ₽</p>
+                    {% endif %}
+                    <p>Оплата сотруднику · {{ task.employeePaySnapshot|money }} ₽</p>
+                {% endblock %}
+            {% endembed %}
+        {% elseif action == 'assign' and shiftForm is null %}
             <p>На точке нет открытых смен. <a href="{{ path('admin_shift_list', {shift_filter: {locationId: task.location.id}}) }}">Смены точки</a></p>
         {% else %}
             <form
                 class="task-action-form my-2"
+                {% if action == 'assign' %}id="assign"{% endif %}
+                {% if action == 'cancel' %}data-turbo-confirm="{{ include('task/admin/task/cancel_warning.html.twig', {task: task}, false)|trim }}"{% endif %}
                 method="post"
                 action="{{ path('admin_task_change_status', params|merge({action: action})) }}"
             >
                 <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('admin_task_' ~ action) }}">
                 <input class="change-id-input" type="hidden" name="lastChangeId" value="{{ (changes|last).id ?? 0 }}">
                 {% if action == 'assign' %}
-                    {{ form_row(shiftForm) }}
-                    <label class="form-label">
-                        <input class="confirmed-input form-check-input" type="checkbox" name="confirmed" value="1">
-                        Разрешить другую должность
-                    </label>
+                    {% set position = task.requiredPosition %}
+                    {% set selected = shiftForm.vars.choices|first %}
+                    {% set mismatch = position and selected and selected.attr['data-position-id'] != position.id %}
+                    <div{% if position %} data-controller="task-assignment" data-position-id="{{ position.id }}"{% endif %}>
+                        {{ form_row(shiftForm, {row_attr: {'data-action': 'change->task-assignment#update autocomplete:connect->task-assignment#update'}}) }}
+                        {% if position %}
+                            <div data-task-assignment-target="warning" class="mb-3"{{ mismatch ? '' : ' hidden' }}>
+                                <p class="alert alert-warning small py-2 mb-2">
+                                    Рекомендуемая должность — {{ position.name }}.
+                                    Должность выбранного сотрудника — <span data-task-assignment-target="name">{{ selected.attr['data-position-name'] ?? '' }}</span>.
+                                </p>
+                                <label class="form-check">
+                                    <input class="confirmed-input form-check-input" type="checkbox" name="confirmed" value="1"
+                                           data-task-assignment-target="confirmation" {{ mismatch ? 'required' : 'disabled' }}>
+                                    Подтверждаю назначение сотруднику с другой должностью
+                                </label>
+                            </div>
+                        {% endif %}
+                    </div>
                 {% elseif action == 'return' %}
                     <label class="form-label">
                         Причина возврата
@@ -109,8 +150,10 @@
     {% endfor %}
     {% if canDelete %}
         {% include 'common/post_action.html.twig' with {
-            url: path('admin_task_delete', {id: task.id}),
+            url: path('admin_task_delete', params),
+            fields: {lastChangeId: (changes|last).id ?? 0},
             token: 'task_delete',
+            confirm: 'Удалить задачу «' ~ task.name ~ '»? Восстановить запись будет нельзя.',
             variant: 'outline-danger',
             label: 'Удалить'
         } only %}
@@ -120,6 +163,9 @@
         {% for change in changes %}
             <li class="list-group-item py-3">
                 {{ change.createdAt|date('d.m.Y H:i') }} · {% include 'common/status.html.twig' with {status: change.toStatus} only %}
+                {% if change is self_acceptance %}
+                    <span class="badge text-bg-info">Самостоятельная приёмка</span>
+                {% endif %}
                 {% if change.changedBy %}
                     · {{ change.changedBy.fullName }}
                 {% endif %}

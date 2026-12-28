@@ -1,15 +1,27 @@
 {% for action, label in {'approve': 'Открыть смену', 'reject': 'Отклонить заявку'} %}
-    <form
-        class="shift-action-form d-inline-block my-1 align-middle"
-        method="post"
-        action="{{ path('admin_shift_' ~ action, listParams|merge({id: shift.id})) }}"
-    >
-        <input
-            class="token-input"
-            type="hidden"
-            name="_token"
-            value="{{ csrf_token('shift_' ~ action) }}"
-        >
-        <button class="btn btn-sm btn-{{ action == 'approve' ? 'success' : 'outline-danger' }}">{{ label }}</button>
-    </form>
+    {% set url = path('admin_shift_' ~ action, listParams|merge({id: shift.id})) %}
+    {% if action == 'approve' and is_employee_owner(app.user, shift.employee) %}
+        {% embed 'common/confirm_action.html.twig' with {
+            modalId: 'approve-shift-' ~ shift.id,
+            title: 'Открытие собственной смены',
+            token: 'shift_approve',
+            field: 'confirmedRate',
+            value: assignment.hourlyRate,
+            confirmation: 'Подтверждаю открытие собственной смены на этих условиях',
+        } %}
+            {% block details %}
+                <p class="alert alert-warning">Вы открываете собственную смену. Проверьте выбранное назначение и условия оплаты.</p>
+                <p class="mb-1">{{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}</p>
+                <p>Почасовая ставка · {{ assignment.hourlyRate|money }} ₽/ч</p>
+            {% endblock %}
+        {% endembed %}
+    {% else %}
+        {% include 'common/post_action.html.twig' with {
+            url: url,
+            token: 'shift_' ~ action,
+            label: label,
+            variant: action == 'approve' ? 'success' : 'outline-danger',
+            confirm: action == 'reject' ? 'Отклонить заявку на смену № ' ~ shift.id ~ '?' : null,
+        } only %}
+    {% endif %}
 {% endfor %}

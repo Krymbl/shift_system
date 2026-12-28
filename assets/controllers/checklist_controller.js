@@ -15,7 +15,7 @@ export default class extends Controller {
         rows.forEach(row => addButton.before(row));
         this.updateRows();
         this.nextIndex = this.nextCollectionIndex(this.element, 'input[name$="[position]"]');
-        this.form = this.element.closest('form');
+        this.form = this.element.closest('[data-line], form');
         this.removed = this.form?.querySelector('[data-removed-checklist-items]');
         this.nextRemovedIndex = this.removed ? this.nextCollectionIndex(this.removed, 'input') : 0;
         this.service = this.form?.querySelector('[data-task-service]');
@@ -53,7 +53,9 @@ export default class extends Controller {
 
     disconnect() {
         this.pending?.abort();
-        this.service?.setCustomValidity('');
+        if (this.service) {
+            this.setLoading(false);
+        }
         this.warning?.remove();
         this.clearButton?.remove();
         this.service?.removeEventListener('change', this.onServiceChange);
@@ -72,9 +74,16 @@ export default class extends Controller {
         this.element.querySelector('[data-action="checklist#add"]').before(template.content);
     }
 
+    setLoading(loading) {
+        for (const fields of this.form.querySelectorAll('[data-service-fields]')) {
+            fields.inert = loading;
+        }
+        this.service.setCustomValidity(loading ? 'Дождитесь загрузки услуги' : '');
+    }
+
     async loadService() {
         this.pending?.abort();
-        this.service.setCustomValidity('');
+        this.setLoading(Boolean(this.service.value));
         this.warning.hidden = true;
         this.clearButton.hidden = true;
         if (!this.service.value) {
@@ -85,7 +94,8 @@ export default class extends Controller {
         const url = this.service.dataset.serviceUrl.replace(/0$/, this.service.value);
         const request = new AbortController();
         this.pending = request;
-        this.service.setCustomValidity('Дождитесь загрузки услуги');
+        this.warning.textContent = 'Загрузка услуги…';
+        this.warning.hidden = false;
         try {
             const response = await fetch(url, {
                 signal: request.signal,
@@ -100,8 +110,9 @@ export default class extends Controller {
                 return;
             }
 
+            this.warning.hidden = true;
             this.applyService(data);
-            this.service.setCustomValidity('');
+            this.setLoading(false);
         } catch {
             if (!request.signal.aborted) {
                 this.showServiceError();
@@ -113,13 +124,14 @@ export default class extends Controller {
         const error = typeof message === 'string' && message.trim()
             ? message
             : 'Не удалось загрузить услугу. Выберите её заново';
+        this.setLoading(false);
         this.service.setCustomValidity(error);
         this.warning.textContent = error;
         this.warning.hidden = false;
     }
 
     clearService() {
-        if (!window.confirm('Очистить название, описание, суммы, должность и чек-лист задачи?')) {
+        if (!window.confirm('Очистить название, описание, длительность, суммы, должность и чек-лист задачи?')) {
             return;
         }
         this.applyService({ items: [] });
@@ -161,8 +173,12 @@ export default class extends Controller {
         const input = name => this.form.querySelector(`[name$="[${name}]"]`);
         input('name').value = serviceData.name ?? '';
         input('description').value = serviceData.description ?? '';
+        const duration = serviceData.durationMinutes;
+        input('hours').value = duration == null ? '' : Math.floor(duration / 60);
+        input('minutes').value = duration == null ? '' : duration % 60;
         input('employeePay').value = this.formatAmount(serviceData.employeePay);
         input('clientPrice').value = this.formatAmount(serviceData.clientPrice);
+        input('clientPrice').dispatchEvent(new Event('input', { bubbles: true }));
         this.setPosition(input('requiredPositionId'), serviceData);
 
         this.element.querySelectorAll('[data-checklist-row]').forEach(row => row.remove());
@@ -205,14 +221,7 @@ export default class extends Controller {
 
         rows.forEach((row, index) => {
             row.querySelector('[name$="[position]"]').value = index + 1;
-
-            if (!row.querySelector('[data-action="checklist#remove"]')) {
-                row.insertAdjacentHTML('beforeend',
-                    '<button class="btn btn-sm btn-outline-secondary" type="button" data-action="checklist#move" data-offset="-1" aria-label="Поднять пункт">↑</button>' +
-                    '<button class="btn btn-sm btn-outline-secondary" type="button" data-action="checklist#move" data-offset="1" aria-label="Опустить пункт">↓</button>' +
-                    '<button class="btn btn-sm btn-outline-danger" type="button" data-action="checklist#remove">Удалить</button>'
-                );
-            }
+            row.querySelector('[data-checklist-number]').textContent = `${index + 1}.`;
             row.querySelector('[data-offset="-1"]').disabled = index === 0;
             row.querySelector('[data-offset="1"]').disabled = index === rows.length - 1;
         });

@@ -1,0 +1,52 @@
+{% set modalId = 'close-shift-' ~ shift.id %}
+<div class="d-flex flex-wrap gap-2 align-items-center mt-2">
+    {% if warning %}
+        <span class="small text-body-secondary">Незавершённых задач: {{ warning.tasks|length }}</span>
+    {% endif %}
+    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#{{ modalId }}">
+        Закрыть смену
+    </button>
+</div>
+
+<div class="modal shift-close-modal" id="{{ modalId }}" tabindex="-1" aria-labelledby="{{ modalId }}-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content shift-action-form" method="post"
+              action="{{ path('admin_shift_close', listParams|merge({id: shift.id})) }}">
+            <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_close') }}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="{{ modalId }}-title">Закрытие смены № {{ shift.id }}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть окно"></button>
+            </div>
+            <div class="modal-body">
+                <p class="fw-semibold">{{ shift.employee.user.fullName }}</p>
+                {% if warning %}
+                    <p class="mb-1">В смене есть незавершённые задачи.</p>
+                    <ul class="list-group list-group-flush small mb-3">
+                        {% for task in warning.tasks %}
+                            <li class="list-group-item px-0 py-2">
+                                № {{ task.id }} · {{ task.name }}
+                                {% include 'common/status.html.twig' with {status: task.status} only %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    <p class="alert alert-warning">
+                        При принудительном закрытии смены эти задачи вернутся в статус „Новая“. Оплата за них не будет начислена. Почасовая оплата сохранится.
+                    </p>
+                    <div class="form-check">
+                        <input class="confirmed-input form-check-input" type="checkbox" id="{{ modalId }}-confirmed"
+                               name="confirmed" value="{{ warning.confirmation }}" required>
+                        <label class="form-check-label" for="{{ modalId }}-confirmed">Подтверждаю возврат задач</label>
+                    </div>
+                {% else %}
+                    <p class="mb-0">Закрыть смену?</p>
+                {% endif %}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="submit" class="btn btn-{{ warning ? 'danger' : 'success' }}">
+                    {{ warning ? 'Закрыть принудительно' : 'Закрыть смену' }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

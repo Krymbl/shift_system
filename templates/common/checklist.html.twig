@@ -1,0 +1,23 @@
+{% block checklist_item_save_row %}
+    {% set attr = attr|merge(row_attr)|merge({class: attr.class ~ ' row gx-2 gy-1 mb-2 align-items-start'}) %}
+    <div {{ block('widget_container_attributes') }}>
+        {{ form_widget(form.id) }}
+        {{ form_widget(form.position) }}
+        <span class="col-auto small text-body-secondary pt-1" data-checklist-number>{{ form.position.vars.value }}.</span>
+        <div class="col">
+            {{ form_label(form.text) }}
+            {{ form_widget(form.text) }}
+            {{ form_errors(form.text) }}
+            {{ form_errors(form.position) }}
+            {{ form_errors(form.id) }}
+            {{ form_errors(form) }}
+        </div>
+        {% if not disabled %}
+            <div class="col-12 col-sm-auto d-flex justify-content-end gap-1">
+                <button class="btn btn-sm btn-outline-secondary" type="button" data-action="checklist#move" data-offset="-1" aria-label="Поднять пункт">↑</button>
+                <button class="btn btn-sm btn-outline-secondary" type="button" data-action="checklist#move" data-offset="1" aria-label="Опустить пункт">↓</button>
+                <button class="btn btn-sm btn-outline-danger" type="button" data-action="checklist#remove">Удалить</button>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

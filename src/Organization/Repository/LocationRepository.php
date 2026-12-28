@@ -85,6 +85,24 @@ final class LocationRepository extends ServiceEntityRepository
         return $query;
     }
 
+    /**
+     * @param list<int>|null $locationIds
+     * @return array<int, string>
+     */
+    public function findOpenNamesByLocationIds(?array $locationIds): array
+    {
+        if ($locationIds === []) {
+            return [];
+        }
+
+        $locations = $this->createOpenListQueryBuilder($locationIds)
+            ->select('l.id', 'l.name')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_column($locations, 'name', 'id');
+    }
+
     /** @param list<int>|null $locationIds */
     public function findPageByLocationIds(?array $locationIds, int $page, LocationFilterDto $filters): WindowPage
     {

@@ -17,6 +17,7 @@ use App\Catalog\Exception\ServiceType\ServiceTypeNotArchivedException;
 use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
 use App\Catalog\Repository\ServiceTypeRepository;
 use App\Common\Util\UniqueViolationMapper;
+use App\Identity\Entity\User;
 use App\Organization\Entity\Position;
 use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Exception\Position\PositionNotFoundException;
@@ -26,6 +27,7 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\Pagination\WindowPage;
+use Psr\Log\LoggerInterface;
 
 final readonly class ServiceTypeService
 {
@@ -38,6 +40,7 @@ final readonly class ServiceTypeService
         private ServiceChecklistItemService $serviceChecklistItemService,
         private PositionService $positionService,
         private EntityManagerInterface $entityManager,
+        private LoggerInterface $auditLogger,
     ) {
     }
 
@@ -46,10 +49,10 @@ final readonly class ServiceTypeService
      * @throws PositionNotFoundException
      * @throws ServiceTypeNameAlreadyTakenException
      */
-    public function create(ServiceTypeSaveDto $dto): ServiceType
+    public function create(ServiceTypeSaveDto $dto, User $actor): ServiceType
     {
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($dto): ServiceType {
+            $serviceType = $this->entityManager->wrapInTransaction(function () use ($dto): ServiceType {
                 $position = $this->loadRequiredPosition($dto->requiredPositionId);
 
                 $serviceType = $dto->internal
@@ -75,6 +78,10 @@ final readonly class ServiceTypeService
 
                 return $serviceType;
             });
+
+            $this->logEmployeePay($actor, $serviceType->getId(), $serviceType->getEmployeePay());
+
+            return $serviceType;
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
@@ -88,10 +95,10 @@ final readonly class ServiceTypeService
      * @throws ServiceTypeNameAlreadyTakenException
      * @throws ServiceTypeNotFoundException
      */
-    public function update(int $id, ServiceTypeSaveDto $dto): void
+    public function update(int $id, ServiceTypeSaveDto $dto, User $actor): void
     {
         try {
-            $this->entityManager->wrapInTransaction(function () use ($id, $dto): void {
+            $previousPay = $this->entityManager->wrapInTransaction(function () use ($id, $dto): int {
                 $serviceType = $this->getById($id, LockMode::PESSIMISTIC_WRITE, withChecklistItems: true);
                 $this->ensureNotArchived($serviceType);
 
@@ -106,6 +113,7 @@ final readonly class ServiceTypeService
                 $serviceType->setName($dto->name);
                 $serviceType->setDescription($dto->description);
                 $serviceType->setDurationMinutes($dto->durationMinutes);
+                $previousPay = $serviceType->getEmployeePay();
                 $serviceType->setEmployeePay($dto->employeePay);
 
                 $serviceType->setRequiredPosition($position);
@@ -115,7 +123,13 @@ final readonly class ServiceTypeService
                 } else {
                     $serviceType->makeBillable($dto->clientPrice);
                 }
+
+                return $previousPay;
             });
+
+            if ($previousPay !== $dto->employeePay) {
+                $this->logEmployeePay($actor, $id, $dto->employeePay, $previousPay);
+            }
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
@@ -216,6 +230,23 @@ final readonly class ServiceTypeService
     }
 
     /**
+     * @param int[] $ids
+     * @return array<int, ServiceType>
+     * @throws ServiceTypeNotFoundException
+     * @throws ServiceTypeArchivedException
+     */
+    public function getActiveByIdsForRead(array $ids): array
+    {
+        /** @var array<ServiceType $items */
+        $items = $this->repository->findByIdsForRead($ids);
+        foreach ($ids as $id) {
+            $this->ensureNotArchived($items[$id] ?? throw new ServiceTypeNotFoundException());
+        }
+
+        return $items;
+    }
+
+    /**
      * @throws ServiceTypeArchivedException
      */
     public function ensureNotArchived(ServiceType $serviceType): void
@@ -239,6 +270,16 @@ final readonly class ServiceTypeService
         $this->positionService->ensureNotArchived($position);
 
         return $position;
+    }
+
+    private function logEmployeePay(User $actor, int $id, int $pay, ?int $previousPay = null): void
+    {
+        $this->auditLogger->info('Установлена оплата сотруднику за услугу', [
+            'actorId' => $actor->getId(),
+            'serviceTypeId' => $id,
+            'previousPay' => $previousPay,
+            'employeePay' => $pay,
+        ]);
     }
 
     private function mapUniqueViolation(

@@ -14,6 +14,7 @@ final class DepartmentFilterDto extends AbstractFilterDto
         'closedAt' => 'Дата закрытия',
     ];
 
+    public ?int $locationId = null;
     public ?int $departmentId = null;
     public ?bool $active = null;
 }

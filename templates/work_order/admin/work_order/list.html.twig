@@ -18,8 +18,10 @@
             <li class="list-group-item py-3 text-break">
                 <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_work-order_show', {id: workOrder.id}) }}">№ {{ workOrder.id }}</a>
                 · {{ workOrder.location.name }} {% include 'common/status.html.twig' with {status: workOrder.status} only %}
-                {% if workOrder.status.value == 'closed' %}
-                    · {{ workOrder.finalPriceSnapshot|money }} ₽
+                {% if workOrder.status.value == 'open' %}
+                    · Предварительная стоимость {{ summaries[workOrder.id].estimated|money }} ₽
+                {% elseif workOrder.status.value == 'closed' %}
+                    · Итоговая стоимость {{ workOrder.finalPriceSnapshot|money }} ₽
                     <span class="badge text-bg-{{ workOrder.paidAt ? 'success' : 'warning' }}">{{ workOrder.paidAt ? 'Оплачен' : 'Ожидает оплаты' }}</span>
                 {% endif %}
                 <div class="small text-body-secondary my-1">
@@ -35,7 +37,7 @@
                 </div>
                 {% include 'work_order/admin/work_order/actions.html.twig' with {
                     order: workOrder, params: listParams, paymentMethods: paymentMethods,
-                    actions: statusActions[workOrder.id] ?? [],
+                    actions: summaries[workOrder.id].actions ?? [],
                 } only %}
             </li>
         {% endfor %}

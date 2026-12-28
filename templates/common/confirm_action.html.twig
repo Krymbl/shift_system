@@ -1,0 +1,23 @@
+<button type="button" class="btn btn-sm btn-success my-1" data-bs-toggle="modal" data-bs-target="#{{ modalId }}">{{ label }}</button>
+<div class="modal confirm-action" id="{{ modalId }}" tabindex="-1" aria-labelledby="{{ modalId }}-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" action="{{ url }}">
+            <input type="hidden" name="_token" value="{{ csrf_token(token) }}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="{{ modalId }}-title">{{ title }}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть окно"></button>
+            </div>
+            <div class="modal-body">
+                {% block details %}{% endblock %}
+                <label class="form-check">
+                    <input type="checkbox" class="form-check-input" name="{{ field }}" value="{{ value }}" required>
+                    {{ confirmation }}
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="submit" class="btn btn-success" disabled>{{ label }}</button>
+            </div>
+        </form>
+    </div>
+</div>

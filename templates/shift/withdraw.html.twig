@@ -1,4 +1,4 @@
-<form class="shift-action-form d-inline-block my-1 align-middle" method="post" action="{{ path('shift_withdraw', listParams|merge({id: shift.id})) }}">
+<form class="shift-action-form d-inline-block my-1 align-middle" method="post" data-turbo-confirm="Отозвать заявку на смену № {{ shift.id }}?" action="{{ path('shift_withdraw', listParams|merge({id: shift.id})) }}">
     <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_withdraw') }}">
     <button class="btn btn-outline-danger">Отозвать заявку</button>
 </form>

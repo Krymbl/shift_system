@@ -138,6 +138,11 @@ final class DepartmentRepository extends ServiceEntityRepository
 
     private function applyFilters(QueryBuilder $query, DepartmentFilterDto $filters): void
     {
+        if ($filters->locationId !== null) {
+            $query->andWhere('d.location = :locationId')
+                ->setParameter('locationId', $filters->locationId);
+        }
+
         if ($filters->departmentId !== null) {
             $query->andWhere('d.id = :departmentId')
                 ->setParameter('departmentId', $filters->departmentId);

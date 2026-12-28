@@ -18,7 +18,7 @@ final readonly class ClientAutocompleteService
     /** @return list<array{value: string, text: string}> */
     public function search(AutocompleteQueryDto $criteria): array
     {
-        if (!$criteria->isValid(AutocompleteQueryDto::NAME_MIN_LENGTH)) {
+        if (!$criteria->isValid()) {
             return [];
         }
 

@@ -70,9 +70,6 @@ final class EmployeeRepository extends ServiceEntityRepository
         }
     }
 
-    /**
-     * С жадной подгрузкой User
-     */
     public function findByIdWithUser(int $id, ?LockMode $lockMode = null): ?Employee
     {
         $query = $this->createQueryBuilder('e')
@@ -148,6 +145,19 @@ final class EmployeeRepository extends ServiceEntityRepository
                 ->setParameter('employeeId', $filters->employeeId);
         }
 
+        if ($filters->locationId !== null) {
+            $assignments = $this->getEntityManager()
+                ->createQueryBuilder()
+                ->select('ea.id')
+                ->from(EmployeeAssignment::class, 'ea')
+                ->join('ea.department', 'd')
+                ->where('ea.employee = e')
+                ->andWhere('ea.endedAt IS NULL')
+                ->andWhere('d.location = :locationId');
+            $query->andWhere($query->expr()->exists($assignments))
+                ->setParameter('locationId', $filters->locationId);
+        }
+
         if ($filters->active !== null) {
             $query->andWhere($filters->active ? 'e.firedAt IS NULL' : 'e.firedAt IS NOT NULL');
         }
@@ -176,7 +186,6 @@ final class EmployeeRepository extends ServiceEntityRepository
         }
         if ($scope === EmployeeSearchScope::ACTIVE) {
             if ($excludedUser !== null) {
-                // DQL не поддерживает операторы PostgreSQL для JSON. Ищем полное имя роли в кавычках.
                 $query->andWhere("LOCATE(:admin, CONCAT('', u.roles)) = 0")
                     ->andWhere("LOCATE(:superAdmin, CONCAT('', u.roles)) = 0")
                     ->setParameter('admin', '"' . Role::ADMIN->value . '"')

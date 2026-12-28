@@ -7,10 +7,13 @@
         <h1 class="h3 fw-semibold mb-0">Мои объекты</h1>
         <a class="btn btn-outline-primary" href="{{ path('work-order_mine') }}">История заказов</a>
     </div>
-    {% if summaries is empty %}
-        <p class="text-body-secondary">Активных заказов нет</p>
+    {% if empty %}
+        <p class="text-body-secondary">У вас пока нет объектов обслуживания. После оформления первого заказ-наряда здесь появятся ваши объекты, информация о выполняемых работах и их стоимости.</p>
+    {% elseif objects %}
+        {% include 'work_order/client_objects.html.twig' %}
+    {% elseif not withoutObject %}
+        <p class="text-body-secondary">Активных заказов нет. Завершённые заказы доступны в истории.</p>
     {% endif %}
-    {% include 'work_order/client_objects.html.twig' %}
     {% if withoutObject %}
         <h2 class="h5 mt-4 mb-3">Заказы без объекта</h2>
         {% for order in withoutObject %}

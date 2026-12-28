@@ -1,0 +1,8 @@
+{% if progress.total %}
+    <p class="small mb-1">Выполнено работ: {{ progress.completed }} из {{ progress.total }}</p>
+    <div class="progress mb-2" role="progressbar" aria-label="Выполнено работ"
+         aria-valuenow="{{ progress.completed }}" aria-valuemin="0" aria-valuemax="{{ progress.total }}"
+         style="--bs-progress-height: .375rem">
+        <div class="progress-bar" style="width: {{ progress.completed * 100 / progress.total }}%"></div>
+    </div>
+{% endif %}

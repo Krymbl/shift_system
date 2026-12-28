@@ -79,27 +79,27 @@
         {% include 'common/post_action.html.twig' with {
             url: path('admin_employee_change_status', {id: employee.id, action: action}),
             token: 'employee_' ~ action,
-            variant: employee.firedAt ? 'success' : 'outline-secondary',
+            confirm: action == 'fire' ? 'Уволить сотрудника «' ~ employee.user.fullName ~ '»?' : null,
+            variant: employee.firedAt ? 'success' : 'outline-danger',
             label: employee.firedAt ? 'Восстановить' : 'Уволить'
         } only %}
     {% endif %}
     {% if canDelete %}
-        <p>Учётная запись тоже удалится, если первый пароль ещё не установлен и других связанных данных нет.</p>
         {% include 'common/post_action.html.twig' with {
             url: path('admin_employee_delete', {id: employee.id}),
             token: 'employee_delete',
+            confirm: 'Удалить сотрудника «' ~ employee.user.fullName ~ '»? Учётная запись тоже удалится, если первый пароль ещё не установлен и других связанных данных нет.',
             variant: 'outline-danger',
             label: 'Удалить'
         } only %}
     {% endif %}
     {% if is_granted('ROLE_SUPER_ADMIN') and not employee.firedAt %}
-        {% if not employee.administrator and firstLoginPending %}
-            <p>После назначения администратором потребуется выдать новый код первого входа.</p>
-        {% endif %}
         {% set action = employee.administrator ? 'revoke' : 'grant' %}
         {% include 'common/post_action.html.twig' with {
             url: path('admin_employee_set_administrator', {id: employee.id, action: action}),
             token: 'employee_administrator_' ~ action,
+            confirm: 'Изменить права администратора для «' ~ employee.user.fullName ~ '»?'
+                ~ (not employee.administrator and firstLoginPending ? ' Потребуется выдать новый код первого входа.' : ''),
             label: employee.administrator ? 'Снять права администратора' : 'Назначить администратором'
         } only %}
     {% endif %}

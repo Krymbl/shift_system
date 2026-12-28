@@ -2,21 +2,12 @@
     new: 'Ожидает выполнения',
     assigned: 'Ожидает выполнения',
     in_progress: 'Выполняется',
-    submitted: 'Проверяется',
+    submitted: 'На проверке',
     accepted: 'Выполнена',
     cancelled: 'Отменена',
 } %}
-{% if progress.total %}
-    <p class="small mb-1">Выполнено работ: {{ progress.completed }} из {{ progress.total }}</p>
-    <div class="progress mb-2" role="progressbar" aria-label="Выполнено работ"
-         aria-valuenow="{{ progress.completed }}" aria-valuemin="0" aria-valuemax="{{ progress.total }}"
-         style="--bs-progress-height: .375rem">
-        <div class="progress-bar" style="width: {{ progress.completed * 100 / progress.total }}%"></div>
-    </div>
-{% elseif tasks %}
-    <p class="text-body-secondary">Все работы отменены</p>
-{% else %}
-    <p class="text-body-secondary">Работ пока нет</p>
+{% if not compact|default(false) %}
+    {% include 'work_order/progress.html.twig' with {progress: progress} only %}
 {% endif %}
 {% if tasks %}
     <ul class="list-group list-group-flush mb-3">
@@ -26,9 +17,6 @@
                     {{ task.name }}
                     {% if task.clientPriceSnapshot is not null %}
                         · {{ task.clientPriceSnapshot|money }} ₽
-                        {% if showInclusion|default(false) %}
-                            <div class="small text-body-secondary">{{ task.status.value == 'accepted' ? 'Включено в итог' : 'Не включено в итог' }}</div>
-                        {% endif %}
                     {% endif %}
                 </div>
                 {% include 'common/status.html.twig' with {status: task.status, label: statuses[task.status.value]} only %}

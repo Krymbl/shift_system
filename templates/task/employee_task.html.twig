@@ -1,8 +1,14 @@
 {% set change = latest[task.id] ?? null %}
 {% set returned = task.status.value == 'in_progress' and change?.fromStatus?.value == 'submitted' %}
-<section class="border rounded-3 px-3 pb-3 mb-3{{ returned ? ' border-warning border-2' : '' }}">
-    <h2 class="h5 fw-semibold mt-4 mb-3">№ {{ task.id }} · {{ task.name }}</h2>
-    <p>{% include 'common/status.html.twig' with {status: task.status} only %} · {{ task.employeePaySnapshot|money }} ₽</p>
+<section class="border rounded-3 p-2 p-sm-3 mb-3 text-break{{ returned ? ' border-warning border-2' : '' }}">
+    <h2 class="h5 fw-semibold mb-2">{{ task.name }} <small class="fs-6 fw-normal text-body-secondary">№ {{ task.id }}</small></h2>
+    <p class="mb-2">
+        {% include 'common/status.html.twig' with {status: task.status, label: task.status.value == 'submitted' ? 'На проверке' : task.status.title} only %}
+        · Оплата за задачу: {{ task.employeePaySnapshot|money }} ₽
+    </p>
+    {% if task.status.value == 'submitted' and task.employeePaySnapshot > 0 %}
+        <p class="small text-body-secondary">Оплата будет начислена после принятия работы администратором</p>
+    {% endif %}
     {% if returned %}
         <div class="alert alert-warning py-2">
             <strong>Возвращена на доработку</strong>
@@ -19,6 +25,9 @@
             Заказ № {{ task.workOrder.id }}
             {% if object %} · Объект {{ object.identifier|default('№ ' ~ object.id) }}{% endif %}
         </p>
+        {% if object %}
+            {% include 'work_order/object_attributes.html.twig' with {object: object, compact: true} only %}
+        {% endif %}
     {% endif %}
     {% if task.description %}
         <p>{{ task.description }}</p>
@@ -26,7 +35,7 @@
     {% if task.taskChecklistItems is not empty %}
         <ol class="list-group list-group-numbered my-3">
             {% for item in task.taskChecklistItems %}
-                <li class="list-group-item py-3">
+                <li class="list-group-item px-2 py-2">
                     {{ item.text }} · {{ item.checked ? 'Выполнено' : 'Ожидает' }}
                     {% if task.status.value == 'in_progress' %}
                         {% set markAction = item.checked ? 'uncheck' : 'check' %}
@@ -48,7 +57,7 @@
                                 value="{{ change?.id ?? 0 }}"
                             >
                             <input class="item-input" type="hidden" name="item" value="{{ item.id }}">
-                            <button class="btn btn-sm btn-outline-primary">{{ item.checked ? 'Снять отметку' : 'Отметить' }}</button>
+                            <button class="btn btn-outline-primary">{{ item.checked ? 'Снять отметку' : 'Отметить' }}</button>
                         </form>
                     {% endif %}
                 </li>

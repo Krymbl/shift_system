@@ -1,3 +1,8 @@
+{% set route = app.request.attributes.get('_route') %}
+{% set current = route starts with 'admin_' ? route|split('_')|slice(0, 2)|join('_') ~ '_list' : route|split('_')|first ~ '_mine' %}
+{% if route starts with 'admin_ledger-entry_' %}
+    {% set current = app.request.pathInfo %}
+{% endif %}
 <nav class="navbar navbar-expand-xl shadow-sm" data-bs-theme="dark" aria-label="Основная навигация">
     <div class="container-xl">
         <a class="navbar-brand fw-semibold" href="{{ path('home') }}">Система смен</a>
@@ -6,31 +11,31 @@
             <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="mainMenu">
-            <div class="navbar-nav me-auto">
-                <a class="nav-link" href="{{ path('home') }}">Главная</a>
+            <div class="navbar-nav me-auto flex-wrap">
+                <a class="nav-link{{ route == 'home' ? ' active' : '' }}" href="{{ path('home') }}">Главная</a>
                 {% for section, links in sections %}
                     {% if section %}
                         <div class="nav-item dropdown">
-                            <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <button class="nav-link dropdown-toggle{{ current in links ? ' active' : '' }}" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                                 {{ section }}
                             </button>
                             <div class="dropdown-menu" data-bs-theme="light">
-                                {% for label, url in links %}
-                                    <a class="dropdown-item" href="{{ url }}">{{ label }}</a>
+                                {% for label, target in links %}
+                                    <a class="dropdown-item{{ current == target ? ' active' : '' }}" href="{{ target starts with '/' ? target : path(target) }}">{{ label }}</a>
                                 {% endfor %}
                             </div>
                         </div>
                     {% else %}
-                        {% for label, url in links %}
-                            <a class="nav-link" href="{{ url }}">{{ label }}</a>
+                        {% for label, target in links %}
+                            <a class="nav-link{{ current == target ? ' active' : '' }}" href="{{ path(target) }}">{{ label }}</a>
                         {% endfor %}
                     {% endif %}
                 {% endfor %}
             </div>
-            <div class="navbar-nav">
+            <div class="navbar-nav align-items-xl-center gap-2">
                 {% if workspace.available|length > 1 %}
                     <div class="nav-item dropdown">
-                        <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <button class="btn btn-sm btn-light dropdown-toggle fw-semibold text-nowrap" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                             {{ workspace.available[workspace.current] }}
                         </button>
                         <form class="dropdown-menu dropdown-menu-end" data-bs-theme="light" method="post" action="{{ path('workspace_switch') }}">
@@ -42,13 +47,15 @@
                             {% endfor %}
                         </form>
                     </div>
+                {% elseif workspace.current %}
+                    <span class="badge text-bg-light py-2">{{ workspace.available[workspace.current] }}</span>
                 {% endif %}
                 <div class="nav-item dropdown">
                     <button class="nav-link dropdown-toggle text-wrap text-break" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         {{ app.user.firstName }}
                     </button>
                     <div class="dropdown-menu dropdown-menu-end" data-bs-theme="light">
-                        <a class="dropdown-item" href="{{ path('profile_show') }}">Мой профиль</a>
+                        <a class="dropdown-item{{ route starts with 'profile_' ? ' active' : '' }}" href="{{ path('profile_show') }}">Мой профиль</a>
                         <div class="dropdown-divider"></div>
                         <form class="logout-form" method="post" action="{{ path('logout') }}">
                             <input class="csrf-token-input" type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">

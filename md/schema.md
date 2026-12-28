@@ -548,7 +548,8 @@ ALTER TABLE work_order_product ADD CONSTRAINT work_order_product_unit_price_chec
 | service_type_id | → service_type | нет | Пусто — разовая работа не из каталога. RESTRICT |
 | required_position_id | → position | нет | Рекомендуемая должность, по умолчанию из услуги. RESTRICT |
 | created_by_id | → users | да | RESTRICT |
-| deadline_at | timestamptz | нет | Дедлайн |
+| duration_minutes | int | нет | Время на выполнение в минутах, по умолчанию из услуги. Пусто — без ограничения |
+| deadline_at | timestamptz | нет | При назначении — время назначения плюс длительность. При снятии и повторном открытии сбрасывается |
 | created_at, updated_at | timestamptz | да | |
 
 ```sql
@@ -561,6 +562,7 @@ ALTER TABLE task ADD CONSTRAINT task_status_check
     CHECK (status IN ('new', 'assigned', 'in_progress', 'submitted', 'accepted', 'cancelled'));
 ALTER TABLE task ADD CONSTRAINT task_employee_pay_check CHECK (employee_pay_snapshot >= 0);
 ALTER TABLE task ADD CONSTRAINT task_client_price_check CHECK (client_price_snapshot >= 0);
+ALTER TABLE task ADD CONSTRAINT task_duration_minutes_check CHECK (duration_minutes > 0);
 
 -- смена соответствует статусу
 ALTER TABLE task ADD CONSTRAINT task_status_shift_check CHECK (

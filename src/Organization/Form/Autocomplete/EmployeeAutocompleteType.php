@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Organization\Form\Autocomplete;
 
-use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Common\Autocomplete\Type\AutocompleteType;
 use App\Identity\Entity\User;
 use App\Organization\Enum\Autocomplete\EmployeeSearchScope;
@@ -29,7 +28,6 @@ final class EmployeeAutocompleteType extends AbstractType
                 'scope' => EmployeeSearchScope::ACTIVE,
                 'route_parameters' => static fn (Options $options): array =>
                     ['scope' => $options['scope']->value],
-                'min_characters' => AutocompleteQueryDto::NAME_MIN_LENGTH,
                 'autocomplete_route' => 'api_employee_autocomplete',
                 'label_loader' => fn (Options $options): \Closure =>
                     fn (int $id): ?string => $this->service->getChoiceLabel(

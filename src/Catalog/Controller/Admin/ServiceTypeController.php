@@ -16,6 +16,7 @@ use App\Catalog\Exception\ServiceType\ServiceTypeNotFoundException;
 use App\Catalog\Form\Filter\ServiceTypeFilterType;
 use App\Catalog\Form\ServiceTypeSaveType;
 use App\Catalog\Service\ServiceTypeService;
+use App\Identity\Entity\User;
 use App\Organization\Exception\Position\PositionArchivedException;
 use App\Organization\Exception\Position\PositionNotFoundException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -24,6 +25,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 #[Route(path: '/admin/service-type', name: 'admin_service-type_')]
@@ -64,7 +66,7 @@ final class ServiceTypeController extends AbstractController
 
     /** @throws PositionNotFoundException */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
-    public function create(Request $request): Response
+    public function create(Request $request, #[CurrentUser] User $actor): Response
     {
         $dto = new ServiceTypeSaveDto();
         $form = $this->createForm(ServiceTypeSaveType::class, $dto);
@@ -72,7 +74,7 @@ final class ServiceTypeController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $serviceType = $this->service->create($dto);
+                $serviceType = $this->service->create($dto, $actor);
                 $this->addFlash('success', 'Услуга создана');
 
                 return $this->redirectToRoute('admin_service-type_show', ['id' => $serviceType->getId()]);
@@ -93,7 +95,7 @@ final class ServiceTypeController extends AbstractController
      * @throws ServiceTypeNotFoundException
      */
     #[Route(path: '/{id}/edit', name: 'edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function edit(int $id, Request $request): Response
+    public function edit(int $id, Request $request, #[CurrentUser] User $actor): Response
     {
         $serviceType = $this->service->getById($id, withChecklistItems: true);
         if ($serviceType->isArchived()) {
@@ -113,7 +115,7 @@ final class ServiceTypeController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->service->update($id, $dto);
+                $this->service->update($id, $dto, $actor);
                 $this->addFlash('success', 'Услуга изменена');
 
                 return $this->redirectToRoute('admin_service-type_show', ['id' => $id]);

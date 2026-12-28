@@ -10,6 +10,13 @@
             {% endif %}
             <h1 class="h3 fw-semibold mb-0">{{ block('title') }}</h1>
         </div>
+        {% if locations %}
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-primary" href="{{ path('admin_work-order_create', {locationId: locationId}) }}">Создать заказ-наряд</a>
+                <a class="btn btn-outline-primary" href="{{ path('admin_task_create', {locationId: locationId}) }}">Создать задачу</a>
+                <a class="btn btn-outline-secondary" href="{{ path('admin_client_create') }}">Создать клиента</a>
+            </div>
+        {% endif %}
         {% if locations|length > 1 %}
             <form class="d-flex gap-2 mw-100" method="get" action="{{ path('home') }}">
                 <select class="form-select" name="locationId" aria-label="Точка">
@@ -30,46 +37,26 @@
         {% set listParams = boardParams|merge({locationId: locationId}) %}
         {% set newParams = boardParams|merge({task_filter: {locationId: locationId, status: 'new'}}) %}
         {% include 'dashboard/statistics.html.twig' with {stats: {
-            'Открытые смены': {total: open.totalCount, url: '#employees'},
-            'Заявки': {total: requestCount, url: '#requests'},
+            'На смене': {total: open.totalCount, url: path('admin_shift_list', boardParams|merge({shift_filter: {locationId: locationId, status: 'open'}}))},
             'Свободны': {total: freeCount},
-            'Без исполнителя': {total: unassigned.totalCount, url: '#unassigned'},
-            'На проверке': {total: submitted.totalCount, url: '#submitted'},
+            'Заявки на смену': {total: requestCount, url: path('admin_shift_list', boardParams|merge({shift_filter: {locationId: locationId, status: 'requested'}}))},
+            'Без исполнителя': {total: unassigned.totalCount, url: path('admin_task_list', newParams)},
+            'На проверке': {total: submitted.totalCount, url: path('admin_task_list', boardParams|merge({task_filter: {locationId: locationId, status: 'submitted'}}))},
+            'Открытые заказы': {total: orderCount, url: path('admin_work-order_list', {work_order_filter: {locationId: locationId, status: 'open'}})},
         }} only %}
 
-        {% if requests %}
-            <section id="requests" class="mb-4">
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <h2 class="h5 mb-0">Заявки на открытие смены</h2>
-                    <a href="{{ path('admin_shift_list', boardParams|merge({shift_filter: {locationId: locationId, status: 'requested'}})) }}">Все заявки ({{ requestCount }})</a>
-                </div>
-                <ul class="list-group list-group-flush">
-                    {% for shift in requests %}
-                        {% set assignment = shift.employeeAssignment %}
-                        <li class="list-group-item px-0 py-2 d-flex flex-wrap gap-2 justify-content-between align-items-center">
-                            <div>
-                                <strong>{{ shift.employee.user.fullName }}</strong> · {{ shift.createdAt|date('d.m.Y H:i') }}
-                                <div class="small text-body-secondary">
-                                    {{ locations[locationId] }} · {{ assignment.department.name }} · {{ assignment.position.name }}
-                                </div>
-                            </div>
-                            <div>{% include 'shift/decision.html.twig' %}</div>
-                        </li>
-                    {% endfor %}
-                </ul>
-            </section>
-        {% endif %}
-
-        <div class="row g-4">
+        <div class="row g-3">
             <section id="employees" class="col-lg-7">
                 <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
                     <h2 class="h5 mb-0">На смене</h2>
-                    <a href="{{ path('admin_shift_list', boardParams|merge({shift_filter: {locationId: locationId, status: 'open'}})) }}">Все смены</a>
+                    {% if open.totalCount %}
+                        <a href="{{ path('admin_shift_list', boardParams|merge({shift_filter: {locationId: locationId, status: 'open'}})) }}">Все смены</a>
+                    {% endif %}
                 </div>
                 {% for row in board %}
                     {% set shift = row.shift %}
                     {% set assignment = shift.employeeAssignment %}
-                    <article class="border rounded-3 p-3 mb-3">
+                    <article class="border rounded-3 p-2 mb-2 text-break">
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                             <h3 class="h6 mb-0">
                                 <a href="{{ path('admin_employee_show', {id: shift.employee.id}) }}">{{ shift.employee.user.fullName }}</a>
@@ -83,10 +70,10 @@
                             {% endif %}
                         </div>
                         <div class="small text-body-secondary my-2">
-                            {{ locations[locationId] }} · {{ assignment.department.name }} · {{ assignment.position.name }}<br>
+                            {{ assignment.department.name }} · {{ assignment.position.name }}<br>
                             Смена № {{ shift.id }} · с {{ shift.openedAt|date('d.m.Y H:i') }}
                         </div>
-                        <div class="row row-cols-2 small mb-2">
+                        <div class="row row-cols-2 row-cols-xl-4 gx-2 small mb-2">
                             <div>Назначено <strong>{{ row.assigned }}</strong></div>
                             <div>В работе <strong>{{ row.inProgress }}</strong></div>
                             <div>На проверке <strong>{{ row.submitted }}</strong></div>
@@ -97,7 +84,7 @@
                                 <summary class="text-primary">Текущие задачи ({{ row.tasks|length }})</summary>
                                 <ul class="list-group list-group-flush">
                                     {% for task in row.tasks %}
-                                        <li class="list-group-item px-0">
+                                        <li class="list-group-item px-0{{ task.status.value == 'in_progress' ? ' fw-semibold' : '' }}">
                                             <a href="{{ path('admin_task_show', boardParams|merge({id: task.id})) }}">№ {{ task.id }} · {{ task.name }}</a>
                                             {% include 'common/status.html.twig' with {status: task.status} only %}
                                             {% include 'dashboard/task_details.html.twig' %}
@@ -112,7 +99,7 @@
                             {% endif %}
                             <a class="btn btn-sm btn-outline-secondary" href="{{ path('admin_shift_list', boardParams|merge({
                                 shift_filter: {locationId: locationId, status: 'open', employeeId: shift.employee.id}
-                            })) }}">К открытой смене сотрудника</a>
+                            })) }}">Перейти к смене</a>
                         </div>
                     </article>
                 {% else %}
@@ -121,6 +108,30 @@
                 {% include 'common/pagination.html.twig' with {page: open} %}
             </section>
             <div class="col-lg-5">
+                <section id="requests" class="mb-3">
+                {% if requests %}
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <h2 class="h5 mb-0">Заявки на открытие смены</h2>
+                        <a href="{{ path('admin_shift_list', boardParams|merge({shift_filter: {locationId: locationId, status: 'requested'}})) }}">Все заявки ({{ requestCount }})</a>
+                    </div>
+                    <ul class="list-group list-group-flush">
+                        {% for shift in requests %}
+                            {% set assignment = shift.employeeAssignment %}
+                            <li class="list-group-item px-0 py-2 d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                                <div>
+                                    <strong>{{ shift.employee.user.fullName }}</strong> · {{ shift.createdAt|date('d.m.Y H:i') }}
+                                    <div class="small text-body-secondary">
+                                        {{ assignment.department.name }} · {{ assignment.position.name }}
+                                    </div>
+                                </div>
+                                <div>{% include 'shift/decision.html.twig' %}</div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="small text-body-secondary mb-0">Нет заявок на смену</p>
+                {% endif %}
+                </section>
                 <section id="unassigned" class="mb-4">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                         <h2 class="h5 mb-0">Без исполнителя</h2>
@@ -132,7 +143,7 @@
                         {% for task in unassigned.items %}
                             <li class="list-group-item px-0">
                                 <strong>№ {{ task.id }} · {{ task.name }}</strong>
-                                <div class="small">{{ locations[locationId] }} · {{ task.requiredPosition?.name ?? 'Любая должность' }}</div>
+                                <div class="small">{{ task.requiredPosition?.name ?? 'Любая должность' }}</div>
                                 {% include 'dashboard/task_details.html.twig' %}
                                 <a href="{{ path('admin_task_show', boardParams|merge({id: task.id})) }}">{{ open.totalCount ? 'Назначить исполнителя' : 'Открыть задачу' }}</a>
                             </li>
@@ -157,6 +168,7 @@
                                     {{ task.shift.employee.user.fullName }}
                                     {% if change?.toStatus?.value == 'submitted' %} · {{ change.createdAt|date('d.m.Y H:i') }}{% endif %}
                                 </div>
+                                {% include 'dashboard/task_details.html.twig' %}
                                 <a href="{{ path('admin_task_show', boardParams|merge({id: task.id})) }}">Проверить задачу</a>
                             </li>
                         {% else %}

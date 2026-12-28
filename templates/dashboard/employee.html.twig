@@ -6,6 +6,11 @@
     {% set listParams = {from: 'home'} %}
     {% if shift is null %}
         <h1 class="h3 fw-semibold mb-3">Нет открытой смены</h1>
+        {% if previousStatus?.value == 'rejected' %}
+            <p class="alert alert-warning py-2">Последняя заявка отклонена. Если нужно, уточните причину у администратора.</p>
+        {% elseif previousStatus?.value in ['closed', 'forced_closed'] %}
+            <p class="small text-body-secondary">Предыдущая смена закрыта{{ previousStatus.value == 'forced_closed' ? ' принудительно' : '' }}.</p>
+        {% endif %}
         {% if assignments %}
             <p>Выберите назначение для начала работы.</p>
             <ul class="list-group list-group-flush">
@@ -32,6 +37,8 @@
             <p>Заявка подана {{ shift.createdAt|date('d.m.Y H:i') }}</p>
             {% include 'shift/withdraw.html.twig' %}
         {% else %}
+            {% include 'common/status.html.twig' with {status: shift.status} only %}
+            {% if shift.hourlyRate is not null %}Ставка · {{ shift.hourlyRate|money }} ₽/ч{% endif %}
             {% if shift.openedAt %}
                 <p class="text-body-secondary">
                     Начало {{ shift.openedAt|date('d.m.Y H:i') }} · {{ durationMinutes // 60 }} ч {{ durationMinutes % 60 }} мин
@@ -50,19 +57,28 @@
                     </div>
                 {% endfor %}
             </dl>
-            {% if tasks is empty and accepted is empty %}
-                <p class="mb-0">На данный момент у вас нет назначенных задач</p>
+            {% if tasks is empty %}
+                <p class="text-body-secondary">
+                    {% if submitted %}
+                        Все текущие задачи сданы на проверку
+                    {% elseif counts.accepted %}
+                        Все задачи смены выполнены
+                    {% else %}
+                        Сейчас у вас нет назначенных задач
+                    {% endif %}
+                </p>
             {% endif %}
             {% for task in tasks %}
                 {% include 'task/employee_task.html.twig' with {showOrder: true} %}
             {% endfor %}
-            {% if accepted %}
-                <details>
-                    <summary class="text-primary mb-3">Принятые задачи ({{ counts.accepted }})</summary>
-                    {% for task in accepted %}
-                        {% include 'task/employee_task.html.twig' with {showOrder: true} %}
-                    {% endfor %}
-                </details>
+            {% if submitted %}
+                <h2 class="h5 mt-3">На проверке ({{ counts.submitted }})</h2>
+                {% for task in submitted %}
+                    {% include 'task/employee_task.html.twig' with {showOrder: true} %}
+                {% endfor %}
+            {% endif %}
+            {% if counts.accepted %}
+                <a href="{{ path('task_mine', {task_filter: {status: 'accepted'}}) }}">История принятых задач</a>
             {% endif %}
         {% endif %}
     {% endif %}

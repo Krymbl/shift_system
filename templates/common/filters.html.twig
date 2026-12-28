@@ -17,7 +17,7 @@
     {% endif %}
 </div>
 <div id="listFilters" class="collapse d-md-block{{ expanded ? ' show' : '' }}">
-    {{ form_start(form, {attr: {class: form.vars.attr.class|default('') ~ ' filter-form row g-3 align-items-end mb-4'}}) }}
+    {{ form_start(form, {attr: {class: form.vars.attr.class|default('') ~ ' filter-form row gx-3 gy-2 align-items-end bg-body-tertiary border rounded-3 mx-0 mt-0 px-1 pb-2 mb-3'}}) }}
         {{ form_errors(form) }}
         {% for name, value in filterParams|default({}) %}
             <input type="hidden" name="{{ name }}" value="{{ value }}">
@@ -28,8 +28,8 @@
             {% endif %}
         {% endfor %}
         <div class="col-auto d-flex flex-wrap gap-2">
-            <button class="btn btn-primary" type="submit">Применить</button>
-            <a class="btn btn-outline-secondary{{ showReset ? ' d-none d-md-inline-block' : '' }}" href="{{ resetUrl }}">Сбросить</a>
+            <button class="btn btn-outline-primary" type="submit">Применить</button>
+            <a class="btn btn-outline-secondary d-none d-md-inline-block" href="{{ resetUrl }}">Сбросить</a>
         </div>
         {% if form.sort is defined %}
             <details class="col-12"{{ sortOpen ? ' open' : '' }}>

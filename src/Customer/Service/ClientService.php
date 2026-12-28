@@ -154,12 +154,15 @@ final readonly class ClientService
     public function getPage(int $page, ClientFilterDto $filters): WindowPage
     {
         $result = $this->repository->findPage($page, $filters);
+        $counts = $this->repository->countActiveObjectsByClient($result->getItems());
+        $clients = [];
+        foreach ($result->getItems() as $client) {
+            $dto = ClientDto::fromClient($client);
+            $dto->activeObjectCount = (int) ($counts[$dto->id] ?? 0);
+            $clients[] = $dto;
+        }
 
-        return new WindowPage(
-            array_map(ClientDto::fromClient(...), $result->getItems()),
-            $result->getTotalCount(),
-            $result->getWindow(),
-        );
+        return new WindowPage($clients, $result->getTotalCount(), $result->getWindow());
     }
 
     private function mapUniqueViolation(
