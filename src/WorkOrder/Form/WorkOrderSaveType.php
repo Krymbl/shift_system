@@ -6,11 +6,15 @@ namespace App\WorkOrder\Form;
 
 use App\Customer\Form\Autocomplete\ClientAutocompleteType;
 use App\Organization\Form\Autocomplete\LocationAutocompleteType;
+use App\Task\Form\TaskSaveType;
+use App\WorkOrder\Dto\WorkOrderProductSaveDto;
 use App\WorkOrder\Dto\WorkOrderSaveDto;
 use App\WorkOrder\Form\Autocomplete\WorkObjectAutocompleteType;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 final class WorkOrderSaveType extends AbstractType
@@ -61,6 +65,28 @@ final class WorkOrderSaveType extends AbstractType
                     ],
                     'required' => false,
                 ]);
+
+            $collection = [
+                'allow_add' => true,
+                'allow_delete' => true,
+                'entry_options' => ['mode' => 'order', 'label' => false],
+            ];
+            $product = new WorkOrderProductSaveDto();
+            $product->quantity = '1';
+            $builder
+                ->add('tasks', CollectionType::class, [
+                    ...$collection,
+                    'entry_type' => TaskSaveType::class,
+                    'prototype_name' => '__task__',
+                    'label' => 'Работы',
+                ])
+                ->add('products', CollectionType::class, [
+                    ...$collection,
+                    'entry_type' => WorkOrderProductSaveType::class,
+                    'prototype_name' => '__product__',
+                    'prototype_data' => $product,
+                    'label' => 'Товары',
+                ]);
         }
 
         $builder->add('note', TextType::class, [
@@ -78,6 +104,8 @@ final class WorkOrderSaveType extends AbstractType
                 'attr' => ['class' => 'work-order-save-form'],
                 'data_class' => WorkOrderSaveDto::class,
                 'mode' => 'create',
+                'validation_groups' => static fn (Options $options): array =>
+                    $options['mode'] === 'create' ? ['Default', 'order'] : ['Default'],
                 'location_ids' => [],
             ])
             ->setAllowedTypes('location_ids', ['null', 'int[]'])

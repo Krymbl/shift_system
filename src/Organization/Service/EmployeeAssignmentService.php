@@ -39,6 +39,7 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\Pagination\WindowPage;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -53,6 +54,7 @@ final readonly class EmployeeAssignmentService
         private ShiftService $shiftService,
         private EmployeeAssignmentRepository $repository,
         private EntityManagerInterface $entityManager,
+        private LoggerInterface $auditLogger,
         private EmployeeService $employeeService,
         private EmployeeManagementPolicy $employeePolicy,
         private PositionService $positionService,
@@ -77,7 +79,7 @@ final readonly class EmployeeAssignmentService
     public function create(EmployeeAssignmentSaveDto $dto, User $actor): EmployeeAssignment
     {
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($dto, $actor): EmployeeAssignment {
+            $assignment = $this->entityManager->wrapInTransaction(function () use ($dto, $actor): EmployeeAssignment {
                 $relations = $this->loadAndValidateRelations(
                     $dto->employeeId,
                     $dto->positionId,
@@ -88,6 +90,10 @@ final readonly class EmployeeAssignmentService
 
                 return $this->createAssignment(...$relations, hourlyRate: $dto->hourlyRate);
             });
+
+            $this->logHourlyRate($actor, $assignment->getId(), $assignment->getHourlyRate());
+
+            return $assignment;
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
@@ -99,7 +105,6 @@ final readonly class EmployeeAssignmentService
      */
     private function lockAssignment(int $id): EmployeeAssignment
     {
-        // Как при увольнении, сначала блокируем сотрудника и его учётную запись.
         $assignment = $this->getById($id);
         $this->employeeService->getById(
             $assignment->getEmployee()->getId(),
@@ -152,12 +157,29 @@ final readonly class EmployeeAssignmentService
      */
     public function update(int $id, EmployeeAssignmentSaveDto $dto, User $actor): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($id, $dto, $actor): void {
+        $previousRate = $this->entityManager->wrapInTransaction(function () use ($id, $dto, $actor): int {
             $assignment = $this->lockAssignment($id);
             $this->ensureCanManageAssignments($actor, $assignment->getEmployee());
             $this->ensureNotEnded($assignment);
+            $previousRate = $assignment->getHourlyRate();
             $assignment->setHourlyRate($dto->hourlyRate);
+
+            return $previousRate;
         });
+
+        if ($previousRate !== $dto->hourlyRate) {
+            $this->logHourlyRate($actor, $id, $dto->hourlyRate, $previousRate);
+        }
+    }
+
+    private function logHourlyRate(User $actor, int $id, int $rate, ?int $previousRate = null): void
+    {
+        $this->auditLogger->info('Установлена почасовая ставка', [
+            'actorId' => $actor->getId(),
+            'assignmentId' => $id,
+            'previousRate' => $previousRate,
+            'hourlyRate' => $rate,
+        ]);
     }
 
     /**
@@ -378,18 +400,24 @@ final readonly class EmployeeAssignmentService
     }
 
     /** @return list<int>|null null означает доступ ко всем точкам. */
-    public function getAccessibleLocationIds(User $user): ?array
+    public function getAccessibleLocationIds(User $user, ?int $locationId = null): ?array
     {
         if ($user->isDeactivated()) {
             return [];
         }
         if ($user->isSuperAdmin()) {
-            return null;
+            return $locationId === null ? null : [$locationId];
+        }
+        if (!$user->isAdmin()) {
+            return [];
         }
 
-        return $user->isAdmin()
-            ? $this->getActiveLocationIdsByUser($user)
-            : [];
+        $ids = $this->getActiveLocationIdsByUser($user);
+        if ($locationId === null) {
+            return $ids;
+        }
+
+        return in_array($locationId, $ids, true) ? [$locationId] : [];
     }
 
     /** @return list<int> */
@@ -423,7 +451,7 @@ final readonly class EmployeeAssignmentService
     public function transfer(int $id, EmployeeAssignmentSaveDto $dto, User $actor): EmployeeAssignment
     {
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($id, $dto, $actor): EmployeeAssignment {
+            $assignment = $this->entityManager->wrapInTransaction(function () use ($id, $dto, $actor): EmployeeAssignment {
                 $current = $this->getById($id);
                 $relations = $this->loadAndValidateRelations(
                     $current->getEmployee()->getId(),
@@ -446,6 +474,10 @@ final readonly class EmployeeAssignmentService
 
                 return $this->createAssignment(...$relations, hourlyRate: $dto->hourlyRate);
             });
+
+            $this->logHourlyRate($actor, $assignment->getId(), $assignment->getHourlyRate());
+
+            return $assignment;
         } catch (UniqueConstraintViolationException $e) {
             throw $this->mapUniqueViolation($e);
         }
@@ -481,5 +513,35 @@ final readonly class EmployeeAssignmentService
         $exception = UniqueViolationMapper::map($e, self::UNIQUE_EXCEPTIONS);
 
         return $exception;
+    }
+
+    public function countEmployeesAtLocation(Location $location): int
+    {
+        return $this->repository->countEmployeesAtLocation($location);
+    }
+
+    /**
+     * @param list<Employee> $employees
+     * @return array<int, array{locationName: string, positionName: string, shiftId: ?int, count: int}>
+     */
+    public function getActiveSummariesByEmployee(array $employees, User $actor, ?int $locationId = null): array
+    {
+        if ($employees === []) {
+            return [];
+        }
+
+        $locationIds = $this->getAccessibleLocationIds($actor, $locationId);
+        $rows = $this->repository->findActiveSummaries($employees, $locationIds);
+        $summaries = [];
+        foreach ($rows as $row) {
+            $id = $row['employeeId'];
+            $count = ($summaries[$id]['count'] ?? 0) + 1;
+            if ($count === 1 || $row['shiftId'] !== null) {
+                $summaries[$id] = $row;
+            }
+            $summaries[$id]['count'] = $count;
+        }
+
+        return $summaries;
     }
 }

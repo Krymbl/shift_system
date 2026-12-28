@@ -16,20 +16,20 @@ final readonly class WorkObjectAutocompleteService
     }
 
     /** @return list<array{value: string, text: string, clientId: string, clientName: string}> */
-    public function search(AutocompleteQueryDto $criteria): array
+    public function search(AutocompleteQueryDto $criteria, bool $includeInactive): array
     {
         if (!$criteria->isValid()) {
             return [];
         }
 
-        $rows = $this->repository->findForAutocomplete($criteria);
+        $rows = $this->repository->findForAutocomplete($criteria, $includeInactive);
 
         return array_map($this->formatChoice(...), $rows);
     }
 
-    public function getChoiceLabel(int $id): ?string
+    public function getChoiceLabel(int $id, bool $includeInactive): ?string
     {
-        $row = $this->repository->findForAutocompleteById($id);
+        $row = $this->repository->findForAutocompleteById($id, $includeInactive);
 
         return $row === null ? null : $this->formatChoice($row)['text'];
     }

@@ -8,6 +8,7 @@ use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
 use App\Common\Util\Normalizer;
+use App\Identity\Entity\User;
 use App\WorkOrder\Dto\Filter\WorkObjectFilterDto;
 use App\WorkOrder\Entity\WorkObject;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -26,7 +27,14 @@ final class WorkObjectRepository extends ServiceEntityRepository
     use RepositoryQueryTrait;
 
     private const array SEARCH_FIELDS = ['wob.identifier', 'u.lastName', 'u.firstName', 'u.patronymic'];
-    private const array AUTOCOMPLETE_FIELDS = ['wob.id', 'c.id AS clientId', 'wob.identifier', 'u.lastName', 'u.firstName', 'u.patronymic'];
+    private const array AUTOCOMPLETE_FIELDS = [
+        'wob.id',
+        'c.id AS clientId',
+        'wob.identifier',
+        'u.lastName',
+        'u.firstName',
+        'u.patronymic'
+    ];
 
     public function __construct(ManagerRegistry $registry)
     {
@@ -57,6 +65,34 @@ final class WorkObjectRepository extends ServiceEntityRepository
         if ($flush) {
             $this->getEntityManager()->flush();
         }
+    }
+
+    private function createUserQueryBuilder(User $user): QueryBuilder
+    {
+        return $this->createQueryBuilder('wob')
+            ->join('wob.client', 'c')
+            ->where('c.user = :user')
+            ->setParameter('user', $user);
+    }
+
+    /** @return list<WorkObject> */
+    public function findActiveByUser(User $user): array
+    {
+        return $this->createUserQueryBuilder($user)
+            ->andWhere('wob.archivedAt IS NULL')
+            ->orderBy('wob.identifier')
+            ->addOrderBy('wob.id')
+            ->getQuery()
+            ->getResult();
+    }
+
+    public function findByIdForUser(int $id, User $user): ?WorkObject
+    {
+        return $this->createUserQueryBuilder($user)
+            ->andWhere('wob.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult();
     }
 
     private function createListQueryBuilder(): QueryBuilder
@@ -107,28 +143,28 @@ final class WorkObjectRepository extends ServiceEntityRepository
     }
 
     /** @return list<array<string, mixed>> */
-    public function findForAutocomplete(AutocompleteQueryDto $criteria): array
+    public function findForAutocomplete(AutocompleteQueryDto $criteria, bool $includeInactive): array
     {
-        $query = $this->createAutocompleteQueryBuilder();
+        $query = $this->createAutocompleteQueryBuilder($includeInactive);
         $this->applyObjectSearch($query, $criteria->search);
 
         return $this->autocompleteResults($query, $criteria);
     }
 
     /** @return array<string, mixed>|null */
-    public function findForAutocompleteById(int $id): ?array
+    public function findForAutocompleteById(int $id, bool $includeInactive): ?array
     {
-        return $this->createAutocompleteQueryBuilder()
+        return $this->createAutocompleteQueryBuilder($includeInactive)
             ->andWhere('wob.id = :id')
             ->setParameter('id', $id)
             ->getQuery()
             ->getOneOrNullResult();
     }
 
-    private function createAutocompleteQueryBuilder(): QueryBuilder
+    private function createAutocompleteQueryBuilder(bool $includeInactive): QueryBuilder
     {
-        return $this->createListQueryBuilder()
-            ->select(...self::AUTOCOMPLETE_FIELDS)
-            ->andWhere('wob.archivedAt IS NULL');
+        $query = $this->createListQueryBuilder()->select(...self::AUTOCOMPLETE_FIELDS);
+
+        return $includeInactive ? $query : $query->andWhere('wob.archivedAt IS NULL');
     }
 }

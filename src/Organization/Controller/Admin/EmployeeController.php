@@ -15,6 +15,7 @@ use App\Identity\Voter\UserVoter;
 use App\Organization\Dto\EmployeeDto;
 use App\Organization\Dto\EmployeeLinkDto;
 use App\Organization\Dto\EmployeeSaveDto;
+use App\Organization\Dto\Filter\EmployeeAssignmentFilterDto;
 use App\Organization\Dto\Filter\EmployeeFilterDto;
 use App\Organization\Exception\EmployeeAssignment\EmployeeAssignmentDateException;
 use App\Organization\Exception\Employee\EmployeeAlreadyExistsException;
@@ -29,8 +30,13 @@ use App\Organization\Exception\Employee\EmployeeReinstatementNotAllowedException
 use App\Organization\Form\EmployeeLinkType;
 use App\Organization\Form\EmployeeSaveType;
 use App\Organization\Form\Filter\EmployeeFilterType;
+use App\Organization\Service\EmployeeAssignmentService;
 use App\Organization\Service\EmployeeService;
 use App\Organization\Voter\EmployeeVoter;
+use App\Payroll\Voter\LedgerEntryVoter;
+use App\Shift\Enum\ShiftStatus;
+use App\Shift\Service\ShiftService;
+use App\Task\Service\TaskService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
@@ -74,7 +80,10 @@ final class EmployeeController extends AbstractController
 
         try {
             $this->service->setAdministrator($id, $action === 'grant', $actor);
-            $this->addFlash('success', $action === 'grant' ? 'Права администратора выданы' : 'Права администратора сняты');
+            $this->addFlash(
+                'success',
+                $action === 'grant' ? 'Права администратора выданы' : 'Права администратора сняты'
+            );
         } catch (EmployeeFiredException | UserDeactivatedException $e) {
             $this->addFlash('error', $e->getMessage());
         }
@@ -86,12 +95,32 @@ final class EmployeeController extends AbstractController
      * @throws EmployeeNotFoundException
      */
     #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(int $id): Response
-    {
+    public function show(
+        int $id,
+        #[CurrentUser] User $user,
+        EmployeeAssignmentService $assignmentService,
+        ShiftService $shiftService,
+        TaskService $taskService,
+    ): Response {
         $employee = $this->service->getById($id, withUser: true);
         $account = $employee->getUser();
 
+        $locationIds = $assignmentService->getAccessibleLocationIds($user);
+        $filters = new EmployeeAssignmentFilterDto();
+        $filters->employeeId = $id;
+        $filters->active = true;
+        $shift = $shiftService->getActiveByUser($account, $locationIds);
+
         return $this->render('organization/admin/employee/show.html.twig', [
+            'assignments' => $assignmentService->getPageByLocationIds($locationIds, 1, $filters)->getItems(),
+            'shift' => $shift,
+            'hasShifts' => $shift !== null || $shiftService->hasHistoryByUser($account, $locationIds),
+            'tasks' => $shift?->getStatus() === ShiftStatus::OPEN
+                ? $taskService->getUnfinishedByShift($shift, limit: 5)
+                : [],
+            'canAssign' => $locationIds !== [] && !$employee->isFired()
+                && $this->isGranted(EmployeeVoter::MANAGE_ASSIGNMENTS, $employee),
+            'canCorrect' => $this->isGranted(LedgerEntryVoter::CREATE_FOR_EMPLOYEE, $employee),
             'employee' => EmployeeDto::fromEmployee($employee),
             'userId' => $account->getId(),
             'firstLoginPending' => $account->isFirstLoginPending(),
@@ -106,15 +135,26 @@ final class EmployeeController extends AbstractController
     }
 
     #[Route(path: '/', name: 'list', methods: ['GET'])]
-    public function list(Request $request): Response
-    {
+    public function list(
+        Request $request,
+        #[CurrentUser] User $user,
+        EmployeeAssignmentService $assignmentService,
+    ): Response {
         $filters = new EmployeeFilterDto();
-        $form = $this->createForm(EmployeeFilterType::class, $filters);
+        $form = $this->createForm(EmployeeFilterType::class, $filters, [
+            'super_admin' => $user->isSuperAdmin(),
+        ]);
         $form->handleRequest($request);
 
         $parameters = ['form' => $form];
         if (!$form->isSubmitted() || $form->isValid()) {
-            $parameters['page'] = $this->service->getPage($request->query->getInt('page', 1), $filters);
+            $page = $this->service->getPage($request->query->getInt('page', 1), $filters);
+            $parameters['page'] = $page;
+            $parameters['summaries'] = $assignmentService->getActiveSummariesByEmployee(
+                $page->getItems(),
+                $user,
+                $filters->locationId,
+            );
         }
 
         return $this->render('organization/admin/employee/list.html.twig', $parameters);

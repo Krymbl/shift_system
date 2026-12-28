@@ -134,6 +134,23 @@ final readonly class PositionService
     }
 
     /**
+     * @param int[] $ids
+     * @return array<int, Position>
+     * @throws PositionNotFoundException
+     * @throws PositionArchivedException
+     */
+    public function getActiveByIdsForRead(array $ids): array
+    {
+        /** @var array<Position> $items */
+        $items = $this->repository->findByIdsForRead($ids);
+        foreach ($ids as $id) {
+            $this->ensureNotArchived($items[$id] ?? throw new PositionNotFoundException());
+        }
+
+        return $items;
+    }
+
+    /**
      * @throws PositionArchivedException
      */
     public function ensureNotArchived(Position $position): void

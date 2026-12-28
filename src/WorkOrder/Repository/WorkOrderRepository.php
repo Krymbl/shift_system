@@ -7,9 +7,11 @@ namespace App\WorkOrder\Repository;
 use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
+use App\Customer\Entity\Client;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Location;
 use App\WorkOrder\Dto\Filter\WorkOrderFilterDto;
+use App\WorkOrder\Entity\WorkObject;
 use App\WorkOrder\Entity\WorkOrder;
 use App\WorkOrder\Enum\WorkOrderStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -51,8 +53,17 @@ final class WorkOrderRepository extends ServiceEntityRepository
 
         if ($user !== null) {
             $query->innerJoin('wo.client', 'c')
+                ->leftJoin('wo.workObject', 'wob')
+                ->addSelect('wob')
                 ->andWhere('c.user = :user')
                 ->setParameter('user', $user);
+        } else {
+            $query->leftJoin('wo.client', 'c')
+                ->leftJoin('c.user', 'u')
+                ->leftJoin('wo.workObject', 'wob')
+                ->join('wo.createdBy', 'creator')
+                ->leftJoin('wo.closedBy', 'closer')
+                ->addSelect('c', 'u', 'wob', 'creator', 'closer');
         }
 
         return $query->getQuery()
@@ -66,29 +77,61 @@ final class WorkOrderRepository extends ServiceEntityRepository
             return $this->emptyPage();
         }
 
-        $query = $this->createQueryBuilder('wo')
-            ->leftJoin('wo.location', 'l')
-            ->addSelect('l')
-            ->orderBy('wo.id', 'DESC');
-        if ($locationIds !== null) {
-            $query->andWhere('l.id IN (:locationIds)')
-                ->setParameter('locationIds', $locationIds);
-        }
-
+        $query = $this->createListQueryBuilder($locationIds)
+            ->leftJoin('wo.client', 'c')
+            ->leftJoin('c.user', 'u')
+            ->leftJoin('wo.workObject', 'obj')
+            ->addSelect('c', 'u', 'obj');
         $this->applyFilters($query, $filters);
 
         return $this->paginate($query, $page);
     }
 
-    public function findPageByUser(User $user, int $page, WorkOrderFilterDto $filters): WindowPage
+    private function createUserQueryBuilder(User $user): QueryBuilder
     {
-        $query = $this->createQueryBuilder('wo')
+        return $this->createQueryBuilder('wo')
             ->join('wo.client', 'c')
             ->join('wo.location', 'l')
             ->addSelect('l')
             ->where('c.user = :user')
             ->setParameter('user', $user)
             ->orderBy('wo.id', 'DESC');
+    }
+
+    public function hasOrdersByUser(User $user): bool
+    {
+        return $this->createUserQueryBuilder($user)
+            ->select('wo.id')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult() !== null;
+    }
+
+    /** @return list<WorkOrder> */
+    public function findOpenByUser(User $user): array
+    {
+        return $this->createUserQueryBuilder($user)
+            ->leftJoin('wo.workObject', 'wob')
+            ->addSelect('wob')
+            ->andWhere('wo.status = :status')
+            ->setParameter('status', WorkOrderStatus::OPEN)
+            ->getQuery()
+            ->getResult();
+    }
+
+    public function findPageByUser(
+        User $user,
+        int $page,
+        WorkOrderFilterDto $filters,
+        ?WorkObject $object = null,
+    ): WindowPage {
+        $query = $this->createUserQueryBuilder($user)
+            ->leftJoin('wo.workObject', 'obj')
+            ->addSelect('obj');
+        if ($object !== null) {
+            $query->andWhere('wo.workObject = :object')
+                ->setParameter('object', $object);
+        }
 
         $this->applyFilters($query, $filters);
 
@@ -109,11 +152,29 @@ final class WorkOrderRepository extends ServiceEntityRepository
     }
 
     /** @param list<int>|null $locationIds */
+    public function findOpenById(int $id, ?array $locationIds): ?WorkOrder
+    {
+        return $this->createOpenListQueryBuilder($locationIds)
+            ->andWhere('wo.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /** @param list<int>|null $locationIds */
     private function createOpenListQueryBuilder(?array $locationIds): QueryBuilder
     {
+        return $this->createListQueryBuilder($locationIds)
+            ->andWhere('wo.status = :status')
+            ->setParameter('status', WorkOrderStatus::OPEN);
+    }
+
+    /** @param list<int>|null $locationIds */
+    private function createListQueryBuilder(?array $locationIds): QueryBuilder
+    {
         $query = $this->createQueryBuilder('wo')
-            ->where('wo.status = :status')
-            ->setParameter('status', WorkOrderStatus::OPEN)
+            ->join('wo.location', 'l')
+            ->addSelect('l')
             ->orderBy('wo.id', 'DESC');
 
         if ($locationIds === []) {
@@ -130,6 +191,16 @@ final class WorkOrderRepository extends ServiceEntityRepository
 
     private function applyFilters(QueryBuilder $query, WorkOrderFilterDto $filters): void
     {
+        if ($filters->locationId !== null) {
+            $query->andWhere('wo.location = :locationId')
+                ->setParameter('locationId', $filters->locationId);
+        }
+
+        if ($filters->workObjectId !== null) {
+            $query->andWhere('wo.workObject = :workObjectId')
+                ->setParameter('workObjectId', $filters->workObjectId);
+        }
+
         if ($filters->clientId !== null) {
             $query->andWhere('wo.client = :clientId')
                 ->setParameter('clientId', $filters->clientId);
@@ -171,10 +242,43 @@ final class WorkOrderRepository extends ServiceEntityRepository
     private function createAutocompleteQueryBuilder(?array $locationIds): QueryBuilder
     {
         $query = $this->createOpenListQueryBuilder($locationIds)
-            ->join('wo.location', 'l')
             ->leftJoin('wo.client', 'c')
             ->leftJoin('c.user', 'u');
 
         return $query->select(...self::AUTOCOMPLETE_FIELDS);
+    }
+
+    /**
+     * @param list<int>|null $locationIds
+     * @return list<WorkOrder>
+     */
+    public function findRecentBySubject(Client|WorkObject $subject, ?array $locationIds, bool $open, int $limit): array
+    {
+        if ($locationIds === []) {
+            return [];
+        }
+
+        return $this->createListQueryBuilder($locationIds)
+            ->andWhere($open ? 'wo.status = :status' : 'wo.status <> :status')
+            ->setParameter('status', WorkOrderStatus::OPEN)
+            ->andWhere($subject instanceof Client ? 'wo.client = :subject' : 'wo.workObject = :subject')
+            ->setParameter('subject', $subject)
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /** @return array<int, int> */
+    public function countOpenByLocation(): array
+    {
+        $rows = $this->createQueryBuilder('wo')
+            ->select('IDENTITY(wo.location) AS locationId', 'COUNT(wo.id) AS orderCount')
+            ->where('wo.status = :status')
+            ->setParameter('status', WorkOrderStatus::OPEN)
+            ->groupBy('wo.location')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_column($rows, 'orderCount', 'locationId');
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Organization\Controller\Admin;
 
 use App\Identity\Entity\User;
+use App\Organization\Dto\Filter\DepartmentFilterDto;
 use App\Organization\Dto\Filter\LocationFilterDto;
 use App\Organization\Dto\LocationSaveDto;
 use App\Organization\Exception\Department\DepartmentClosureException;
@@ -18,9 +19,13 @@ use App\Organization\Exception\Location\LocationNameAlreadyTakenException;
 use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Form\Filter\LocationFilterType;
 use App\Organization\Form\LocationSaveType;
+use App\Organization\Service\DepartmentService;
 use App\Organization\Service\EmployeeAssignmentService;
 use App\Organization\Service\LocationService;
 use App\Organization\Voter\LocationVoter;
+use App\Shift\Service\ShiftService;
+use App\Task\Service\TaskService;
+use App\WorkOrder\Service\WorkOrderService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
@@ -44,12 +49,25 @@ final class LocationController extends AbstractController
      * @throws LocationNotFoundException
      */
     #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(int $id): Response
-    {
+    public function show(
+        int $id,
+        DepartmentService $departmentService,
+        ShiftService $shiftService,
+        TaskService $taskService,
+        WorkOrderService $workOrderService,
+    ): Response {
         $location = $this->service->getById($id);
         $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $location);
 
+        $filters = new DepartmentFilterDto();
+        $filters->active = true;
+
         return $this->render('organization/admin/location/show.html.twig', [
+            'departments' => $departmentService->getPageByLocationIds([$id], 1, $filters)->getItems(),
+            'employeeCount' => $this->employeeAssignmentService->countEmployeesAtLocation($location),
+            'shiftCount' => $shiftService->countOpenAtLocation($location),
+            'orderCount' => $workOrderService->countOpenAtLocation($location),
+            'taskCount' => $taskService->countUnfinishedAtLocation($location),
             'location' => $location,
         ]);
     }
@@ -65,7 +83,7 @@ final class LocationController extends AbstractController
         ]);
         $form->handleRequest($request);
 
-        $parameters = ['form' => $form];
+        $parameters = ['form' => $form, 'hasLocations' => $locationIds !== []];
         if (!$form->isSubmitted() || $form->isValid()) {
             $parameters['page'] = $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1), $filters);
         }

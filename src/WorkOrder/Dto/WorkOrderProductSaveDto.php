@@ -19,17 +19,22 @@ final class WorkOrderProductSaveDto
         set => $value === null ? null : str_replace(',', '.', trim($value));
     }
 
-    #[NotNull(message: 'Выберите заказ')]
+    #[NotNull(message: 'Выберите заказ', groups: ['create', 'edit'])]
     public ?int $workOrderId = null;
 
     #[NotNull(message: 'Выберите товар')]
     public ?int $productId = null;
+    public ?string $expectedPrice = null;
+    public ?string $originalQuantity = null;
     public ?string $productLabel = null;
 
     public static function fromWorkOrderProduct(WorkOrderProduct $workOrderProduct): self
     {
         $dto = new self();
-        $dto->quantity = $workOrderProduct->getQuantity();
+        $dto->originalQuantity = $workOrderProduct->getQuantity();
+        $dto->quantity = str_contains($dto->originalQuantity, '.')
+            ? rtrim(rtrim($dto->originalQuantity, '0'), '.')
+            : $dto->originalQuantity;
         $dto->workOrderId = $workOrderProduct->getWorkOrder()->getId();
         $product = $workOrderProduct->getProduct();
         $dto->productId = $product->getId();

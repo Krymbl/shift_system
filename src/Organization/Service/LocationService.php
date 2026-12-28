@@ -148,6 +148,15 @@ final readonly class LocationService
         return $this->repository->find($id, $lockMode) ?? throw new LocationNotFoundException();
     }
 
+    /**
+     * @param list<int>|null $locationIds
+     * @return array<int, string>
+     */
+    public function getOpenNamesByLocationIds(?array $locationIds): array
+    {
+        return $this->repository->findOpenNamesByLocationIds($locationIds);
+    }
+
     /** @param list<int>|null $locationIds */
     public function getPageByLocationIds(?array $locationIds, int $page, LocationFilterDto $filters): WindowPage
     {

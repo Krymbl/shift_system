@@ -7,6 +7,7 @@ namespace App\Organization\Controller\Admin;
 use App\Identity\Entity\User;
 use App\Organization\Dto\DepartmentSaveDto;
 use App\Organization\Dto\Filter\DepartmentFilterDto;
+use App\Organization\Dto\Filter\EmployeeAssignmentFilterDto;
 use App\Organization\Exception\Department\DepartmentAlreadyClosedException;
 use App\Organization\Exception\Department\DepartmentAlreadyOpenException;
 use App\Organization\Exception\Department\DepartmentClosedException;
@@ -51,7 +52,14 @@ final class DepartmentController extends AbstractController
         $department = $this->service->getById($id, withLocation: true);
         $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $department->getLocation());
 
+        $filters = new EmployeeAssignmentFilterDto();
+        $filters->departmentId = $id;
+        $filters->active = true;
+
         return $this->render('organization/admin/department/show.html.twig', [
+            'assignments' => $this->employeeAssignmentService->getPageByLocationIds(
+                [$department->getLocation()->getId()], 1, $filters,
+            )->getItems(),
             'department' => $department,
         ]);
     }
@@ -67,9 +75,13 @@ final class DepartmentController extends AbstractController
         ]);
         $form->handleRequest($request);
 
-        $parameters = ['form' => $form];
+        $parameters = ['form' => $form, 'hasLocations' => $locationIds !== []];
         if (!$form->isSubmitted() || $form->isValid()) {
-            $parameters['page'] = $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1), $filters);
+            $parameters['page'] = $this->service->getPageByLocationIds(
+                $locationIds,
+                $request->query->getInt('page', 1),
+                $filters
+            );
         }
 
         return $this->render('organization/admin/department/list.html.twig', $parameters);
@@ -86,6 +98,15 @@ final class DepartmentController extends AbstractController
         LocationService $locationService,
     ): Response {
         $dto = new DepartmentSaveDto();
+        if ($request->isMethod('GET') && $request->query->has('locationId')) {
+            $location = $locationService->getById($request->query->getInt('locationId'));
+            $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $location);
+
+            if (!$location->isClosed()) {
+                $dto->locationId = $location->getId();
+            }
+        }
+
         $form = $this->createForm(DepartmentSaveType::class, $dto, [
             'mode' => 'create',
             'location_ids' => $this->employeeAssignmentService->getAccessibleLocationIds($user),

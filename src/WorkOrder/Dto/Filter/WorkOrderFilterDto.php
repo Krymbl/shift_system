@@ -16,6 +16,8 @@ final class WorkOrderFilterDto extends AbstractFilterDto
         'status' => 'Статус',
     ];
 
+    public ?int $locationId = null;
+    public ?int $workObjectId = null;
     public ?int $clientId = null;
     public ?WorkOrderStatus $status = null;
 }

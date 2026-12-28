@@ -29,6 +29,7 @@ use App\Organization\Form\EmployeeAssignmentSaveType;
 use App\Organization\Form\Filter\EmployeeAssignmentFilterType;
 use App\Organization\Service\DepartmentService;
 use App\Organization\Service\EmployeeAssignmentService;
+use App\Organization\Service\EmployeeService;
 use App\Organization\Voter\EmployeeVoter;
 use App\Organization\Voter\LocationVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -79,7 +80,7 @@ final class EmployeeAssignmentController extends AbstractController
         ]);
         $form->handleRequest($request);
 
-        $parameters = ['form' => $form];
+        $parameters = ['form' => $form, 'hasLocations' => $locationIds !== []];
         if (!$form->isSubmitted() || $form->isValid()) {
             $parameters['page'] = $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1), $filters);
         }
@@ -95,9 +96,27 @@ final class EmployeeAssignmentController extends AbstractController
      * @throws PositionNotFoundException
      */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
-    public function create(Request $request, #[CurrentUser] User $user): Response
-    {
+    public function create(
+        Request $request,
+        #[CurrentUser] User $user,
+        EmployeeService $employeeService,
+    ): Response {
         $dto = new EmployeeAssignmentSaveDto();
+        if ($request->isMethod('GET') && $request->query->has('departmentId')) {
+            $department = $this->departmentService->getById($request->query->getInt('departmentId'), withLocation: true);
+            $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $department->getLocation());
+            if (!$department->isClosed() && !$department->getLocation()->isClosed()) {
+                $dto->departmentId = $department->getId();
+            }
+        }
+        if ($request->isMethod('GET') && $request->query->has('employeeId')) {
+            $employee = $employeeService->getById($request->query->getInt('employeeId'), withUser: true);
+            $this->denyAccessUnlessGranted(EmployeeVoter::MANAGE_ASSIGNMENTS, $employee);
+            if (!$employee->isFired()) {
+                $dto->employeeId = $employee->getId();
+            }
+        }
+
         $form = $this->createForm(EmployeeAssignmentSaveType::class, $dto, [
             'actor' => $user,
             'mode' => 'create',
