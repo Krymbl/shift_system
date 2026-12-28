@@ -1,0 +1,78 @@
+{% set change = latest[task.id] ?? null %}
+{% set returned = task.status.value == 'in_progress' and change?.fromStatus?.value == 'submitted' %}
+<section class="border rounded-3 px-3 pb-3 mb-3{{ returned ? ' border-warning border-2' : '' }}">
+    <h2 class="h5 fw-semibold mt-4 mb-3">№ {{ task.id }} · {{ task.name }}</h2>
+    <p>{% include 'common/status.html.twig' with {status: task.status} only %} · {{ task.employeePaySnapshot|money }} ₽</p>
+    {% if returned %}
+        <div class="alert alert-warning py-2">
+            <strong>Возвращена на доработку</strong>
+            {% if change.comment %}
+                <div class="mt-1 text-break">Комментарий администратора: {{ change.comment|nl2br }}</div>
+            {% endif %}
+        </div>
+    {% endif %}
+    {% if showLocation|default(false) %}<div>{{ task.location.name }}</div>{% endif %}
+    {% include 'task/deadline.html.twig' with {task: task} only %}
+    {% if showOrder|default(false) and task.workOrder %}
+        {% set object = task.workOrder.workObject %}
+        <p>
+            Заказ № {{ task.workOrder.id }}
+            {% if object %} · Объект {{ object.identifier|default('№ ' ~ object.id) }}{% endif %}
+        </p>
+    {% endif %}
+    {% if task.description %}
+        <p>{{ task.description }}</p>
+    {% endif %}
+    {% if task.taskChecklistItems is not empty %}
+        <ol class="list-group list-group-numbered my-3">
+            {% for item in task.taskChecklistItems %}
+                <li class="list-group-item py-3">
+                    {{ item.text }} · {{ item.checked ? 'Выполнено' : 'Ожидает' }}
+                    {% if task.status.value == 'in_progress' %}
+                        {% set markAction = item.checked ? 'uncheck' : 'check' %}
+                        <form
+                            class="task-action-form d-inline-block my-1 align-middle"
+                            method="post"
+                            action="{{ path('task_mark', listParams|merge({id: task.id, action: markAction})) }}"
+                        >
+                            <input
+                                class="token-input"
+                                type="hidden"
+                                name="_token"
+                                value="{{ csrf_token('task_' ~ markAction) }}"
+                            >
+                            <input
+                                class="change-id-input"
+                                type="hidden"
+                                name="lastChangeId"
+                                value="{{ change?.id ?? 0 }}"
+                            >
+                            <input class="item-input" type="hidden" name="item" value="{{ item.id }}">
+                            <button class="btn btn-sm btn-outline-primary">{{ item.checked ? 'Снять отметку' : 'Отметить' }}</button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    {% endif %}
+    {% if task.status.value == 'in_progress' and task.taskChecklistItems|filter(item => not item.checked)|length > 0 %}
+        <p>Перед сдачей отметьте все пункты чек-листа.</p>
+        <button class="btn btn-primary" type="button" disabled>Сдать</button>
+    {% elseif task.status.value in ['assigned', 'in_progress'] %}
+        {% set statusAction = task.status.value == 'assigned' ? 'start' : 'submit' %}
+        <form
+            class="task-action-form d-inline-block my-1 align-middle"
+            method="post"
+            action="{{ path('task_change_status', listParams|merge({id: task.id, action: statusAction})) }}"
+        >
+            <input
+                class="token-input"
+                type="hidden"
+                name="_token"
+                value="{{ csrf_token('task_' ~ statusAction) }}"
+            >
+            <input class="change-id-input" type="hidden" name="lastChangeId" value="{{ change?.id ?? 0 }}">
+            <button class="btn btn-primary">{{ statusAction == 'start' ? 'Начать' : 'Сдать' }}</button>
+        </form>
+    {% endif %}
+</section>

@@ -1,0 +1,29 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 mb-md-4">
+        <h1 class="h3 fw-semibold mb-0">{{ block('title') }}</h1>
+        {% block actions %}{% endblock %}
+    </div>
+
+    {% set hasFilters = form has some field => field.vars.name != 'sort' and field.vars.value is not empty %}
+    {% include 'common/filters.html.twig' %}
+
+    {% if page is defined %}
+        {% set listParams = {page: page.pageNumber, (form.vars.name): app.request.query.all(form.vars.name)} %}
+        {% block before_list %}{% endblock %}
+        {% if page.items is not empty %}
+            {% block results %}{% endblock %}
+        {% else %}
+            <p class="text-body-secondary my-3">
+                {% if hasLocations is defined and not hasLocations %}
+                    У вас нет доступных точек
+                {% elseif hasFilters %}
+                    По заданным параметрам ничего не найдено
+                {% else %}
+                    {% block empty_message %}{% endblock %}
+                {% endif %}
+            </p>
+        {% endif %}
+    {% endif %}
+{% endblock %}

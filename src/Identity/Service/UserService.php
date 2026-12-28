@@ -55,6 +55,10 @@ final readonly class UserService
 
     public function create(UserSaveDto $dto, Role $role): User
     {
+        if ($role === Role::ADMIN) {
+            throw new AccessDeniedException('Права администратора можно выдать только сотруднику');
+        }
+
         $user = new User(
             email: $dto->email,
             phone: $dto->phone,
@@ -312,6 +316,9 @@ final readonly class UserService
     public function setAdministrator(User $user, bool $enabled): void
     {
         if ($enabled) {
+            if (!$user->isEmployee() || $user->isSuperAdmin()) {
+                throw new AccessDeniedException('Права администратора можно выдать только сотруднику');
+            }
             $this->ensureActive($user);
             if (!$user->isAdmin() && $user->isFirstLoginPending()) {
                 $user->setPassword(User::FIRST_LOGIN_PENDING);
@@ -350,5 +357,11 @@ final readonly class UserService
         $exception = UniqueViolationMapper::map($e, self::UNIQUE_EXCEPTIONS);
 
         return $exception;
+    }
+
+    /** @return array{employeeId: ?int, clientId: ?int} */
+    public function getProfileIds(User $user): array
+    {
+        return $this->repository->findProfileIds($user);
     }
 }

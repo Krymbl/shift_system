@@ -1,0 +1,13 @@
+<div class="d-flex flex-wrap column-gap-3 text-body-secondary small">
+    {% set parts = [] %}
+    {% for key, label in {brand: 'Марка', model: 'Модель', year: 'Год', vin: 'VIN'} %}
+        {% if object.attributes[key] is defined and object.attributes[key] is not empty %}
+            {% if compact|default(false) %}
+                {% set parts = parts|merge([(key == 'vin' ? 'VIN ' : '') ~ object.attributes[key]]) %}
+            {% else %}
+                <span>{{ label }} · {{ object.attributes[key] }}</span>
+            {% endif %}
+        {% endif %}
+    {% endfor %}
+    {{ parts|join(' · ') }}
+</div>

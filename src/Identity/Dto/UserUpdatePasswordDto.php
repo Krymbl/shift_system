@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Dto;
 
+use App\Common\Validator\Password;
 use Symfony\Component\Security\Core\Validator\Constraints\UserPassword;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -14,11 +15,6 @@ final class UserUpdatePasswordDto
     public ?string $currentPassword = null;
 
     #[Assert\NotBlank(message: 'Пароль обязателен')]
-    #[Assert\Length(
-        min: 8,
-        max: 100,
-        minMessage: 'Пароль должен содержать минимум {{ limit }} символов',
-        maxMessage: 'Пароль должен содержать не больше {{ limit }} символов',
-    )]
+    #[Password]
     public ?string $newPassword = null;
 }

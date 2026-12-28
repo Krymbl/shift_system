@@ -12,8 +12,8 @@
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Описание</dt>
         <dd class="col-sm-8 col-lg-9 mb-0">{{ serviceType.description|default('—') }}</dd>
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Вид услуги</dt>
-        <dd class="col-sm-8 col-lg-9 mb-0">{{ serviceType.internal ? 'Внутренняя' : 'Платная' }}</dd>
-        {% if not serviceType.internal %}
+        <dd class="col-sm-8 col-lg-9 mb-0">{{ serviceType.isInternal ? 'Внутренняя' : 'Платная' }}</dd>
+        {% if not serviceType.isInternal %}
             <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Цена для клиента</dt>
             <dd class="col-sm-8 col-lg-9 mb-0">{{ serviceType.clientPrice|money }} ₽</dd>
         {% endif %}

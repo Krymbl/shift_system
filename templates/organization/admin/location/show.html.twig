@@ -29,4 +29,24 @@
         variant: 'outline-danger',
         label: 'Удалить'
     } only %}
+
+    <div class="row row-cols-2 row-cols-lg-4 g-2 my-3">
+        <div class="col"><div class="border rounded p-3 h-100">Сотрудников · {{ employeeCount }}</div></div>
+        <div class="col"><a class="d-block border rounded p-3 h-100" href="{{ path('admin_shift_list', {shift_filter: {locationId: location.id, status: 'open'}}) }}">Открытых смен · {{ shiftCount }}</a></div>
+        <div class="col"><a class="d-block border rounded p-3 h-100" href="{{ path('admin_work-order_list', {work_order_filter: {locationId: location.id, status: 'open'}}) }}">Активных заказов · {{ orderCount }}</a></div>
+        <div class="col"><a class="d-block border rounded p-3 h-100" href="{{ path('admin_task_list', {task_filter: {locationId: location.id, progress: 'unfinished'}}) }}">Незавершённых задач · {{ taskCount }}</a></div>
+    </div>
+
+    <h2 class="h5 mt-4">Действующие отделы</h2>
+    <ul class="list-group list-group-flush mb-2">
+        {% for department in departments|slice(0, 5) %}
+            <li class="list-group-item"><a href="{{ path('admin_department_show', {id: department.id}) }}">{{ department.name }}</a></li>
+        {% else %}
+            <li class="list-group-item text-body-secondary">Действующих отделов нет</li>
+        {% endfor %}
+    </ul>
+    {% if not location.closed %}
+        <a class="btn btn-sm btn-primary my-1" href="{{ path('admin_department_create', {locationId: location.id}) }}">Создать отдел</a>
+    {% endif %}
+    <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_department_list', {department_filter: {locationId: location.id}}) }}">Все отделы точки</a>
 {% endblock %}

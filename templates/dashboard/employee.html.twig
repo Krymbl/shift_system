@@ -1,0 +1,69 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Главная · Сотрудник{% endblock %}
+
+{% block body %}
+    {% set listParams = {from: 'home'} %}
+    {% if shift is null %}
+        <h1 class="h3 fw-semibold mb-3">Нет открытой смены</h1>
+        {% if assignments %}
+            <p>Выберите назначение для начала работы.</p>
+            <ul class="list-group list-group-flush">
+                {% for assignment in assignments %}
+                    <li class="list-group-item px-0 py-3 d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                        <div>
+                            <strong>{{ assignment.department.location.name }}</strong>
+                            <div>{{ assignment.department.name }} · {{ assignment.position.name }}</div>
+                        </div>
+                        {% include 'shift/request.html.twig' %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="text-body-secondary mb-0">У вас нет действующих назначений для открытия смены. Обратитесь к администратору.</p>
+        {% endif %}
+    {% else %}
+        {% set assignment = shift.employeeAssignment %}
+        <h1 class="h3 fw-semibold mb-2">{{ shift.isOpen() ? 'Смена № ' ~ shift.id : 'Заявка ожидает подтверждения' }}</h1>
+        <p class="mb-2">
+            {{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}
+        </p>
+        {% if not shift.isOpen() %}
+            <p>Заявка подана {{ shift.createdAt|date('d.m.Y H:i') }}</p>
+            {% include 'shift/withdraw.html.twig' %}
+        {% else %}
+            {% if shift.openedAt %}
+                <p class="text-body-secondary">
+                    Начало {{ shift.openedAt|date('d.m.Y H:i') }} · {{ durationMinutes // 60 }} ч {{ durationMinutes % 60 }} мин
+                </p>
+            {% endif %}
+            <dl class="row row-cols-2 row-cols-sm-4 g-2 my-3">
+                {% for label, count in {
+                    'Назначено': counts.assigned,
+                    'В работе': counts.in_progress,
+                    'На проверке': counts.submitted,
+                    'Принято': counts.accepted,
+                } %}
+                    <div class="col">
+                        <dt class="small text-body-secondary">{{ label }}</dt>
+                        <dd class="h4 mb-0">{{ count }}</dd>
+                    </div>
+                {% endfor %}
+            </dl>
+            {% if tasks is empty and accepted is empty %}
+                <p class="mb-0">На данный момент у вас нет назначенных задач</p>
+            {% endif %}
+            {% for task in tasks %}
+                {% include 'task/employee_task.html.twig' with {showOrder: true} %}
+            {% endfor %}
+            {% if accepted %}
+                <details>
+                    <summary class="text-primary mb-3">Принятые задачи ({{ counts.accepted }})</summary>
+                    {% for task in accepted %}
+                        {% include 'task/employee_task.html.twig' with {showOrder: true} %}
+                    {% endfor %}
+                </details>
+            {% endif %}
+        {% endif %}
+    {% endif %}
+{% endblock %}

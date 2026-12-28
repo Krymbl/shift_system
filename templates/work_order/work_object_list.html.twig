@@ -1,46 +1,22 @@
-{% extends 'base.html.twig' %}
+{% extends 'common/list.html.twig' %}
 
 {% block title %}Объекты работ{% endblock %}
+{% block empty_message %}Объектов работ пока нет{% endblock %}
 
-{% block body %}
-    <h1 class="h3 fw-semibold mb-4">Объекты работ</h1>
-    {% include 'common/filters.html.twig' %}
+{% block actions %}
+    <a class="btn btn-primary" href="{{ path('admin_work-object_create') }}">Создать объект</a>
+{% endblock %}
 
-    {% if page is defined %}
-        {% set listParams = {page: page.pageNumber, (form.vars.name): app.request.query.all(form.vars.name)} %}
-        <a class="btn btn-primary" href="{{ path('admin_work-object_create') }}">Создать объект</a>
-        <ul class="list-group list-group-flush my-3">
-            {% for workObject in page.items %}
-                <li class="list-group-item py-3">
-                    {{ workObject.identifier|default('№ ' ~ workObject.id) }} · {{ workObject.client.user.fullName }}
-                    {% if workObject.archived %}
-                        {% set actions = {'reinstate': 'Восстановить'} %}
-                    {% else %}
-                        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_work-object_edit', {id: workObject.id}) }}">Редактировать</a>
-                        {% set actions = {'archive': 'Архивировать'} %}
-                    {% endif %}
-                    {% if is_granted(constant('App\\WorkOrder\\Voter\\WorkObjectVoter::DELETE'), workObject) %}
-                        {% set actions = actions|merge({'delete': 'Удалить'}) %}
-                    {% endif %}
-                    {% for action, label in actions %}
-                        <form
-                            class="work-order-action-form d-inline-block my-1 align-middle"
-                            method="post"
-                            action="{{ path('admin_work-object_change_status', listParams|merge({id: workObject.id, action: action})) }}"
-                        >
-                            <input
-                                class="token-input"
-                                type="hidden"
-                                name="_token"
-                                value="{{ csrf_token('work-object_' ~ action) }}"
-                            >
-                            <button class="btn btn-sm btn-{{ action == 'delete' ? 'outline-danger' : 'outline-secondary' }}">{{ label }}</button>
-                        </form>
-                    {% endfor %}
-                </li>
-            {% else %}
-                <li class="list-group-item text-body-secondary py-4">Объектов пока нет</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
+{% block results %}
+    <ul class="list-group list-group-flush my-3">
+        {% for workObject in page.items %}
+            <li class="list-group-item py-3 text-break">
+                <a href="{{ path('admin_work-object_show', {id: workObject.id}) }}">{{ workObject.identifier|default('№ ' ~ workObject.id) }}</a>
+                · <a href="{{ path('admin_client_show', {id: workObject.client.id}) }}">{{ workObject.client.user.fullName }}</a>
+                <span class="badge text-bg-{{ workObject.archived ? 'secondary' : 'success' }}">{{ workObject.archived ? 'В архиве' : 'Действует' }}</span>
+                {% include 'work_order/object_attributes.html.twig' with {object: workObject} only %}
+                {% include 'work_order/work_object_actions.html.twig' with {object: workObject, params: listParams} only %}
+            </li>
+        {% endfor %}
+    </ul>
 {% endblock %}

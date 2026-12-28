@@ -1,0 +1,10 @@
+<form class="shift-action-form d-inline-block my-1 align-middle" action="{{ path('shift_request', listParams|merge({id: assignment.id})) }}" method="post">
+    <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('shift_request') }}">
+    <button class="btn btn-primary">
+        {% if listParams.from|default('') == 'home' %}
+            Подать заявку на открытие смены
+        {% else %}
+            Подать заявку · {{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}
+        {% endif %}
+    </button>
+</form>

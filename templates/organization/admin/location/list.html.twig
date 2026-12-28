@@ -1,28 +1,26 @@
-{% extends 'base.html.twig' %}
+{% extends 'common/list.html.twig' %}
 
 {% block title %}Точки{% endblock %}
+{% block empty_message %}Точек пока нет{% endblock %}
 
-{% block body %}
-    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
-    {% include 'common/filters.html.twig' %}
-
-    {% if page is defined %}
-        {% if is_granted('ROLE_SUPER_ADMIN') %}
-            <p>
-                <a class="btn btn-primary" href="{{ path('admin_location_create') }}">Создать</a>
-            </p>
-        {% endif %}
-        <ul class="list-group list-group-flush my-3">
-            {% for location in page.items %}
-                <li class="list-group-item py-3">
-                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_location_show', {id: location.id}) }}">№ {{ location.id }} · {{ location.name }}</a>
-                    {% if location.closedAt %}
-                        <span class="badge text-bg-secondary">Закрыта</span>
-                    {% endif %}
-                </li>
-            {% else %}
-                <li class="list-group-item text-body-secondary py-4">Записей пока нет</li>
-            {% endfor %}
-        </ul>
+{% block actions %}
+    {% if is_granted('ROLE_SUPER_ADMIN') %}
+        <a class="btn btn-primary" href="{{ path('admin_location_create') }}">Создать</a>
     {% endif %}
+{% endblock %}
+
+{% block results %}
+    <ul class="list-group list-group-flush my-3">
+        {% for location in page.items %}
+            <li class="list-group-item py-3 text-break">
+                <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_location_show', {id: location.id}) }}">№ {{ location.id }} · {{ location.name }}</a>
+                {% if location.closedAt %}
+                    <span class="badge text-bg-secondary">Закрыта</span>
+                {% endif %}
+                <div class="small text-body-secondary mt-1">
+                    {{ location.address }}{% if location.phone %} · {{ location.phone }}{% endif %}
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
 {% endblock %}

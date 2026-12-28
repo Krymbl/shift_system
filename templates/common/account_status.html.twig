@@ -1,0 +1,7 @@
+{% if account.deactivatedAt %}
+    <span class="badge text-bg-secondary">Деактивирована</span>
+{% elseif account.firstLoginPending %}
+    <span class="badge text-bg-warning">Ожидает первого входа</span>
+{% else %}
+    <span class="badge text-bg-success">Активна</span>
+{% endif %}

@@ -11,10 +11,10 @@ use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
 final class AuthController extends AbstractController
 {
-    #[Route(path: '/root/', name: 'root_login', methods: ['GET'])]
+    #[Route(path: '/root', name: 'root_login', methods: ['GET'])]
     public function root(): Response
     {
-        return $this->redirectToRoute('admin_user_list');
+        return $this->redirectToRoute('home');
     }
 
     #[Route(path: '/login', name: 'login', methods: ['GET', 'POST'])]
@@ -23,7 +23,7 @@ final class AuthController extends AbstractController
         if ($this->getUser()) {
             $this->addFlash('error', 'Вы уже вошли');
 
-            return $this->redirectToRoute('profile_show');
+            return $this->redirectToRoute('home');
         }
 
         $error = $authenticationUtils->getLastAuthenticationError();

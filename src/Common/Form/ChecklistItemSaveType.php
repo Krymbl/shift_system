@@ -26,14 +26,16 @@ final class ChecklistItemSaveType extends AbstractType
                 'invalid_message' => 'Введите целый номер позиции',
                 'attr' => [
                     'readonly' => true,
+                    'hidden' => true,
                     'class' => 'position-input',
                 ],
             ])
             ->add('text', TextType::class, [
-                'label' => 'Текст',
+                'label' => 'Текст пункта',
+                'label_attr' => ['class' => 'visually-hidden'],
                 'attr' => [
-                    'class' => 'text-input',
-                    'placeholder' => 'Введите текст',
+                    'class' => 'text-input form-control-sm',
+                    'placeholder' => 'Введите текст пункта',
                     'minlength' => 3,
                     'maxlength' => 255,
                 ],

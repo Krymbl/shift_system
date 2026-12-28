@@ -1,26 +1,24 @@
-{% extends 'base.html.twig' %}
+{% extends 'common/list.html.twig' %}
 
 {% block title %}Услуги{% endblock %}
+{% block empty_message %}Услуг пока нет{% endblock %}
 
-{% block body %}
-    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
-    {% include 'common/filters.html.twig' %}
+{% block actions %}
+    <a class="btn btn-primary" href="{{ path('admin_service-type_create') }}">Создать</a>
+{% endblock %}
 
-    {% if page is defined %}
-        <p>
-            <a class="btn btn-primary" href="{{ path('admin_service-type_create') }}">Создать</a>
-        </p>
-        <ul class="list-group list-group-flush my-3">
-            {% for serviceType in page.items %}
-                <li class="list-group-item py-3">
-                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_service-type_show', {id: serviceType.id}) }}">№ {{ serviceType.id }} · {{ serviceType.name }}</a>
-                    {% if serviceType.archived %}
-                        <span class="badge text-bg-secondary">В архиве</span>
-                    {% endif %}
-                </li>
-            {% else %}
-                <li class="list-group-item text-body-secondary py-4">Записей пока нет</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
+{% block results %}
+    <ul class="list-group list-group-flush my-3">
+        {% for serviceType in page.items %}
+            <li class="list-group-item py-3 text-break">
+                <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_service-type_show', {id: serviceType.id}) }}">№ {{ serviceType.id }} · {{ serviceType.name }}</a>
+                <span class="badge text-bg-{{ serviceType.archived ? 'secondary' : 'success' }}">{{ serviceType.archived ? 'В архиве' : 'Активна' }}</span>
+                <div class="small text-body-secondary mt-1">
+                    {% if serviceType.internal %}Внутренняя{% else %}{{ serviceType.clientPrice|money }} ₽{% endif %}
+                    · {{ serviceType.durationMinutes }} мин
+                    {% if serviceType.requiredPosition %} · {{ serviceType.requiredPosition.name }}{% endif %}
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
 {% endblock %}

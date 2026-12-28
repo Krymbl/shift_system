@@ -6,21 +6,13 @@
     <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     <p>{{ employee.user.fullName }}</p>
     {% set params = {employeeId: employee.id} %}
-    {{ form_start(filter) }}
-        <input type="hidden" name="employeeId" class="employee-id-input" value="{{ employee.id }}">
-        {{ form_row(filter.date, {row_attr: {class: 'col-sm-5 col-lg-3'}}) }}
-        {{ form_row(filter.entryId, {row_attr: {class: 'col-sm-7 col-lg-4'}}) }}
-        <div class="col-auto d-flex gap-2">
-            <button class="btn btn-primary">Найти</button>
-            <a class="btn btn-outline-secondary" href="{{ path('admin_ledger-entry_create_correction', params) }}">Сбросить</a>
-        </div>
-    {{ form_end(filter) }}
     <p>
         <a class="btn btn-primary" href="{{ path('admin_ledger-entry_create_correction', params|merge({correctionSource: 'manual'})) }}">
             Создать корректировку без привязки
         </a>
     </p>
-    {% if page.items %}
+    {% include 'common/filters.html.twig' with {form: filter, filterParams: params} %}
+    {% if page is defined and page.items %}
         <div class="table-responsive">
             <table class="table table-hover align-middle">
                 <thead class="table-light">
@@ -51,7 +43,9 @@
                 </tbody>
             </table>
         </div>
-    {% else %}
-        <p>Записей не найдено</p>
+    {% elseif page is defined %}
+        <p class="text-body-secondary my-3">
+            {{ hasFilters ? 'По заданным параметрам ничего не найдено' : 'За сегодня у сотрудника пока нет записей' }}
+        </p>
     {% endif %}
 {% endblock %}

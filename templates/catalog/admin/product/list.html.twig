@@ -1,32 +1,25 @@
-{% extends 'base.html.twig' %}
+{% extends 'common/list.html.twig' %}
 
 {% block title %}Товары{% endblock %}
+{% block empty_message %}Товаров пока нет{% endblock %}
 
-{% block body %}
-    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
-    {% include 'common/filters.html.twig' %}
+{% block actions %}
+    <a class="btn btn-primary" href="{{ path('admin_product_create') }}">Создать</a>
+{% endblock %}
 
-    {% if page is defined %}
-        <p>
-            <a class="btn btn-primary" href="{{ path('admin_product_create') }}">Создать</a>
-        </p>
-        <ul class="list-group list-group-flush my-3">
-            {% for product in page.items %}
-                <li class="list-group-item py-3">
-                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_product_show', {id: product.id}) }}">
-                        № {{ product.id }} · {{ product.name }}
-                        {% if product.article is not null %}
-                            · {{ product.article }}
-                        {% endif %}
-                        · {{ product.unit.title }}
-                    </a>
-                    {% if product.archived %}
-                        <span class="badge text-bg-secondary">В архиве</span>
-                    {% endif %}
-                </li>
-            {% else %}
-                <li class="list-group-item text-body-secondary py-4">Записей пока нет</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
+{% block results %}
+    <ul class="list-group list-group-flush my-3">
+        {% for product in page.items %}
+            <li class="list-group-item py-3 text-break">
+                <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_product_show', {id: product.id}) }}">
+                    № {{ product.id }} · {{ product.name }}
+                </a>
+                <span class="badge text-bg-{{ product.archived ? 'secondary' : 'success' }}">{{ product.archived ? 'В архиве' : 'Активен' }}</span>
+                <div class="small text-body-secondary mt-1">
+                    {{ product.price|money }} ₽ / {{ product.unit.title }}
+                    {% if product.article %} · Артикул {{ product.article }}{% endif %}
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
 {% endblock %}

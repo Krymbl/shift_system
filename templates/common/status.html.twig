@@ -11,4 +11,4 @@
     cancelled: 'secondary',
     rejected: 'danger'
 } %}
-<span class="badge text-bg-{{ colors[status.value] }}">{{ status.title }}</span>
+<span class="badge text-bg-{{ colors[status.value] }}">{{ label ?? status.title }}</span>

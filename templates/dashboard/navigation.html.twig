@@ -1,0 +1,62 @@
+<nav class="navbar navbar-expand-xl shadow-sm" data-bs-theme="dark" aria-label="Основная навигация">
+    <div class="container-xl">
+        <a class="navbar-brand fw-semibold" href="{{ path('home') }}">Система смен</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainMenu"
+                aria-controls="mainMenu" aria-expanded="false" aria-label="Меню">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainMenu">
+            <div class="navbar-nav me-auto">
+                <a class="nav-link" href="{{ path('home') }}">Главная</a>
+                {% for section, links in sections %}
+                    {% if section %}
+                        <div class="nav-item dropdown">
+                            <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                {{ section }}
+                            </button>
+                            <div class="dropdown-menu" data-bs-theme="light">
+                                {% for label, url in links %}
+                                    <a class="dropdown-item" href="{{ url }}">{{ label }}</a>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% else %}
+                        {% for label, url in links %}
+                            <a class="nav-link" href="{{ url }}">{{ label }}</a>
+                        {% endfor %}
+                    {% endif %}
+                {% endfor %}
+            </div>
+            <div class="navbar-nav">
+                {% if workspace.available|length > 1 %}
+                    <div class="nav-item dropdown">
+                        <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            {{ workspace.available[workspace.current] }}
+                        </button>
+                        <form class="dropdown-menu dropdown-menu-end" data-bs-theme="light" method="post" action="{{ path('workspace_switch') }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('workspace_switch') }}">
+                            {% for role, title in workspace.available %}
+                                {% if role != workspace.current %}
+                                    <button class="dropdown-item" name="workspace" value="{{ role }}">{{ title }}</button>
+                                {% endif %}
+                            {% endfor %}
+                        </form>
+                    </div>
+                {% endif %}
+                <div class="nav-item dropdown">
+                    <button class="nav-link dropdown-toggle text-wrap text-break" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        {{ app.user.firstName }}
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end" data-bs-theme="light">
+                        <a class="dropdown-item" href="{{ path('profile_show') }}">Мой профиль</a>
+                        <div class="dropdown-divider"></div>
+                        <form class="logout-form" method="post" action="{{ path('logout') }}">
+                            <input class="csrf-token-input" type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+                            <button class="dropdown-item text-danger">Выйти</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</nav>

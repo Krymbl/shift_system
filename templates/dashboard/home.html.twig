@@ -1,0 +1,22 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Главная · Клиент{% endblock %}
+
+{% block body %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 fw-semibold mb-0">Мои объекты</h1>
+        <a class="btn btn-outline-primary" href="{{ path('work-order_mine') }}">История заказов</a>
+    </div>
+    {% if summaries is empty %}
+        <p class="text-body-secondary">Активных заказов нет</p>
+    {% endif %}
+    {% include 'work_order/client_objects.html.twig' %}
+    {% if withoutObject %}
+        <h2 class="h5 mt-4 mb-3">Заказы без объекта</h2>
+        {% for order in withoutObject %}
+            <div class="border rounded-3 p-3 mb-3">
+                {% include 'work_order/active_order.html.twig' with {summary: summaries[order.id]} %}
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endblock %}

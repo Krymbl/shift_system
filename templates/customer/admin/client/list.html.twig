@@ -1,25 +1,24 @@
-{% extends 'base.html.twig' %}
+{% extends 'common/list.html.twig' %}
 
 {% block title %}Клиенты{% endblock %}
+{% block empty_message %}Клиентов пока нет{% endblock %}
 
-{% block body %}
-    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
-    {% include 'common/filters.html.twig' %}
+{% block actions %}
+    <a class="btn btn-primary" href="{{ path('admin_client_create') }}">Создать</a>
+{% endblock %}
 
-    {% if page is defined %}
-        <p>
-            <a class="btn btn-primary" href="{{ path('admin_client_create') }}">Создать</a>
-        </p>
-        <ul class="list-group list-group-flush my-3">
-            {% for client in page.items %}
-                <li class="list-group-item py-3">
-                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_client_show', {id: client.id}) }}">
-                        № {{ client.id }} · {{ client.lastName }} {{ client.firstName }}{% if client.patronymic %} {{ client.patronymic }}{% endif %}
-                    </a>
-                </li>
-            {% else %}
-                <li class="list-group-item text-body-secondary py-4">Записей пока нет</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
+{% block results %}
+    <ul class="list-group list-group-flush my-3">
+        {% for client in page.items %}
+            <li class="list-group-item py-3 text-break">
+                <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_client_show', {id: client.id}) }}">
+                    № {{ client.id }} · {{ client.lastName }} {{ client.firstName }}{% if client.patronymic %} {{ client.patronymic }}{% endif %}
+                </a>
+                {% include 'common/account_status.html.twig' with {account: client} only %}
+                <div class="small text-body-secondary text-break mt-1">
+                    {{ client.phone }} · {{ client.email }} · Действующих объектов: {{ client.activeObjectCount }}
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
 {% endblock %}

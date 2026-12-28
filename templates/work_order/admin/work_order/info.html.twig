@@ -1,0 +1,49 @@
+<dl class="row mb-2 text-break">
+    <dt class="col-sm-3">Точка</dt>
+    <dd class="col-sm-9">
+        <a href="{{ path('admin_location_show', {id: order.location.id}) }}">{{ order.location.name }}</a>
+    </dd>
+    <dt class="col-sm-3">Клиент</dt>
+    <dd class="col-sm-9">
+        {% if order.client %}
+            <a href="{{ path('admin_client_show', {id: order.client.id}) }}">{{ order.client.user.fullName }}</a>
+        {% else %}
+            Не указан
+        {% endif %}
+    </dd>
+    <dt class="col-sm-3">Объект</dt>
+    <dd class="col-sm-9">
+        {% if order.workObject %}
+            <a href="{{ path('admin_work-object_show', {id: order.workObject.id}) }}">{{ order.workObject.identifier|default('№ ' ~ order.workObject.id) }}</a>
+            {% include 'work_order/object_attributes.html.twig' with {object: order.workObject} only %}
+        {% else %}
+            Не указан
+        {% endif %}
+    </dd>
+    <dt class="col-sm-3">Примечание к визиту</dt>
+    <dd class="col-sm-9">{{ order.visitInfo.note|default('—') }}</dd>
+    <dt class="col-sm-3">Создан</dt>
+    <dd class="col-sm-9">
+        {{ order.createdAt|date('d.m.Y H:i') }} ·
+        <a href="{{ path('admin_user_show', {id: order.createdBy.id}) }}">{{ order.createdBy.fullName }}</a>
+    </dd>
+    {% if order.closedAt %}
+        <dt class="col-sm-3">{{ order.status.value == 'cancelled' ? 'Отменён' : 'Закрыт' }}</dt>
+        <dd class="col-sm-9">
+            {{ order.closedAt|date('d.m.Y H:i') }}
+            {% if order.closedBy %}
+                · <a href="{{ path('admin_user_show', {id: order.closedBy.id}) }}">{{ order.closedBy.fullName }}</a>
+            {% endif %}
+        </dd>
+    {% endif %}
+    <dt class="col-sm-3">Оплата</dt>
+    <dd class="col-sm-9">
+        {% if order.paidAt %}
+            Оплачен · {{ order.paidAt|date('d.m.Y H:i') }} · {{ order.paymentMethod.title }}
+        {% elseif order.status.value == 'cancelled' %}
+            Не требуется
+        {% else %}
+            Не оплачен
+        {% endif %}
+    </dd>
+</dl>

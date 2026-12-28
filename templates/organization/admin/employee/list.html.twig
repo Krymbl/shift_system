@@ -1,24 +1,35 @@
-{% extends 'base.html.twig' %}
+{% extends 'common/list.html.twig' %}
 
 {% block title %}Сотрудники{% endblock %}
+{% block empty_message %}Сотрудников пока нет{% endblock %}
 
-{% block body %}
-    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
-    {% include 'common/filters.html.twig' %}
+{% block actions %}
+    <a class="btn btn-primary" href="{{ path('admin_employee_create') }}">Создать</a>
+{% endblock %}
 
-    {% if page is defined %}
-        <p><a class="btn btn-primary" href="{{ path('admin_employee_create') }}">Создать</a></p>
-        <ul class="list-group list-group-flush my-3">
-            {% for employee in page.items %}
-                <li class="list-group-item py-3">
-                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_employee_show', {id: employee.id}) }}">№ {{ employee.id }} · {{ employee.user.fullName }}</a>
-                    {% if employee.firedAt %}
-                        <span class="badge text-bg-secondary">Уволен</span>
+{% block results %}
+    <ul class="list-group list-group-flush my-3">
+        {% for employee in page.items %}
+            <li class="list-group-item py-3 text-break">
+                <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_employee_show', {id: employee.id}) }}">№ {{ employee.id }} · {{ employee.user.fullName }}</a>
+                {% if employee.firedAt %}
+                    <span class="badge text-bg-secondary">Уволен</span>
+                {% else %}
+                    {% set summary = summaries[employee.id] ?? null %}
+                    <span class="badge text-bg-success">В штате</span>
+                    {% if summary and summary.shiftId %}
+                        {% include 'common/status.html.twig' with {status: enum('App\\Shift\\Enum\\ShiftStatus').OPEN, label: 'Смена открыта'} only %}
                     {% endif %}
-                </li>
-            {% else %}
-                <li class="list-group-item text-body-secondary py-4">Записей пока нет</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
+                    <div class="small text-body-secondary mt-1">
+                        {% if summary %}
+                            {{ summary.locationName }} · {{ summary.positionName }}
+                            {% if summary.count > 1 %} · ещё {{ summary.count - 1 }}{% endif %}
+                        {% else %}
+                            Нет действующих назначений на доступных точках
+                        {% endif %}
+                    </div>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
 {% endblock %}

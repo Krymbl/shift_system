@@ -1,25 +1,20 @@
-{% extends 'base.html.twig' %}
+{% extends 'common/list.html.twig' %}
 
 {% block title %}Мои начисления{% endblock %}
+{% block empty_message %}У вас пока нет начислений{% endblock %}
 
-{% block body %}
-    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
-    {% include 'common/filters.html.twig' %}
+{% block actions %}
+    <a class="btn btn-primary" href="{{ path('ledger-entry_create_payout') }}">Оформить выплату</a>
+{% endblock %}
 
-    {% if page is defined %}
-        <p>
-            <a class="btn btn-primary" href="{{ path('ledger-entry_create_payout') }}">Оформить выплату</a>
-        </p>
-        <ul class="list-group list-group-flush my-3">
-            {% for ledgerEntry in page.items %}
-                <li class="list-group-item py-3">
-                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('ledger-entry_show', {id: ledgerEntry.id}) }}">
-                        {{ ledgerEntry.createdAt|date('d.m.Y H:i') }} · {{ ledgerEntry.type.title }} · <span class="fw-semibold {{ ledgerEntry.type.sign() > 0 ? 'text-success' : 'text-danger' }}">{{ ledgerEntry.type.sign() > 0 ? '+' : '−' }}{{ ledgerEntry.amount|money }} ₽</span>
-                    </a>
-                </li>
-            {% else %}
-                <li class="list-group-item text-body-secondary py-4">Записей пока нет</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
+{% block results %}
+    <ul class="list-group list-group-flush my-3">
+        {% for ledgerEntry in page.items %}
+            <li class="list-group-item py-3">
+                <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('ledger-entry_show', {id: ledgerEntry.id}) }}">
+                    {{ ledgerEntry.createdAt|date('d.m.Y H:i') }} · {{ ledgerEntry.type.title }} · <span class="fw-semibold {{ ledgerEntry.type.sign() > 0 ? 'text-success' : 'text-danger' }}">{{ ledgerEntry.type.sign() > 0 ? '+' : '−' }}{{ ledgerEntry.amount|money }} ₽</span>
+                </a>
+            </li>
+        {% endfor %}
+    </ul>
 {% endblock %}

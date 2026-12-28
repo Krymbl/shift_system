@@ -1,0 +1,13 @@
+<h2 class="h5 mt-4">{{ title }}</h2>
+<ul class="list-group list-group-flush mb-2">
+    {% for order in orders|slice(0, 5) %}
+        <li class="list-group-item">
+            <a href="{{ path('admin_work-order_show', {id: order.id}) }}">№ {{ order.id }} · {{ order.location.name }}</a>
+            · {{ order.createdAt|date('d.m.Y') }}
+            {% include 'common/status.html.twig' with {status: order.status} only %}
+        </li>
+    {% else %}
+        <li class="list-group-item text-body-secondary">{{ empty }}</li>
+    {% endfor %}
+</ul>
+<a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_work-order_list', {work_order_filter: filters}) }}">{{ link }}</a>

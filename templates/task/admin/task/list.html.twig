@@ -1,23 +1,59 @@
-{% extends 'base.html.twig' %}
+{% extends 'common/list.html.twig' %}
 
 {% block title %}Задачи{% endblock %}
+{% block empty_message %}Задач пока нет{% endblock %}
 
-{% block body %}
-    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
-    {% include 'common/filters.html.twig' %}
-
-    {% if page is defined %}
-        <p>
-            <a class="btn btn-primary" href="{{ path('admin_task_create') }}">Создать</a>
-        </p>
-        <ul class="list-group list-group-flush my-3">
-            {% for task in page.items %}
-                <li class="list-group-item py-3">
-                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_task_show', {id: task.id}) }}">№ {{ task.id }} · {{ task.name }}</a>
-                </li>
-            {% else %}
-                <li class="list-group-item text-body-secondary py-4">Записей пока нет</li>
-            {% endfor %}
-        </ul>
+{% block actions %}
+    {% if hasLocations %}
+        <a class="btn btn-primary" href="{{ path('admin_task_create') }}">Создать</a>
     {% endif %}
+{% endblock %}
+
+{% if app.request.query.getString('from') == 'home' %}
+    {% set filterParams = {from: 'home', boardPage: app.request.query.getInt('boardPage', 1)} %}
+    {% if assignmentShift %}
+        {% set assignment = assignmentShift.employeeAssignment %}
+        {% set location = assignment.department.location %}
+        {% set filterParams = filterParams|merge({shiftId: assignmentShift.id}) %}
+    {% endif %}
+{% endif %}
+
+{% block before_list %}
+    {% if assignmentShift %}
+        <div class="alert alert-info d-flex flex-wrap gap-2 align-items-center justify-content-between">
+            <div>
+                <strong>Выберите задачу для сотрудника {{ assignmentShift.employee.user.fullName }}</strong>
+                <div class="small">Смена № {{ assignmentShift.id }} · {{ location.name }} · {{ assignment.position.name }}</div>
+            </div>
+            <a class="alert-link" href="{{ path('home', {locationId: location.id, page: filterParams.boardPage}) }}">Вернуться на рабочую доску</a>
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block results %}
+    <ul class="list-group list-group-flush my-3">
+        {% for task in page.items %}
+            <li class="list-group-item py-3 text-break">
+                {% set params = filterParams|default({})|merge({id: task.id}) %}
+                {% if assignmentShift and task.location.id != location.id %}
+                    {% set params = {id: task.id} %}
+                {% endif %}
+                <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_task_show', params) }}">№ {{ task.id }} · {{ task.name }}</a>
+                {% include 'common/status.html.twig' with {status: task.status} only %}
+                <div class="mt-1">
+                    {{ task.location.name }}
+                    {% if task.shift %}
+                        · <a href="{{ path('admin_employee_show', {id: task.shift.employee.id}) }}">{{ task.shift.employee.user.fullName }}</a>
+                    {% elseif task.status.value == 'new' %}
+                        · Без исполнителя
+                    {% endif %}
+                    {% set object = task.workOrder?.workObject %}
+                    {% if object %}
+                        · <a href="{{ path('admin_work-object_show', {id: object.id}) }}">{{ object.identifier|default('№ ' ~ object.id) }}</a>
+                    {% endif %}
+                </div>
+                {% include 'task/deadline.html.twig' with {task: task} only %}
+            </li>
+        {% endfor %}
+    </ul>
 {% endblock %}

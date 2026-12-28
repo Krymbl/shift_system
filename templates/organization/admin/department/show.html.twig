@@ -7,7 +7,7 @@
     <p>{{ department.name }}</p>
     <dl class="row gy-2 mb-4">
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Точка</dt>
-        <dd class="col-sm-8 col-lg-9 mb-0">{{ department.location.name|default('—') }}</dd>
+        <dd class="col-sm-8 col-lg-9 mb-0"><a href="{{ path('admin_location_show', {id: department.location.id}) }}">{{ department.location.name }}</a></dd>
     </dl>
     {% if department.closedAt %}
         <p>Закрыт {{ department.closedAt|date('d.m.Y') }}</p>
@@ -27,4 +27,20 @@
         variant: 'outline-danger',
         label: 'Удалить'
     } only %}
+
+    <h2 class="h5 mt-4">Сотрудники и действующие назначения</h2>
+    <ul class="list-group list-group-flush mb-2">
+        {% for assignment in assignments|slice(0, 5) %}
+            <li class="list-group-item">
+                <a href="{{ path('admin_employee_show', {id: assignment.employee.id}) }}">{{ assignment.employee.user.fullName }}</a>
+                · <a href="{{ path('admin_employee-assignment_show', {id: assignment.id}) }}">{{ assignment.position.name }}</a>
+            </li>
+        {% else %}
+            <li class="list-group-item text-body-secondary">Действующих назначений нет</li>
+        {% endfor %}
+    </ul>
+    {% if not department.closed and not department.location.closed %}
+        <a class="btn btn-sm btn-primary my-1" href="{{ path('admin_employee-assignment_create', {departmentId: department.id}) }}">Создать назначение</a>
+    {% endif %}
+    <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_employee-assignment_list', {employee_assignment_filter: {departmentId: department.id}}) }}">Все назначения отдела</a>
 {% endblock %}

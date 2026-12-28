@@ -21,6 +21,26 @@ trait RepositoryQueryTrait
             ->getArrayResult();
     }
 
+    /**
+     * @param int[] $ids
+     * @return array<int, object>
+     */
+    public function findByIdsForRead(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $query = $this->createQueryBuilder('item', 'item.id')
+            ->where('item.id IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->orderBy('item.id')
+            ->getQuery();
+        $this->applyLock($query, LockMode::PESSIMISTIC_READ);
+
+        return $query->getResult();
+    }
+
     private function applyLock(Query $query, ?LockMode $lockMode): void
     {
         if ($lockMode !== null) {

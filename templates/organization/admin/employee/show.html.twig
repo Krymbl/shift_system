@@ -21,6 +21,59 @@
     {% elseif canEdit %}
         <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_employee_edit', {id: employee.id}) }}">Редактировать</a>
     {% endif %}
+
+    <h2 class="h5 mt-4">Действующие назначения</h2>
+    <ul class="list-group list-group-flush mb-2">
+        {% for assignment in assignments|slice(0, 5) %}
+            {% set department = assignment.department %}
+            <li class="list-group-item">
+                <a href="{{ path('admin_location_show', {id: department.location.id}) }}">{{ department.location.name }}</a>
+                · <a href="{{ path('admin_department_show', {id: department.id}) }}">{{ department.name }}</a>
+                · <a href="{{ path('admin_employee-assignment_show', {id: assignment.id}) }}">{{ assignment.position.name }}</a>
+                · {{ assignment.hourlyRate|money }} ₽/ч
+            </li>
+        {% else %}
+            <li class="list-group-item text-body-secondary">Нет действующих назначений на доступных точках</li>
+        {% endfor %}
+    </ul>
+    {% if canAssign %}
+        <a class="btn btn-sm btn-primary my-1" href="{{ path('admin_employee-assignment_create', {employeeId: employee.id}) }}">Создать назначение</a>
+    {% endif %}
+    {% if assignments %}
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_employee-assignment_list', {employee_assignment_filter: {employeeId: employee.id}}) }}">Все назначения</a>
+    {% endif %}
+
+    <h2 class="h5 mt-4">Смена и задачи</h2>
+    {% if shift %}
+        <p>№ {{ shift.id }} · {{ shift.employeeAssignment.department.location.name }}
+            {% include 'common/status.html.twig' with {status: shift.status} only %}
+        </p>
+        {% if shift.status.value == 'open' %}
+            <ul class="list-group list-group-flush mb-2">
+                {% for task in tasks %}
+                    <li class="list-group-item">
+                        <a href="{{ path('admin_task_show', {id: task.id}) }}">№ {{ task.id }} · {{ task.name }}</a>
+                        {% include 'common/status.html.twig' with {status: task.status} only %}
+                    </li>
+                {% else %}
+                    <li class="list-group-item text-body-secondary">Незавершённых задач нет</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    {% else %}
+        <p class="text-body-secondary">На доступных точках нет открытой смены или заявки</p>
+    {% endif %}
+    {% if hasShifts %}
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_shift_list', {shift_filter: {employeeId: employee.id}}) }}">История смен</a>
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_task_list', {task_filter: {employeeId: employee.id}}) }}">Все задачи сотрудника</a>
+    {% endif %}
+    {% if canCorrect %}
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_ledger-entry_create_correction', {employeeId: employee.id}) }}">Начисления и корректировки</a>
+    {% endif %}
+
+    {% if canChangeStatus or canDelete or (is_granted('ROLE_SUPER_ADMIN') and not employee.firedAt) %}
+        <h2 class="h5 mt-4 border-top pt-3">Управление сотрудником и правами</h2>
+    {% endif %}
     {% if canChangeStatus %}
         {% set action = employee.firedAt ? 'reinstate' : 'fire' %}
         {% include 'common/post_action.html.twig' with {

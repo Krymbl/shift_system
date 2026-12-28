@@ -10,6 +10,7 @@ final class ServiceTypeDetailsDto
 {
     public string $name;
     public ?string $description;
+    public int $durationMinutes;
     public int $employeePay;
     public ?int $clientPrice;
     public ?int $requiredPositionId;
@@ -26,6 +27,7 @@ final class ServiceTypeDetailsDto
 
         $dto->name = $serviceType->getName();
         $dto->description = $serviceType->getDescription();
+        $dto->durationMinutes = $serviceType->getDurationMinutes();
         $dto->employeePay = $serviceType->getEmployeePay();
         $dto->clientPrice = $serviceType->getClientPrice();
         $dto->requiredPositionId = $position?->getId();

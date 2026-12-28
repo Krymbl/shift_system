@@ -1,0 +1,28 @@
+{% for object in objects %}
+    {% set orders = ordersByObject[object.id] ?? [] %}
+    <section class="border rounded-3 p-3 mb-3">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-1">
+            <h2 class="h5 fw-semibold mb-0">{{ object.identifier|default('Объект № ' ~ object.id) }}</h2>
+            {% if object.archived %}
+                <span class="badge text-bg-secondary">В архиве</span>
+            {% endif %}
+            <span class="badge text-bg-{{ orders ? 'primary' : 'secondary' }}">
+                {{ orders ? 'На обслуживании' : 'Активных заказов нет' }}
+            </span>
+        </div>
+        {% include 'work_order/object_attributes.html.twig' with {object: object, compact: true} only %}
+        <a class="d-inline-block mt-2" href="{{ path('work-object_history', {objectId: object.id}) }}">История обслуживания</a>
+        {% for order in orders %}
+            <div class="border-top mt-3 pt-3">
+                {% if summaries is defined %}
+                    {% include 'work_order/active_order.html.twig' with {summary: summaries[order.id]} %}
+                {% else %}
+                    <a href="{{ path('work-order_show', {id: order.id}) }}">Заказ № {{ order.id }}</a>
+                    · {{ order.location.name }}
+                {% endif %}
+            </div>
+        {% endfor %}
+    </section>
+{% else %}
+    <p class="text-body-secondary">У вас пока нет объектов обслуживания</p>
+{% endfor %}

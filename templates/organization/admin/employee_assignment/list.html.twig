@@ -1,28 +1,28 @@
-{% extends 'base.html.twig' %}
+{% extends 'common/list.html.twig' %}
 
 {% block title %}Назначения{% endblock %}
+{% block empty_message %}Назначений пока нет{% endblock %}
 
-{% block body %}
-    <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
-    {% include 'common/filters.html.twig' %}
-
-    {% if page is defined %}
-        <p>
-            <a class="btn btn-primary" href="{{ path('admin_employee-assignment_create') }}">Создать</a>
-        </p>
-        <ul class="list-group list-group-flush my-3">
-            {% for assignment in page.items %}
-                <li class="list-group-item py-3">
-                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_employee-assignment_show', {id: assignment.id}) }}">
-                        № {{ assignment.id }} · {{ assignment.employee.user.fullName }} · {{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}
-                    </a>
-                    {% if assignment.endedAt %}
-                        <span class="badge text-bg-secondary">Завершено</span>
-                    {% endif %}
-                </li>
-            {% else %}
-                <li class="list-group-item text-body-secondary py-4">Записей пока нет</li>
-            {% endfor %}
-        </ul>
+{% block actions %}
+    {% if hasLocations %}
+        <a class="btn btn-primary" href="{{ path('admin_employee-assignment_create') }}">Создать</a>
     {% endif %}
+{% endblock %}
+
+{% block results %}
+    <ul class="list-group list-group-flush my-3">
+        {% for assignment in page.items %}
+            <li class="list-group-item py-3 text-break">
+                <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_employee-assignment_show', {id: assignment.id}) }}">
+                    № {{ assignment.id }} · {{ assignment.employee.user.fullName }}
+                </a>
+                <span class="badge text-bg-{{ assignment.endedAt ? 'secondary' : 'success' }}">{{ assignment.endedAt ? 'Завершено' : 'Действует' }}</span>
+                <div class="mt-1">{{ assignment.department.location.name }} · {{ assignment.department.name }} · {{ assignment.position.name }}</div>
+                <div class="small text-body-secondary">
+                    С {{ assignment.startedAt|date('d.m.Y') }}{% if assignment.endedAt %} по {{ assignment.endedAt|date('d.m.Y') }}{% endif %}
+                    · {{ assignment.hourlyRate|money }} ₽/ч
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
 {% endblock %}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Form;
 
+use App\Common\Validator\Password;
 use App\Identity\Dto\UserUpdatePasswordDto;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\PasswordType;
@@ -26,12 +27,15 @@ final class UserUpdatePasswordType extends AbstractType
             ->add('newPassword', RepeatedType::class, [
                 'type' => PasswordType::class,
                 'invalid_message' => 'Пароли не совпадают',
-                'first_options' => ['label' => 'Новый пароль'],
+                'first_options' => [
+                    'label' => 'Новый пароль',
+                    'help' => Password::REQUIREMENTS,
+                ],
                 'second_options' => ['label' => 'Повторите пароль'],
                 'options' => [
                     'attr' => [
-                        'minlength' => 8,
-                        'maxlength' => 100,
+                        'minlength' => Password::MIN_LENGTH,
+                        'maxlength' => Password::MAX_LENGTH,
                         'class' => 'new-password-input',
                         'placeholder' => 'Новый пароль'
                     ],

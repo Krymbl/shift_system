@@ -1,25 +1,23 @@
-{% extends 'base.html.twig' %}
+{% extends 'common/list.html.twig' %}
 
-{% block body %}
-    <h1 class="h3 fw-semibold mb-4">Пользователи</h1>
-    {% include 'common/filters.html.twig' %}
+{% block title %}Пользователи{% endblock %}
+{% block empty_message %}Пользователей пока нет{% endblock %}
 
-    {% if page is defined %}
-        <ul class="list-group list-group-flush my-3">
-            {% for user in page.items %}
-                <li class="list-group-item py-3">
-                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_user_show', {id: user.id}) }}">
-                        {{ user.lastName }} {{ user.firstName }} · {{ user.email }}
-                    </a>
-                    {% if user.deactivatedAt %}
-                        <span class="badge text-bg-secondary">Деактивирован</span>
-                    {% elseif user.firstLoginPending %}
-                        <span class="badge text-bg-warning">Ожидает первого входа</span>
-                    {% endif %}
-                </li>
-            {% else %}
-                <li class="list-group-item text-body-secondary py-4">Пользователи не найдены</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
+{% block results %}
+    <ul class="list-group list-group-flush my-3">
+        {% for user in page.items %}
+            <li class="list-group-item py-3 text-break">
+                <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_user_show', {id: user.id}) }}">
+                    {{ user.lastName }} {{ user.firstName }} {{ user.patronymic }}
+                </a>
+                {% include 'common/account_status.html.twig' with {account: user} only %}
+                <div class="small text-body-secondary text-break mt-1">
+                    {{ user.email }}
+                    {% for role in user.roles %}
+                        {% if role != 'ROLE_USER' %} · {{ enum('App\\Identity\\Enum\\Role').from(role).title }}{% endif %}
+                    {% endfor %}
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
 {% endblock %}

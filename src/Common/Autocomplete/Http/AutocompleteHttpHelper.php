@@ -24,7 +24,7 @@ final readonly class AutocompleteHttpHelper
         $page = $this->getPageNumber($request);
 
         return new AutocompleteQueryDto(
-            mb_trim($request->query->getString('query')),
+            trim($request->query->getString('query')),
             ($page - 1) * $this->pageSize,
             $this->pageSize + 1,
         );

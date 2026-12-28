@@ -1,0 +1,15 @@
+{% for action, label in {'approve': 'Открыть смену', 'reject': 'Отклонить заявку'} %}
+    <form
+        class="shift-action-form d-inline-block my-1 align-middle"
+        method="post"
+        action="{{ path('admin_shift_' ~ action, listParams|merge({id: shift.id})) }}"
+    >
+        <input
+            class="token-input"
+            type="hidden"
+            name="_token"
+            value="{{ csrf_token('shift_' ~ action) }}"
+        >
+        <button class="btn btn-sm btn-{{ action == 'approve' ? 'success' : 'outline-danger' }}">{{ label }}</button>
+    </form>
+{% endfor %}

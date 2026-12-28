@@ -1,0 +1,27 @@
+{% if order.status.value == 'open' %}
+    <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_work-order_edit', {id: order.id}) }}">Редактировать</a>
+    {% for action, label in {close: 'Закрыть', cancel: 'Отменить'} %}
+        {% if action in actions %}
+            {% include 'common/post_action.html.twig' with {
+                url: path('admin_work-order_change_status', params|merge({id: order.id, action: action})),
+                token: 'work-order_' ~ action,
+                variant: action == 'close' ? 'success' : 'outline-danger',
+                label: label,
+            } only %}
+        {% endif %}
+    {% endfor %}
+{% elseif order.status.value == 'closed' and not order.paidAt %}
+    <form class="work-order-action-form d-inline-block my-1 align-middle" method="post"
+          action="{{ path('admin_work-order_pay', params|merge({id: order.id})) }}">
+        <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('work-order_pay') }}">
+        <label class="form-label">
+            Способ оплаты
+            <select class="method-input form-select form-select-sm" name="method">
+                {% for method in paymentMethods %}
+                    <option value="{{ method.value }}">{{ method.title }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button class="btn btn-sm btn-success">Зафиксировать оплату</button>
+    </form>
+{% endif %}

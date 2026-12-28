@@ -1,22 +1,47 @@
-{{ form_start(form, {attr: {class: form.vars.attr.class|default('') ~ ' filter-form row g-3 align-items-end mb-4'}}) }}
-    {{ form_errors(form) }}
-    {% for field in form %}
-        {% if field.vars.name != 'sort' %}
-            {{ form_row(field, {row_attr: {class: 'col-sm-6 col-lg-4 col-xl-3'}}) }}
+{% set hasSort = form.sort is defined and (form.sort has some field => field.vars.value in ['ASC', 'DESC']) %}
+{% set sortOpen = hasSort or (form.sort is defined and not form.sort.vars.valid) %}
+{% set expanded = sortOpen or not form.vars.valid %}
+{% set showReset = hasFilters or hasSort or not form.vars.valid %}
+{% set resetUrl = path(app.request.attributes.get('_route'), app.request.attributes.get('_route_params')|merge(filterParams|default({}))) %}
+
+<div class="d-flex d-md-none align-items-center flex-wrap gap-2 mb-3">
+    <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#listFilters"
+            aria-expanded="{{ expanded ? 'true' : 'false' }}" aria-controls="listFilters">
+        Фильтры
+        {% if hasFilters or hasSort %}
+            <span class="badge text-bg-primary">{{ hasFilters ? 'Активны' : 'Сортировка' }}</span>
         {% endif %}
-    {% endfor %}
-    <div class="col-auto d-flex gap-2">
-        <button class="btn btn-primary" type="submit">Применить</button>
-        <a class="btn btn-outline-secondary" href="{{ path(app.request.attributes.get('_route'), app.request.attributes.get('_route_params')) }}">Сбросить</a>
-    </div>
-    <details class="col-12"{{ form.sort.vars.data or not form.sort.vars.valid ? ' open' : '' }}>
-        <summary class="text-primary">Сортировка</summary>
-        {{ form_errors(form.sort) }}
-        <p class="form-text">Поля применяются сверху вниз.</p>
-        <div class="row g-2">
-            {% for field in form.sort %}
-                {{ form_row(field, {row_attr: {class: 'col-sm-6 col-lg-3'}}) }}
-            {% endfor %}
+    </button>
+    {% if showReset %}
+        <a class="btn btn-outline-secondary" href="{{ resetUrl }}">Сбросить</a>
+    {% endif %}
+</div>
+<div id="listFilters" class="collapse d-md-block{{ expanded ? ' show' : '' }}">
+    {{ form_start(form, {attr: {class: form.vars.attr.class|default('') ~ ' filter-form row g-3 align-items-end mb-4'}}) }}
+        {{ form_errors(form) }}
+        {% for name, value in filterParams|default({}) %}
+            <input type="hidden" name="{{ name }}" value="{{ value }}">
+        {% endfor %}
+        {% for field in form %}
+            {% if field.vars.name != 'sort' %}
+                {{ form_row(field, {row_attr: {class: 'col-sm-6 col-lg-4 col-xl-3'}}) }}
+            {% endif %}
+        {% endfor %}
+        <div class="col-auto d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" type="submit">Применить</button>
+            <a class="btn btn-outline-secondary{{ showReset ? ' d-none d-md-inline-block' : '' }}" href="{{ resetUrl }}">Сбросить</a>
         </div>
-    </details>
-{{ form_end(form) }}
+        {% if form.sort is defined %}
+            <details class="col-12"{{ sortOpen ? ' open' : '' }}>
+                <summary class="text-primary">Сортировка</summary>
+                {{ form_errors(form.sort) }}
+                <p class="form-text">Поля применяются сверху вниз.</p>
+                <div class="row g-2">
+                    {% for field in form.sort %}
+                        {{ form_row(field, {row_attr: {class: 'col-sm-6 col-lg-3'}}) }}
+                    {% endfor %}
+                </div>
+            </details>
+        {% endif %}
+    {{ form_end(form) }}
+</div>

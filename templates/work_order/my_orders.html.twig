@@ -1,24 +1,30 @@
-{% extends 'base.html.twig' %}
+{% extends 'common/list.html.twig' %}
 
-{% block title %}Мои заказы{% endblock %}
+{% block title %}{{ object ? 'История обслуживания · ' ~ (object.identifier|default('№ ' ~ object.id)) : 'Мои заказы' }}{% endblock %}
+{% block empty_message %}{{ object ? 'У этого объекта пока нет заказов' : 'У вас пока нет заказов' }}{% endblock %}
 
-{% block body %}
-    <h1 class="h3 fw-semibold mb-4">Мои заказы</h1>
-    {% include 'common/filters.html.twig' %}
-
-    {% if page is defined %}
-        <ul class="list-group list-group-flush my-3">
-            {% for order in page.items %}
-                <li class="list-group-item py-3">
-                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('work-order_show', {id: order.id}) }}">№ {{ order.id }}</a>
-                    · {{ order.location.name }} {% include 'common/status.html.twig' with {status: order.status} only %}
-                    {% if order.finalPriceSnapshot is not null %}
-                        · {{ order.finalPriceSnapshot|money }} ₽ · {{ order.paidAt ? 'Оплачен' : 'Ожидает оплаты' }}
-                    {% endif %}
-                </li>
-            {% else %}
-                <li class="list-group-item text-body-secondary py-4">Заказов пока нет</li>
-            {% endfor %}
-        </ul>
+{% block actions %}
+    {% if object %}
+        <a class="btn btn-outline-secondary" href="{{ path('work-object_mine') }}">Мои объекты</a>
     {% endif %}
+{% endblock %}
+
+{% block results %}
+    <ul class="list-group list-group-flush my-3">
+        {% for order in page.items %}
+            <li class="list-group-item py-3 text-break">
+                <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('work-order_show', {id: order.id}) }}">№ {{ order.id }}</a>
+                · {{ order.createdAt|date('d.m.Y') }} · {{ order.location.name }} {% include 'common/status.html.twig' with {status: order.status} only %}
+                {% if order.finalPriceSnapshot is not null %}
+                    · {{ order.finalPriceSnapshot|money }} ₽ · {{ order.paidAt ? 'Оплачен' : 'Ожидает оплаты' }}
+                {% endif %}
+                {% set orderObject = objects[loop.index0] ?? null %}
+                {% if not object and orderObject %}
+                    <div class="small mt-1">
+                        <a href="{{ path('work-object_history', {objectId: orderObject.id}) }}">Объект {{ orderObject.identifier|default('№ ' ~ orderObject.id) }}</a>
+                    </div>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
 {% endblock %}

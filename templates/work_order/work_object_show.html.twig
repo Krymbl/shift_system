@@ -1,0 +1,30 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Объект № {{ object.id }}{% endblock %}
+
+{% block body %}
+    <h1 class="h3 fw-semibold mb-3">{{ block('title') }}</h1>
+    <p class="text-break">
+        {{ object.identifier|default('Без идентификатора') }}
+        <span class="badge text-bg-{{ object.archived ? 'secondary' : 'success' }}">{{ object.archived ? 'В архиве' : 'Действующий' }}</span>
+    </p>
+    {% include 'work_order/object_attributes.html.twig' with {object: object} only %}
+    <p class="my-3">Владелец · <a href="{{ path('admin_client_show', {id: object.client.id}) }}">{{ object.client.user.fullName }}</a></p>
+    {% if hasLocations and not object.archived %}
+        <a class="btn btn-sm btn-primary my-1" href="{{ path('admin_work-order_create', {workObjectId: object.id}) }}">Создать заказ</a>
+    {% endif %}
+    {% include 'work_order/work_object_actions.html.twig' with {object: object, params: {from: 'object'}} only %}
+
+    {% if hasLocations %}
+        {% include 'work_order/admin/work_order/related.html.twig' with {
+            title: 'Активные заказы', orders: orders, empty: 'Активных заказов нет',
+            filters: {workObjectId: object.id, status: 'open'}, link: 'Все активные заказы',
+        } only %}
+        {% include 'work_order/admin/work_order/related.html.twig' with {
+            title: 'История обслуживания', orders: history, empty: 'Закрытых и отменённых заказов пока нет',
+            filters: {workObjectId: object.id}, link: 'Полная история обслуживания',
+        } only %}
+    {% else %}
+        <p class="mt-3 text-body-secondary">У вас нет доступных точек</p>
+    {% endif %}
+{% endblock %}

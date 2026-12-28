@@ -1,0 +1,9 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Мои объекты{% endblock %}
+
+{% block body %}
+    <h1 class="h3 fw-semibold mb-3">{{ block('title') }}</h1>
+    {% include 'work_order/client_objects.html.twig' %}
+    <a class="btn btn-outline-primary" href="{{ path('work-order_mine') }}">Все мои заказы</a>
+{% endblock %}

@@ -9,15 +9,46 @@
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Статус</dt>
         <dd class="col-sm-8 col-lg-9 mb-0">{% include 'common/status.html.twig' with {status: task.status} only %}</dd>
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Точка</dt>
-        <dd class="col-sm-8 col-lg-9 mb-0">{{ task.location.name }}</dd>
+        <dd class="col-sm-8 col-lg-9 mb-0"><a href="{{ path('admin_location_show', {id: task.location.id}) }}">{{ task.location.name }}</a></dd>
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Заказ-наряд</dt>
-        <dd class="col-sm-8 col-lg-9 mb-0">{{ task.workOrder ? '№ ' ~ task.workOrder.id : 'Внутренняя задача' }}</dd>
+        <dd class="col-sm-8 col-lg-9 mb-0">
+            {% if task.workOrder %}
+                <a href="{{ path('admin_work-order_show', {id: task.workOrder.id}) }}">№ {{ task.workOrder.id }}</a>
+            {% else %}
+                Внутренняя задача
+            {% endif %}
+        </dd>
+        {% if task.workOrder?.workObject %}
+            {% set object = task.workOrder.workObject %}
+            <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Объект</dt>
+            <dd class="col-sm-8 col-lg-9 mb-0">
+                <a href="{{ path('admin_work-object_show', {id: object.id}) }}">{{ object.identifier|default('№ ' ~ object.id) }}</a>
+                {% include 'work_order/object_attributes.html.twig' with {object: object} only %}
+            </dd>
+        {% endif %}
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Услуга</dt>
-        <dd class="col-sm-8 col-lg-9 mb-0">{{ task.serviceType?.name ?? 'Разовая задача' }}</dd>
+        <dd class="col-sm-8 col-lg-9 mb-0">
+            {% if task.serviceType %}
+                <a href="{{ path('admin_service-type_show', {id: task.serviceType.id}) }}">{{ task.serviceType.name }}</a>
+            {% else %}
+                Разовая задача
+            {% endif %}
+        </dd>
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Рекомендуемая должность</dt>
         <dd class="col-sm-8 col-lg-9 mb-0">{{ task.requiredPosition?.name ?? '—' }}</dd>
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Исполнитель и смена</dt>
-        <dd class="col-sm-8 col-lg-9 mb-0">{{ task.shift ? task.shift.employee.user.fullName ~ ' · № ' ~ task.shift.id : '—' }}</dd>
+        <dd class="col-sm-8 col-lg-9 mb-0">
+            {% if task.shift %}
+                <a href="{{ path('admin_employee_show', {id: task.shift.employee.id}) }}">{{ task.shift.employee.user.fullName }}</a>
+                · смена № {{ task.shift.id }}
+            {% else %}
+                —
+            {% endif %}
+        </dd>
+        {% if task.durationMinutes is not null %}
+            <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Время на выполнение</dt>
+            <dd class="col-sm-8 col-lg-9 mb-0">{{ task.durationMinutes // 60 }} ч {{ task.durationMinutes % 60 }} мин</dd>
+        {% endif %}
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Дедлайн</dt>
         <dd class="col-sm-8 col-lg-9 mb-0">{{ task.deadlineAt ? task.deadlineAt|date('d.m.Y H:i') : '—' }}</dd>
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Оплата сотруднику</dt>
@@ -38,21 +69,25 @@
     {% if task.status.allowsEditing() %}
         <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_task_edit', {id: task.id}) }}">Редактировать</a>
     {% endif %}
+    {% set params = {id: task.id} %}
+    {% if app.request.query.getString('from') == 'home' %}
+        {% set params = params|merge({from: 'home', boardPage: app.request.query.getInt('boardPage', 1)}) %}
+    {% endif %}
     {% set actions = {
         'new': {'assign': 'Назначить', 'cancel': 'Отменить'},
         'assigned': {'cancel': 'Отменить'},
         'in_progress': {'cancel': 'Отменить'},
         'submitted': {'accept': 'Принять', 'return': 'Вернуть на доработку', 'cancel': 'Отменить'},
-        'cancelled': {'reopen': 'Открыть снова'}
+        'cancelled': canReopen ? {'reopen': 'Открыть снова'} : {}
     } %}
     {% for action, label in actions[task.status.value]|default({}) %}
         {% if action == 'assign' and shiftForm is null %}
-            <p>На точке нет открытых смен.</p>
+            <p>На точке нет открытых смен. <a href="{{ path('admin_shift_list', {shift_filter: {locationId: task.location.id}}) }}">Смены точки</a></p>
         {% else %}
             <form
                 class="task-action-form my-2"
                 method="post"
-                action="{{ path('admin_task_change_status', {id: task.id, action: action}) }}"
+                action="{{ path('admin_task_change_status', params|merge({action: action})) }}"
             >
                 <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('admin_task_' ~ action) }}">
                 <input class="change-id-input" type="hidden" name="lastChangeId" value="{{ (changes|last).id ?? 0 }}">

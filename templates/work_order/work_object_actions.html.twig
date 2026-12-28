@@ -1,0 +1,17 @@
+{% if object.archived %}
+    {% set actions = {reinstate: 'Восстановить'} %}
+{% else %}
+    <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_work-object_edit', {id: object.id, from: params.from ?? null}) }}">Редактировать</a>
+    {% set actions = {archive: 'Архивировать'} %}
+{% endif %}
+{% if is_granted(constant('App\\WorkOrder\\Voter\\WorkObjectVoter::DELETE'), object) %}
+    {% set actions = actions|merge({delete: 'Удалить'}) %}
+{% endif %}
+{% for action, label in actions %}
+    {% include 'common/post_action.html.twig' with {
+        url: path('admin_work-object_change_status', params|merge({id: object.id, action: action})),
+        token: 'work-object_' ~ action,
+        variant: action == 'delete' ? 'outline-danger' : 'outline-secondary',
+        label: label,
+    } only %}
+{% endfor %}

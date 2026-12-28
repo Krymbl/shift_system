@@ -1,0 +1,147 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Обзор системы{% endblock %}
+
+{% block body %}
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h3 fw-semibold mb-0">{{ block('title') }}</h1>
+        {% if not initialSetup %}
+            <div class="dropdown">
+                <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Создать</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="{{ path('admin_location_create') }}">Создать точку</a></li>
+                    {% if locations %}
+                        <li><a class="dropdown-item" href="{{ path('admin_department_create') }}">Создать отдел</a></li>
+                    {% endif %}
+                    <li><a class="dropdown-item" href="{{ path('admin_position_create') }}">Создать должность</a></li>
+                    <li><a class="dropdown-item" href="{{ path('admin_employee_create') }}">Создать сотрудника</a></li>
+                    {% if locations and totals.employees %}
+                        <li><a class="dropdown-item" href="{{ path('admin_employee-assignment_create') }}">Создать назначение</a></li>
+                    {% endif %}
+                </ul>
+            </div>
+        {% endif %}
+    </div>
+    {% if initialSetup %}
+        <p>Точек пока нет. Создайте первую точку, чтобы добавить в неё отделы.</p>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-primary" href="{{ path('admin_location_create') }}">Создать точку</a>
+            <a class="btn btn-outline-primary" href="{{ path('admin_position_create') }}">Создать должность</a>
+            <a class="btn btn-outline-primary" href="{{ path('admin_employee_create') }}">Создать сотрудника</a>
+        </div>
+    {% else %}
+        {% set overview = {
+            'Действующие точки': {total: locations|length, url: path('admin_location_list', {location_filter: {active: 1}})},
+            'Сотрудники в штате': {total: totals.employees, url: path('admin_employee_list', {employee_filter: {active: 1}})},
+            'Сейчас на смене': {total: totals.opened, url: path('admin_shift_list', {shift_filter: {status: 'open'}})},
+            'Открытые заказы': {total: totals.orders, url: path('admin_work-order_list', {work_order_filter: {status: 'open'}})},
+        } %}
+        <div class="row row-cols-2 row-cols-lg-4 g-2 g-lg-3 mb-4">
+            {% for label, item in overview %}
+                <div class="col">
+                    <a class="overview-link d-flex flex-column justify-content-between h-100 bg-body p-3 border rounded-3 text-decoration-none" href="{{ item.url }}">
+                        <span class="small text-body-secondary">{{ label }}</span>
+                        <span class="fs-3 fw-semibold {{ item.total ? 'text-body' : 'text-body-secondary' }}">{{ item.total }}</span>
+                    </a>
+                </div>
+            {% endfor %}
+        </div>
+
+        <h2 class="h5 mb-3">Ожидают решения</h2>
+        {% set sections = {
+            requested: {label: 'Заявки на смену', rows: requests, url: path('admin_shift_list', {shift_filter: {status: 'requested'}})},
+            submitted: {label: 'Задачи на проверке', rows: submitted, url: path('admin_task_list', {task_filter: {status: 'submitted'}})},
+            overdue: {label: 'Просроченные задачи', rows: overdue, url: path('admin_task_list', {task_filter: {progress: 'overdue'}})},
+            unassigned: {label: 'Без исполнителя', rows: unassigned, url: path('admin_task_list', {task_filter: {status: 'new'}})},
+        } %}
+        <div class="row row-cols-1 row-cols-lg-2 g-3 mb-4">
+            {% for key, section in sections|filter((item, key) => totals[key] > 0) %}
+                <div class="col">
+                    <section class="border rounded-3 p-3 h-100">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <h3 class="h6 mb-0 me-auto">{{ section.label }} <span class="badge text-bg-light">{{ totals[key] }}</span></h3>
+                            {% if totals[key] > section.rows|length %}
+                                <a class="small" href="{{ section.url }}">Показать все</a>
+                            {% endif %}
+                        </div>
+                        <ul class="list-group list-group-flush small">
+                            {% for id, row in section.rows %}
+                                <li class="list-group-item px-0 pb-1 d-flex flex-wrap align-items-center gap-2">
+                                    {% if key == 'requested' %}
+                                        {% set assignment = row.employeeAssignment %}
+                                        {% set location = assignment.department.location %}
+                                        <div class="me-auto">
+                                            <strong>{{ row.employee.user.fullName }}</strong>
+                                            <div class="text-body-secondary">{{ location.name }} · {{ assignment.position.name }} · {{ row.createdAt|date('d.m.Y H:i') }}</div>
+                                        </div>
+                                        <a class="btn btn-sm btn-outline-primary" href="{{ path('admin_shift_list', {shift_filter: {status: 'requested', locationId: location.id, employeeId: row.employee.id}}) }}">Рассмотреть</a>
+                                    {% elseif key == 'unassigned' %}
+                                        <div class="me-auto">{{ locations[id] ?? ('Точка № ' ~ id) }} · <strong>{{ row }}</strong></div>
+                                        <a class="btn btn-sm btn-outline-primary" href="{{ path('admin_task_list', {task_filter: {locationId: id, status: 'new'}}) }}">Перейти к распределению</a>
+                                    {% else %}
+                                        <div class="me-auto">
+                                            <strong>№ {{ row.id }} · {{ row.name }}</strong>
+                                            <div class="text-body-secondary">
+                                                {{ row.location.name }} · {{ row.shift?.employee.user.fullName ?? 'Не назначен' }}
+                                                {% if key == 'overdue' %}
+                                                    · <span class="text-danger">Срок {{ row.deadlineAt|date('d.m.Y H:i') }}</span>
+                                                {% elseif (latest[row.id] ?? null)?.toStatus?.value == 'submitted' %}
+                                                    · Сдана {{ latest[row.id].createdAt|date('d.m.Y H:i') }}
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        <a class="btn btn-sm btn-outline-primary" href="{{ path('admin_task_show', {id: row.id}) }}">{{ key == 'submitted' ? 'Проверить' : 'Открыть' }}</a>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </section>
+                </div>
+            {% else %}
+                <p class="text-body-secondary mb-0">Нет ожидающих действий.</p>
+            {% endfor %}
+        </div>
+
+        <h2 class="h5 mb-3">Действующие точки</h2>
+        {% if locations %}
+            {% set columns = ['Назначено сотрудников', 'На смене', 'Заявки', 'Открытые заказы', 'Незавершённые задачи', 'На проверке'] %}
+            <table class="overview-locations table table-hover align-middle text-center small">
+                <thead>
+                    <tr>
+                        <th class="text-start" scope="col">Точка</th>
+                        {% for label in columns %}
+                            <th scope="col">{{ label }}</th>
+                        {% endfor %}
+                        <th scope="col">Рабочая доска</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for id, name in locations %}
+                        {% set metrics = [
+                            {total: employees[id] ?? 0, url: path('admin_employee_list', {employee_filter: {locationId: id, active: 1}})},
+                            {total: shifts[id].opened ?? 0, url: path('admin_shift_list', {shift_filter: {locationId: id, status: 'open'}})},
+                            {total: shifts[id].requested ?? 0, url: path('admin_shift_list', {shift_filter: {locationId: id, status: 'requested'}})},
+                            {total: orders[id] ?? 0, url: path('admin_work-order_list', {work_order_filter: {locationId: id, status: 'open'}})},
+                            {total: tasks[id].unfinished ?? 0, url: path('admin_task_list', {task_filter: {locationId: id, progress: 'unfinished'}})},
+                            {total: tasks[id].submitted ?? 0, url: path('admin_task_list', {task_filter: {locationId: id, status: 'submitted'}})},
+                        ] %}
+                        <tr>
+                            <th class="text-start" scope="row"><a class="link-body-emphasis link-underline-opacity-0 link-underline-opacity-100-hover" href="{{ path('admin_location_show', {id: id}) }}">{{ name }}</a></th>
+                            {% for index, metric in metrics %}
+                                <td>
+                                    <a class="overview-link d-block p-1 rounded text-decoration-none {{ metric.total ? 'text-body fw-semibold' : 'text-body-secondary' }}" href="{{ metric.url }}" aria-label="{{ columns[index] }} · {{ name }} · {{ metric.total }}">
+                                        <span class="d-block d-lg-none text-body-secondary fw-normal">{{ columns[index] }}</span>
+                                        {{ metric.total }}
+                                    </a>
+                                </td>
+                            {% endfor %}
+                            <td><a class="btn btn-sm btn-outline-primary text-nowrap" href="{{ path('home', {locationId: id}) }}">Рабочая доска</a></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="text-body-secondary">Все точки закрыты. <a href="{{ path('admin_location_list') }}">Перейти к списку точек</a></p>
+        {% endif %}
+    {% endif %}
+{% endblock %}

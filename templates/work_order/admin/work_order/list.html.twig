@@ -1,69 +1,43 @@
-{% extends 'base.html.twig' %}
+{% extends 'common/list.html.twig' %}
 
 {% block title %}Заказ-наряды{% endblock %}
+{% block empty_message %}Заказ-нарядов пока нет{% endblock %}
 
-{% block body %}
-    <h1 class="h3 fw-semibold mb-4">Заказ-наряды</h1>
-    {% include 'common/filters.html.twig' %}
-
-    {% if page is defined %}
-        {% set listParams = {page: page.pageNumber, (form.vars.name): app.request.query.all(form.vars.name)} %}
-        <a class="btn btn-primary" href="{{ path('admin_work-order_create') }}">Создать заказ</a>
-        <a class="btn btn-primary" href="{{ path('admin_work-order-product_create') }}">Добавить товар</a>
-        <ul class="list-group list-group-flush my-3">
-            {% for workOrder in page.items %}
-                <li class="list-group-item py-3">
-                    <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_work-order_show', {id: workOrder.id}) }}">№ {{ workOrder.id }}</a>
-                    · {{ workOrder.location.name }} {% include 'common/status.html.twig' with {status: workOrder.status} only %}
-                    {% if workOrder.status.value == 'open' %}
-                        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_work-order_edit', {id: workOrder.id}) }}">Редактировать</a>
-                        {% for action, label in {'close':'Закрыть','cancel':'Отменить'} %}
-                            <form
-                                class="work-order-action-form d-inline-block my-1 align-middle"
-                                method="post"
-                                action="{{ path('admin_work-order_change_status', listParams|merge({id: workOrder.id, action: action})) }}"
-                            >
-                                <input
-                                    class="token-input"
-                                    type="hidden"
-                                    name="_token"
-                                    value="{{ csrf_token('work-order_' ~ action) }}"
-                                >
-                                <button class="btn btn-sm btn-{{ action == 'close' ? 'success' : 'outline-danger' }}">{{ label }}</button>
-                            </form>
-                        {% endfor %}
-                    {% elseif workOrder.status.value == 'closed' %}
-                        · {{ workOrder.finalPriceSnapshot|money }} ₽
-                        {% if workOrder.paidAt %}
-                            <span class="badge text-bg-success">Оплачен</span>
-                        {% else %}
-                            <form
-                                class="work-order-action-form d-inline-block my-1 align-middle"
-                                method="post"
-                                action="{{ path('admin_work-order_pay', listParams|merge({id: workOrder.id})) }}"
-                            >
-                                <input
-                                    class="token-input"
-                                    type="hidden"
-                                    name="_token"
-                                    value="{{ csrf_token('work-order_pay') }}"
-                                >
-                                <label class="form-label">
-                                    Способ оплаты
-                                    <select class="method-input form-select form-select-sm" name="method">
-                                        {% for method in paymentMethods %}
-                                            <option value="{{ method.value }}">{{ method.title }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </label>
-                                <button class="btn btn-sm btn-success">Принять оплату</button>
-                            </form>
-                        {% endif %}
-                    {% endif %}
-                </li>
-            {% else %}
-                <li class="list-group-item text-body-secondary py-4">Заказов пока нет</li>
-            {% endfor %}
-        </ul>
+{% block actions %}
+    {% if hasLocations %}
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-primary" href="{{ path('admin_work-order_create') }}">Создать заказ</a>
+            <a class="btn btn-outline-primary" href="{{ path('admin_work-order-product_create') }}">Добавить товар</a>
+        </div>
     {% endif %}
+{% endblock %}
+
+{% block results %}
+    <ul class="list-group list-group-flush my-3">
+        {% for workOrder in page.items %}
+            <li class="list-group-item py-3 text-break">
+                <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_work-order_show', {id: workOrder.id}) }}">№ {{ workOrder.id }}</a>
+                · {{ workOrder.location.name }} {% include 'common/status.html.twig' with {status: workOrder.status} only %}
+                {% if workOrder.status.value == 'closed' %}
+                    · {{ workOrder.finalPriceSnapshot|money }} ₽
+                    <span class="badge text-bg-{{ workOrder.paidAt ? 'success' : 'warning' }}">{{ workOrder.paidAt ? 'Оплачен' : 'Ожидает оплаты' }}</span>
+                {% endif %}
+                <div class="small text-body-secondary my-1">
+                    {% if workOrder.client %}
+                        <a href="{{ path('admin_client_show', {id: workOrder.client.id}) }}">{{ workOrder.client.user.fullName }}</a>
+                    {% else %}
+                        Без клиента
+                    {% endif %}
+                    {% set object = workOrder.workObject %}
+                    {% if object %}
+                        · <a href="{{ path('admin_work-object_show', {id: object.id}) }}">{{ object.identifier|default('№ ' ~ object.id) }}</a>
+                    {% endif %}
+                </div>
+                {% include 'work_order/admin/work_order/actions.html.twig' with {
+                    order: workOrder, params: listParams, paymentMethods: paymentMethods,
+                    actions: statusActions[workOrder.id] ?? [],
+                } only %}
+            </li>
+        {% endfor %}
+    </ul>
 {% endblock %}

@@ -1,0 +1,8 @@
+<div class="small text-body-secondary">
+    {% if task.workOrder %}
+        Заказ № {{ task.workOrder.id }}
+        {% set object = task.workOrder.workObject %}
+        {% if object %} · Объект {{ object.identifier|default('№ ' ~ object.id) }}{% endif %}
+    {% endif %}
+    {% include 'task/deadline.html.twig' with {task: task} only %}
+</div>

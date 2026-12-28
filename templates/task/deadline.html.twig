@@ -1,0 +1,6 @@
+{% if task.deadlineAt %}
+    {% set overdue = task.status.value not in ['accepted', 'cancelled'] and task.deadlineAt < date() %}
+    <div class="small {{ overdue ? 'text-danger fw-semibold' : 'text-body-secondary' }}">
+        {{ overdue ? 'Просрочена' : 'Дедлайн' }} · {{ task.deadlineAt|date('d.m.Y H:i') }}
+    </div>
+{% endif %}

@@ -64,7 +64,10 @@ final class UserController extends AbstractController
             if ($result->emailQueued) {
                 $this->addFlash('success', 'Письмо с кодом поставлено в очередь');
             } else {
-                $this->addFlash('warning', 'Не удалось поставить письмо в очередь. Передайте код пользователю лично');
+                $this->addFlash(
+                    'warning',
+                    'Не удалось поставить письмо в очередь. Передайте код пользователю лично'
+                );
             }
         } catch (FirstLoginCodeUnavailableException $e) {
             $this->addFlash('error', $e->getMessage());
@@ -83,6 +86,9 @@ final class UserController extends AbstractController
 
         return $this->render('identity/admin/user/show.html.twig', [
             'user' => UserDto::fromUser($user),
+            'profiles' => $this->service->getProfileIds($user),
+            'isSuperAdmin' => $user->isSuperAdmin(),
+            'isAdmin' => $user->isAdmin(),
             'canEdit' => !$user->isDeactivated() && $this->isGranted(UserVoter::EDIT, $user),
             'canDelete' => $this->isGranted(UserVoter::DELETE, $user),
             'canLinkEmployee' => $this->isGranted(UserVoter::LINK_EMPLOYEE, $user),

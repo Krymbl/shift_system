@@ -26,4 +26,28 @@
             label: 'Удалить'
         } only %}
     {% endif %}
+
+    <h2 class="h5 mt-4">Действующие объекты</h2>
+    <ul class="list-group list-group-flush mb-2">
+        {% for object in objects|slice(0, 5) %}
+            <li class="list-group-item">
+                <a href="{{ path('admin_work-object_show', {id: object.id}) }}">{{ object.identifier|default('№ ' ~ object.id) }}</a>
+                {% include 'work_order/object_attributes.html.twig' with {object: object} only %}
+            </li>
+        {% else %}
+            <li class="list-group-item text-body-secondary">Действующих объектов нет</li>
+        {% endfor %}
+    </ul>
+    <a class="btn btn-sm btn-primary my-1" href="{{ path('admin_work-object_create', {clientId: client.id}) }}">Создать объект</a>
+    <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_work-object_list', {work_object_filter: {clientId: client.id}}) }}">Все объекты</a>
+    {% if hasLocations %}
+        {% include 'work_order/admin/work_order/related.html.twig' with {
+            title: 'Активные заказы', orders: orders, empty: 'Активных заказов нет',
+            filters: {clientId: client.id, status: 'open'}, link: 'Все активные заказы',
+        } only %}
+        <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_work-order_list', {work_order_filter: {clientId: client.id}}) }}">История заказов</a>
+        <a class="btn btn-sm btn-primary my-1" href="{{ path('admin_work-order_create', {clientId: client.id}) }}">Создать заказ</a>
+    {% else %}
+        <p class="mt-3 text-body-secondary">У вас нет доступных точек</p>
+    {% endif %}
 {% endblock %}

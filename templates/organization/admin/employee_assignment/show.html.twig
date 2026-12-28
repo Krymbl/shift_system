@@ -7,11 +7,11 @@
     <p>{{ assignment.position.name }}</p>
     <dl class="row gy-2 mb-4">
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Сотрудник</dt>
-        <dd class="col-sm-8 col-lg-9 mb-0">{{ assignment.employee.user.fullName }}</dd>
+        <dd class="col-sm-8 col-lg-9 mb-0"><a href="{{ path('admin_employee_show', {id: assignment.employee.id}) }}">{{ assignment.employee.user.fullName }}</a></dd>
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Точка</dt>
-        <dd class="col-sm-8 col-lg-9 mb-0">{{ assignment.department.location.name }}</dd>
+        <dd class="col-sm-8 col-lg-9 mb-0"><a href="{{ path('admin_location_show', {id: assignment.department.location.id}) }}">{{ assignment.department.location.name }}</a></dd>
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Отдел</dt>
-        <dd class="col-sm-8 col-lg-9 mb-0">{{ assignment.department.name }}</dd>
+        <dd class="col-sm-8 col-lg-9 mb-0"><a href="{{ path('admin_department_show', {id: assignment.department.id}) }}">{{ assignment.department.name }}</a></dd>
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Ставка за час</dt>
         <dd class="col-sm-8 col-lg-9 mb-0">{{ assignment.hourlyRate|money }} ₽</dd>
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Начало</dt>

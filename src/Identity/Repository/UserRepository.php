@@ -8,13 +8,16 @@ use App\Common\Autocomplete\Dto\AutocompleteQueryDto;
 use App\Common\Trait\Repository\PaginationTrait;
 use App\Common\Trait\Repository\RepositoryQueryTrait;
 use App\Common\Util\Normalizer;
+use App\Customer\Entity\Client;
 use App\Identity\Dto\Filter\UserFilterDto;
 use App\Identity\Entity\User;
+use App\Organization\Entity\Employee;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\QueryBuilder;
+use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Security\User\UserLoaderInterface;
@@ -96,7 +99,8 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
     /** @return list<array{id: int, lastName: string, firstName: string, patronymic: ?string, email: string}> */
     public function findForAutocomplete(AutocompleteQueryDto $criteria): array
     {
-        $query = $this->createQueryBuilder('u')->select(...self::AUTOCOMPLETE_FIELDS);
+        $query = $this->createQueryBuilder('u')
+            ->select(...self::AUTOCOMPLETE_FIELDS);
         $this->applySearch($query, $criteria->search, self::SEARCH_FIELDS);
         $this->applySort($query, self::DEFAULT_SORT, UserFilterDto::SORT_FIELDS);
 
@@ -166,5 +170,18 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
             }
             $lockedUser->setPassword($newHashedPassword);
         });
+    }
+
+    /** @return array{employeeId: ?int, clientId: ?int} */
+    public function findProfileIds(User $user): array
+    {
+        return $this->createQueryBuilder('u')
+            ->select('e.id AS employeeId', 'c.id AS clientId')
+            ->leftJoin(Employee::class, 'e', Join::ON, 'e.user = u')
+            ->leftJoin(Client::class, 'c', Join::ON, 'c.user = u')
+            ->where('u.id = :id')
+            ->setParameter('id', $user->getId())
+            ->getQuery()
+            ->getSingleResult();
     }
 }
