@@ -27,7 +27,6 @@ final class KopeckType extends AbstractType
             static fn (?int $amount): string => $amount === null
                 ? ''
                 : MoneyFormatter::format($amount, group: false),
-
             static function (?string $value): ?int {
                 if ($value === null || $value === '') {
                     return null;

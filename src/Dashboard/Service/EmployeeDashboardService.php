@@ -45,18 +45,20 @@ final readonly class EmployeeDashboardService
             TaskStatus::SUBMITTED->value => 0,
             TaskStatus::ACCEPTED->value => $accepted[$shift->getId()] ?? 0,
         ];
-        $overdue = [];
-        $now = new \DateTimeImmutable();
-        $groups = [];
+        $active = [];
+        $submitted = [];
         foreach ($tasks as $task) {
             $status = $task->getStatus();
             ++$counts[$status->value];
-            if ($status !== TaskStatus::SUBMITTED && $task->getDeadlineAt() !== null && $task->getDeadlineAt() < $now) {
-                $overdue[] = $task;
+            if ($status === TaskStatus::SUBMITTED) {
+                $submitted[] = $task;
             } else {
-                $groups[$status->value][] = $task;
+                $active[] = $task;
             }
         }
+
+        usort($submitted, static fn ($a, $b): int =>
+            ($latest[$b->getId()] ?? null)?->getId() <=> ($latest[$a->getId()] ?? null)?->getId());
 
         $openedAt = $shift->getOpenedAt();
 
@@ -64,12 +66,8 @@ final readonly class EmployeeDashboardService
             'shift' => $shift,
             'durationMinutes' => $openedAt === null ? null : intdiv(max(0, time() - $openedAt->getTimestamp()), 60),
             'counts' => $counts,
-            'tasks' => [
-                ...$overdue,
-                ...($groups[TaskStatus::IN_PROGRESS->value] ?? []),
-                ...($groups[TaskStatus::ASSIGNED->value] ?? []),
-            ],
-            'submitted' => $groups[TaskStatus::SUBMITTED->value] ?? [],
+            'tasks' => $active,
+            'submitted' => $submitted,
             'latest' => $latest,
         ];
     }

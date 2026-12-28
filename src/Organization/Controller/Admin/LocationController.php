@@ -28,6 +28,7 @@ use App\Task\Service\TaskService;
 use App\WorkOrder\Service\WorkOrderService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -40,7 +41,15 @@ final class LocationController extends AbstractController
 {
     public function __construct(
         private readonly EmployeeAssignmentService $employeeAssignmentService,
-        private readonly LocationService $service
+        private readonly LocationService $service,
+        #[Autowire(lazy: true)]
+        private readonly DepartmentService $departmentService,
+        #[Autowire(lazy: true)]
+        private readonly ShiftService $shiftService,
+        #[Autowire(lazy: true)]
+        private readonly TaskService $taskService,
+        #[Autowire(lazy: true)]
+        private readonly WorkOrderService $workOrderService,
     ) {
     }
 
@@ -49,13 +58,8 @@ final class LocationController extends AbstractController
      * @throws LocationNotFoundException
      */
     #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(
-        int $id,
-        DepartmentService $departmentService,
-        ShiftService $shiftService,
-        TaskService $taskService,
-        WorkOrderService $workOrderService,
-    ): Response {
+    public function show(int $id): Response
+    {
         $location = $this->service->getById($id);
         $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $location);
 
@@ -63,11 +67,11 @@ final class LocationController extends AbstractController
         $filters->active = true;
 
         return $this->render('organization/admin/location/show.html.twig', [
-            'departments' => $departmentService->getPageByLocationIds([$id], 1, $filters)->getItems(),
+            'departments' => $this->departmentService->getPageByLocationIds([$id], 1, $filters)->getItems(),
             'employeeCount' => $this->employeeAssignmentService->countEmployeesAtLocation($location),
-            'shiftCount' => $shiftService->countOpenAtLocation($location),
-            'orderCount' => $workOrderService->countOpenAtLocation($location),
-            'taskCount' => $taskService->countUnfinishedAtLocation($location),
+            'shiftCount' => $this->shiftService->countOpenAtLocation($location),
+            'orderCount' => $this->workOrderService->countOpenAtLocation($location),
+            'taskCount' => $this->taskService->countUnfinishedAtLocation($location),
             'location' => $location,
         ]);
     }

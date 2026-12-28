@@ -13,6 +13,7 @@ use App\Identity\Entity\User;
 use App\Identity\Enum\Role;
 use App\Task\Exception\Task\TaskTransitionNotAllowedException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -24,6 +25,14 @@ final class DashboardController extends AbstractController
 {
     public function __construct(
         private readonly WorkspaceService $workspaceService,
+        #[Autowire(lazy: true)]
+        private readonly EmployeeDashboardService $employeeDashboard,
+        #[Autowire(lazy: true)]
+        private readonly AdminDashboardService $adminDashboard,
+        #[Autowire(lazy: true)]
+        private readonly SuperAdminDashboardService $superAdminDashboard,
+        #[Autowire(lazy: true)]
+        private readonly ClientDashboardService $clientDashboard,
     ) {
     }
 
@@ -32,14 +41,8 @@ final class DashboardController extends AbstractController
      * @throws TaskTransitionNotAllowedException
      */
     #[Route(path: '/', name: 'home', methods: ['GET'])]
-    public function home(
-        #[CurrentUser] User $user,
-        Request $request,
-        EmployeeDashboardService $employeeDashboard,
-        AdminDashboardService $adminDashboard,
-        SuperAdminDashboardService $superAdminDashboard,
-        ClientDashboardService $clientDashboard,
-    ): Response {
+    public function home(#[CurrentUser] User $user, Request $request): Response
+    {
         $workspace = $this->workspaceService->getContext($user);
         if ($workspace['current'] === null) {
             return $this->redirectToRoute('profile_show');
@@ -48,14 +51,14 @@ final class DashboardController extends AbstractController
         if ($workspace['current'] === Role::EMPLOYEE->value) {
             return $this->render('dashboard/employee.html.twig', [
                 'workspace' => $workspace,
-                ...$employeeDashboard->getData($user),
+                ...$this->employeeDashboard->getData($user),
             ]);
         }
 
         if ($workspace['current'] === Role::SUPER_ADMIN->value && !$request->query->has('locationId')) {
             return $this->render('dashboard/super_admin.html.twig', [
                 'workspace' => $workspace,
-                ...$superAdminDashboard->getData($user),
+                ...$this->superAdminDashboard->getData($user),
             ]);
         }
 
@@ -64,13 +67,13 @@ final class DashboardController extends AbstractController
 
             return $this->render('dashboard/admin.html.twig', [
                 'workspace' => $workspace,
-                ...$adminDashboard->getData($user, $locationId, $request->query->getInt('page', 1)),
+                ...$this->adminDashboard->getData($user, $locationId, $request->query->getInt('page', 1)),
             ]);
         }
 
         return $this->render('dashboard/home.html.twig', [
             'workspace' => $workspace,
-            ...$clientDashboard->getData($user),
+            ...$this->clientDashboard->getData($user),
         ]);
     }
 

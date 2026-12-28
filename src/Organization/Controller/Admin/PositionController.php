@@ -28,7 +28,7 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 final class PositionController extends AbstractController
 {
     public function __construct(
-        private PositionService $service
+        private readonly PositionService $service
     ) {
     }
 

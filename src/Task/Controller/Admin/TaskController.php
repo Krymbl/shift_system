@@ -44,6 +44,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -61,6 +62,12 @@ final class TaskController extends AbstractController
         private readonly EmployeeAssignmentService $employeeAssignmentService,
         private readonly ShiftService $shiftService,
         private readonly FormFactoryInterface $formFactory,
+        #[Autowire(lazy: true)]
+        private readonly TaskPolicy $policy,
+        #[Autowire(lazy: true)]
+        private readonly LocationService $locationService,
+        #[Autowire(lazy: true)]
+        private readonly WorkOrderService $workOrderService,
     ) {
     }
 
@@ -69,7 +76,7 @@ final class TaskController extends AbstractController
      * @throws TaskNotFoundException
      */
     #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(int $id, TaskPolicy $policy, Request $request, #[CurrentUser] User $user): Response
+    public function show(int $id, Request $request, #[CurrentUser] User $user): Response
     {
         $task = $this->service->getById($id, withChecklistItems: true);
         $this->denyAccessUnlessGranted(TaskVoter::MANAGE, $task);
@@ -88,9 +95,9 @@ final class TaskController extends AbstractController
             'task' => $task,
             'changes' => $changes,
             'shiftForm' => $shiftForm,
-            'selfAcceptance' => $task->getStatus() === TaskStatus::SUBMITTED && $policy->isPerformer($task, $user),
-            'canDelete' => $policy->canDelete($task, $this->taskStatusChangeService->wasAssigned($task, $changes)),
-            'canReopen' => $policy->canReopen($task),
+            'selfAcceptance' => $task->getStatus() === TaskStatus::SUBMITTED && $this->policy->isPerformer($task, $user),
+            'canDelete' => $this->policy->canDelete($task, $this->taskStatusChangeService->wasAssigned($task, $changes)),
+            'canReopen' => $this->policy->canReopen($task),
         ]);
     }
 
@@ -131,21 +138,17 @@ final class TaskController extends AbstractController
      * @throws WorkOrderNotFoundException
      */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
-    public function create(
-        Request $request,
-        #[CurrentUser] User $user,
-        LocationService $locationService,
-        WorkOrderService $workOrderService,
-    ): Response {
+    public function create(Request $request, #[CurrentUser] User $user): Response
+    {
         $locationIds = $this->employeeAssignmentService->getAccessibleLocationIds($user);
         $dto = new TaskSaveDto();
         if ($request->query->has('workOrderId')) {
-            $order = $workOrderService->getOpenById($request->query->getInt('workOrderId'), $locationIds);
+            $order = $this->workOrderService->getOpenById($request->query->getInt('workOrderId'), $locationIds);
             $dto->workOrderId = $order->getId();
             $dto->locationId = $order->getLocation()->getId();
         } elseif ($request->isMethod('GET') && $request->query->has('locationId')) {
             $dto->locationId = $request->query->getInt('locationId');
-            if (!isset($locationService->getOpenNamesByLocationIds($locationIds)[$dto->locationId])) {
+            if (!isset($this->locationService->getOpenNamesByLocationIds($locationIds)[$dto->locationId])) {
                 throw $this->createAccessDeniedException('Точка недоступна');
             }
         }
@@ -155,7 +158,7 @@ final class TaskController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $locationService->getById($dto->locationId));
+                $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $this->locationService->getById($dto->locationId));
                 $task = $this->service->create($dto, $user);
                 $this->addFlash('success', 'Задача создана');
 

@@ -39,6 +39,7 @@ use App\Shift\Service\ShiftService;
 use App\Task\Service\TaskService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -52,6 +53,12 @@ final class EmployeeController extends AbstractController
     public function __construct(
         private readonly EmployeeService $service,
         private readonly UserService $userService,
+        #[Autowire(lazy: true)]
+        private readonly EmployeeAssignmentService $assignmentService,
+        #[Autowire(lazy: true)]
+        private readonly ShiftService $shiftService,
+        #[Autowire(lazy: true)]
+        private readonly TaskService $taskService,
     ) {
     }
 
@@ -70,8 +77,7 @@ final class EmployeeController extends AbstractController
         string $action,
         Request $request,
         #[CurrentUser] User $actor,
-    ): Response
-    {
+    ): Response {
         $tokenId = 'employee_administrator_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
@@ -95,28 +101,23 @@ final class EmployeeController extends AbstractController
      * @throws EmployeeNotFoundException
      */
     #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(
-        int $id,
-        #[CurrentUser] User $user,
-        EmployeeAssignmentService $assignmentService,
-        ShiftService $shiftService,
-        TaskService $taskService,
-    ): Response {
+    public function show(int $id, #[CurrentUser] User $user): Response
+    {
         $employee = $this->service->getById($id, withUser: true);
         $account = $employee->getUser();
 
-        $locationIds = $assignmentService->getAccessibleLocationIds($user);
+        $locationIds = $this->assignmentService->getAccessibleLocationIds($user);
         $filters = new EmployeeAssignmentFilterDto();
         $filters->employeeId = $id;
         $filters->active = true;
-        $shift = $shiftService->getActiveByUser($account, $locationIds);
+        $shift = $this->shiftService->getActiveByUser($account, $locationIds);
 
         return $this->render('organization/admin/employee/show.html.twig', [
-            'assignments' => $assignmentService->getPageByLocationIds($locationIds, 1, $filters)->getItems(),
+            'assignments' => $this->assignmentService->getPageByLocationIds($locationIds, 1, $filters)->getItems(),
             'shift' => $shift,
-            'hasShifts' => $shift !== null || $shiftService->hasHistoryByUser($account, $locationIds),
+            'hasShifts' => $shift !== null || $this->shiftService->hasHistoryByUser($account, $locationIds),
             'tasks' => $shift?->getStatus() === ShiftStatus::OPEN
-                ? $taskService->getUnfinishedByShift($shift, limit: 5)
+                ? $this->taskService->getUnfinishedByShift($shift, limit: 5)
                 : [],
             'canAssign' => $locationIds !== [] && !$employee->isFired()
                 && $this->isGranted(EmployeeVoter::MANAGE_ASSIGNMENTS, $employee),
@@ -135,11 +136,8 @@ final class EmployeeController extends AbstractController
     }
 
     #[Route(path: '/', name: 'list', methods: ['GET'])]
-    public function list(
-        Request $request,
-        #[CurrentUser] User $user,
-        EmployeeAssignmentService $assignmentService,
-    ): Response {
+    public function list(Request $request, #[CurrentUser] User $user): Response
+    {
         $filters = new EmployeeFilterDto();
         $form = $this->createForm(EmployeeFilterType::class, $filters, [
             'super_admin' => $user->isSuperAdmin(),
@@ -150,7 +148,7 @@ final class EmployeeController extends AbstractController
         if (!$form->isSubmitted() || $form->isValid()) {
             $page = $this->service->getPage($request->query->getInt('page', 1), $filters);
             $parameters['page'] = $page;
-            $parameters['summaries'] = $assignmentService->getActiveSummariesByEmployee(
+            $parameters['summaries'] = $this->assignmentService->getActiveSummariesByEmployee(
                 $page->getItems(),
                 $user,
                 $filters->locationId,

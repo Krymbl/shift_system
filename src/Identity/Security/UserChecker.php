@@ -15,8 +15,7 @@ final readonly class UserChecker implements UserCheckerInterface
 {
     public function __construct(
         private bool $rootOnly = false
-    )
-    {
+    ) {
     }
 
     /** @throws BadCredentialsException */

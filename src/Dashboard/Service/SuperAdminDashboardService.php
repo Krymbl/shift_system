@@ -58,7 +58,6 @@ final readonly class SuperAdminDashboardService
 
         $submitted = $totals['submitted'] ? $this->taskRepository->findSubmittedForOverview(self::PREVIEW_LIMIT) : [];
         $unassigned = array_filter(array_column($tasks, 'unassigned', 'locationId'));
-        arsort($unassigned);
 
         return [
             'initialSetup' => false,
@@ -68,7 +67,7 @@ final readonly class SuperAdminDashboardService
             'orders' => $orders,
             'tasks' => $tasks,
             'totals' => $totals,
-            'requests' => $totals['requested'] ? $this->shiftRepository->findOldestRequests(self::PREVIEW_LIMIT) : [],
+            'requests' => $totals['requested'] ? $this->shiftRepository->findLatestRequests(self::PREVIEW_LIMIT) : [],
             'submitted' => $submitted,
             'latest' => $this->taskStatusChangeService->getLatestByTasks($submitted),
             'overdue' => $totals['overdue'] ? $this->taskRepository->findOverdueForOverview($now, self::PREVIEW_LIMIT) : [],

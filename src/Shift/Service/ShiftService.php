@@ -97,7 +97,8 @@ final readonly class ShiftService
             $assignment = $shift->getEmployeeAssignment();
             $this->employeeAssignmentService->ensureCanStartShift($assignment);
 
-            if ($this->ownership->isOwner($actor, $shift->getEmployee())
+            if (
+                $this->ownership->isOwner($actor, $shift->getEmployee())
                 && $confirmedRate !== (string) $assignment->getHourlyRate()
             ) {
                 throw new ShiftStateException('Подтвердите открытие собственной смены с актуальной ставкой');

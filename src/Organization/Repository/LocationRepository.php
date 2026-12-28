@@ -97,6 +97,8 @@ final class LocationRepository extends ServiceEntityRepository
 
         $locations = $this->createOpenListQueryBuilder($locationIds)
             ->select('l.id', 'l.name')
+            ->orderBy('l.createdAt', 'DESC')
+            ->addOrderBy('l.id', 'DESC')
             ->getQuery()
             ->getArrayResult();
 

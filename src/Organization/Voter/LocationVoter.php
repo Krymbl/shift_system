@@ -18,8 +18,7 @@ final class LocationVoter extends Voter
 
     public function __construct(
         private readonly EmployeeAssignmentService $employeeAssignmentService
-    )
-    {
+    ) {
     }
 
     protected function supports(string $attribute, mixed $subject): bool

@@ -22,6 +22,7 @@ use App\Shift\Service\ShiftService;
 use App\Shift\Voter\ShiftVoter;
 use App\Task\Exception\Task\TaskTransitionNotAllowedException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -36,16 +37,15 @@ final class ShiftController extends AbstractController
     public function __construct(
         private readonly ShiftService $service,
         private readonly EmployeeAssignmentService $employeeAssignmentService,
+        #[Autowire(lazy: true)]
+        private readonly ShiftClosingService $shiftClosingService,
     ) {
     }
 
     /** @throws TaskTransitionNotAllowedException */
     #[Route(path: '/', name: 'list', methods: ['GET'])]
-    public function list(
-        Request $request,
-        #[CurrentUser] User $user,
-        ShiftClosingService $shiftClosingService,
-    ): Response {
+    public function list(Request $request, #[CurrentUser] User $user): Response
+    {
         $locationIds = $this->employeeAssignmentService->getAccessibleLocationIds($user);
 
         $filters = new ShiftFilterDto();
@@ -59,7 +59,7 @@ final class ShiftController extends AbstractController
         if (!$form->isSubmitted() || $form->isValid()) {
             $page = $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1), $filters);
             $parameters['page'] = $page;
-            $parameters['warnings'] = $shiftClosingService->getClosingWarnings($page->getItems());
+            $parameters['warnings'] = $this->shiftClosingService->getClosingWarnings($page->getItems());
         }
 
         return $this->render('shift/list.html.twig', $parameters);
@@ -133,16 +133,12 @@ final class ShiftController extends AbstractController
         methods: ['POST'],
     )]
     #[IsCsrfTokenValid(id: 'shift_close')]
-    public function close(
-        int $id,
-        #[CurrentUser] User $user,
-        Request $request,
-        ShiftClosingService $shiftClosingService,
-    ): Response {
+    public function close(int $id, #[CurrentUser] User $user, Request $request): Response
+    {
         $this->denyAccessUnlessGranted(ShiftVoter::MANAGE, $this->service->getById($id));
 
         try {
-            $shiftClosingService->close($id, $user, $request->request->getString('confirmed'));
+            $this->shiftClosingService->close($id, $user, $request->request->getString('confirmed'));
             $this->addFlash('success', 'Смена закрыта');
         } catch (
             ShiftStateException

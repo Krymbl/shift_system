@@ -31,8 +31,8 @@ final readonly class ClientDashboardService
         $summaries = [];
         foreach ($orders as $order) {
             $id = $order->getId();
-            $works = $tasks[$id] ?? [];
-            $lines = $products[$id] ?? [];
+            $works = array_reverse($tasks[$id] ?? []);
+            $lines = array_reverse($products[$id] ?? []);
             $summaries[$id] = [
                 'tasks' => array_filter($works, static fn (Task $task): bool => $task->getStatus() !== TaskStatus::CANCELLED),
                 'products' => $lines,

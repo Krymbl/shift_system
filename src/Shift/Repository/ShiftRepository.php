@@ -371,15 +371,15 @@ final class ShiftRepository extends ServiceEntityRepository
     }
 
     /** @return list<Shift> */
-    public function findOldestRequests(int $limit): array
+    public function findLatestRequests(int $limit): array
     {
         return $this->createListQueryBuilder()
             ->innerJoin('e.user', 'u')
             ->addSelect('e', 'u')
             ->where('s.status = :status')
             ->setParameter('status', ShiftStatus::REQUESTED)
-            ->orderBy('s.createdAt')
-            ->addOrderBy('s.id')
+            ->orderBy('s.createdAt', 'DESC')
+            ->addOrderBy('s.id', 'DESC')
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();

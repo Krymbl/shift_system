@@ -25,8 +25,20 @@ final class ProductAutocompleteType extends AbstractType
                 'route_parameters' => static fn (Options $options): array =>
                     ['includeInactive' => (int) $options['include_inactive']],
                 'autocomplete_route' => 'api_product_autocomplete',
-                'label_loader' => fn (Options $options): \Closure =>
-                    fn (int $id): ?string => $this->service->getChoiceLabel($id, $options['include_inactive']),
+                'product_loader' => fn (Options $options): \Closure =>
+                    function (int $id) use ($options): ?array {
+                        static $products = [];
+
+                        return $products[$id] ??= $this->service->getChoice($id, $options['include_inactive']);
+                    },
+                'label_loader' => static fn (Options $options): \Closure =>
+                    static fn (int $id): ?string => $options['product_loader']($id)['text'] ?? null,
+                'choice_attr' => static fn (Options $options): \Closure =>
+                    static function (int $id) use ($options): array {
+                        $product = $options['product_loader']($id);
+
+                        return ['data-price' => $product['price'], 'data-unit' => $product['unit']];
+                    },
                 'label' => 'Товар',
                 'placeholder' => 'Название или артикул',
                 'attr' => ['class' => 'product-input'],

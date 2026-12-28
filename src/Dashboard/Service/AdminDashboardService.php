@@ -61,8 +61,10 @@ final readonly class AdminDashboardService
 
         $filter = new ShiftFilterDto();
         $filter->status = ShiftStatus::OPEN;
+        $filter->sort = ['openedAt' => 'DESC'];
         $open = $this->shiftService->getPageByLocationIds([$locationId], $page, $filter);
         $filter->status = ShiftStatus::REQUESTED;
+        $filter->sort = ['createdAt' => 'DESC'];
         $requests = $this->shiftService->getPageByLocationIds([$locationId], 1, $filter);
 
         $shifts = $open->getItems();

@@ -26,6 +26,7 @@ use App\Organization\Service\LocationService;
 use App\Organization\Voter\LocationVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -38,7 +39,9 @@ final class DepartmentController extends AbstractController
 {
     public function __construct(
         private readonly EmployeeAssignmentService $employeeAssignmentService,
-        private readonly DepartmentService $service
+        private readonly DepartmentService $service,
+        #[Autowire(lazy: true)]
+        private readonly LocationService $locationService,
     ) {
     }
 
@@ -58,7 +61,9 @@ final class DepartmentController extends AbstractController
 
         return $this->render('organization/admin/department/show.html.twig', [
             'assignments' => $this->employeeAssignmentService->getPageByLocationIds(
-                [$department->getLocation()->getId()], 1, $filters,
+                [$department->getLocation()->getId()],
+                1,
+                $filters,
             )->getItems(),
             'department' => $department,
         ]);
@@ -92,14 +97,11 @@ final class DepartmentController extends AbstractController
      * @throws LocationNotFoundException
      */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
-    public function create(
-        Request $request,
-        #[CurrentUser] User $user,
-        LocationService $locationService,
-    ): Response {
+    public function create(Request $request, #[CurrentUser] User $user): Response
+    {
         $dto = new DepartmentSaveDto();
         if ($request->isMethod('GET') && $request->query->has('locationId')) {
-            $location = $locationService->getById($request->query->getInt('locationId'));
+            $location = $this->locationService->getById($request->query->getInt('locationId'));
             $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $location);
 
             if (!$location->isClosed()) {
@@ -115,7 +117,7 @@ final class DepartmentController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $locationService->getById($dto->locationId));
+                $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $this->locationService->getById($dto->locationId));
                 $department = $this->service->create($dto);
                 $this->addFlash('success', 'Отдел создан');
 

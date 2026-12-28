@@ -139,9 +139,8 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
             ->andWhere('d.closedAt IS NULL')
             ->andWhere('l.closedAt IS NULL')
             ->andWhere('p.archivedAt IS NULL')
-            ->orderBy('l.name', 'ASC')
-            ->addOrderBy('d.name', 'ASC')
-            ->addOrderBy('p.name', 'ASC')
+            ->orderBy('ea.createdAt', 'DESC')
+            ->addOrderBy('ea.id', 'DESC')
             ->getQuery()
             ->getResult();
     }

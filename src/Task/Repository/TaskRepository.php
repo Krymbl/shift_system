@@ -12,6 +12,7 @@ use App\Organization\Entity\Location;
 use App\Shift\Entity\Shift;
 use App\Task\Dto\Filter\TaskFilterDto;
 use App\Task\Entity\Task;
+use App\Task\Entity\TaskStatusChange;
 use App\Task\Enum\TaskStatus;
 use App\WorkOrder\Entity\WorkOrder;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -91,6 +92,7 @@ final class TaskRepository extends ServiceEntityRepository
             ->setMaxResults($limit);
 
         if ($withWorkOrder) {
+            $this->orderByLatestTransition($query, TaskStatus::ASSIGNED);
             $query->leftJoin('t.workOrder', 'wo')
                 ->leftJoin('wo.workObject', 'obj')
                 ->addSelect('wo', 'obj');
@@ -109,9 +111,9 @@ final class TaskRepository extends ServiceEntityRepository
             ->where('t.location = :locationId')
             ->andWhere('t.status = :status')
             ->setParameter('locationId', $locationId)
-            ->setParameter('status', $status)
-            ->orderBy('t.deadlineAt')
-            ->addOrderBy('t.id');
+            ->setParameter('status', $status);
+
+        $this->orderByLatestTransition($query, $status);
 
         $query->leftJoin('t.workOrder', 'wo')
             ->leftJoin('wo.workObject', 'obj')
@@ -156,7 +158,7 @@ final class TaskRepository extends ServiceEntityRepository
     /** @return list<Task> */
     public function findUnfinishedByShiftWithChecklist(Shift $shift): array
     {
-        return $this->createQueryBuilder('t')
+        $query = $this->createQueryBuilder('t')
             ->leftJoin('t.taskChecklistItems', 'tci')
             ->leftJoin('t.workOrder', 'wo')
             ->leftJoin('wo.workObject', 'obj')
@@ -168,9 +170,11 @@ final class TaskRepository extends ServiceEntityRepository
                 TaskStatus::ASSIGNED,
                 TaskStatus::IN_PROGRESS,
                 TaskStatus::SUBMITTED,
-            ])
-            ->orderBy('t.id', 'ASC')
-            ->addOrderBy('tci.position', 'ASC')
+            ]);
+
+        $this->orderByLatestTransition($query, TaskStatus::ASSIGNED);
+
+        return $query->addOrderBy('tci.position', 'ASC')
             ->addOrderBy('tci.id', 'ASC')
             ->getQuery()
             ->getResult();
@@ -377,6 +381,7 @@ final class TaskRepository extends ServiceEntityRepository
      * @param list<WorkOrder> $orders
      * @return array<int, array{total: int, completed: int, estimated: int}>
      */
+    //TOdo зачем
     public function summarizeByWorkOrders(array $orders): array
     {
         if ($orders === []) {
@@ -422,6 +427,8 @@ final class TaskRepository extends ServiceEntityRepository
             ->setParameter('submitted', TaskStatus::SUBMITTED)
             ->setParameter('now', $now)
             ->groupBy('t.location')
+            ->addSelect('MAX(CASE WHEN t.status = :unassigned THEN t.id ELSE 0 END) AS HIDDEN newestTask')
+            ->orderBy('newestTask', 'DESC')
             ->getQuery()
             ->getArrayResult();
 
@@ -431,7 +438,7 @@ final class TaskRepository extends ServiceEntityRepository
     /** @return list<Task> */
     public function findSubmittedForOverview(int $limit): array
     {
-        return $this->createOverviewQueryBuilder($limit)
+        return $this->createOverviewQueryBuilder($limit, TaskStatus::SUBMITTED)
             ->where('t.status = :status')
             ->setParameter('status', TaskStatus::SUBMITTED)
             ->getQuery()
@@ -441,7 +448,7 @@ final class TaskRepository extends ServiceEntityRepository
     /** @return list<Task> */
     public function findOverdueForOverview(\DateTimeImmutable $now, int $limit): array
     {
-        return $this->createOverviewQueryBuilder($limit)
+        return $this->createOverviewQueryBuilder($limit, TaskStatus::ASSIGNED)
             ->where('t.status NOT IN (:finished)')
             ->andWhere('t.deadlineAt < :now')
             ->setParameter('finished', self::FINISHED_STATUSES)
@@ -450,16 +457,32 @@ final class TaskRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    private function createOverviewQueryBuilder(int $limit): QueryBuilder
+    private function createOverviewQueryBuilder(int $limit, TaskStatus $transition): QueryBuilder
     {
-        return $this->createQueryBuilder('t')
+        $query = $this->createQueryBuilder('t')
             ->innerJoin('t.location', 'l')
             ->leftJoin('t.shift', 's')
             ->leftJoin('s.employee', 'e')
             ->leftJoin('e.user', 'u')
             ->addSelect('l', 's', 'e', 'u')
-            ->orderBy('t.deadlineAt')
-            ->addOrderBy('t.id')
             ->setMaxResults($limit);
+
+        $this->orderByLatestTransition($query, $transition);
+
+        return $query;
+    }
+
+    private function orderByLatestTransition(QueryBuilder $query, TaskStatus $status): void
+    {
+        $latest = $this->getEntityManager()->createQueryBuilder()
+            ->select('MAX(sc.id)')
+            ->from(TaskStatusChange::class, 'sc')
+            ->where('sc.task = t')
+            ->andWhere('sc.toStatus = :transition');
+
+        $query->addSelect('(' . $latest->getDQL() . ') AS HIDDEN latestTransition')
+            ->setParameter('transition', $status)
+            ->orderBy('latestTransition', 'DESC')
+            ->addOrderBy('t.id', 'DESC');
     }
 }
