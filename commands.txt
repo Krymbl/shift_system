@@ -1,0 +1,17 @@
+Прогнать тесты
+php bin/phpunit
+php bin/phpunit --testdox
+
+psr 12
+php vendor/bin/phpcs --standard=PSR12 src tests
+
+исправить psr12
+php vendor/bin/phpcbf --standard=PSR12 src tests
+
+phpStan
+php vendor/bin/phpstan analyse src tests --level=5 --memory-limit=1G
+
+штатные проверки
+php bin/console lint:container
+php bin/console lint:twig templates
+php bin/console lint:yaml config

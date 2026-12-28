@@ -26,11 +26,8 @@ final readonly class WorkOrderController
     #[Route(path: '/autocomplete', name: 'autocomplete', methods: ['GET'])]
     public function autocomplete(Request $request, #[CurrentUser] User $user): JsonResponse
     {
-        $locationIds = $this->assignments->getAccessibleLocationIds($user);
         $locationId = $request->query->getInt('locationId');
-        if ($locationId > 0) {
-            $locationIds = $locationIds === null || in_array($locationId, $locationIds, true) ? [$locationId] : [];
-        }
+        $locationIds = $this->assignments->getAccessibleLocationIds($user, $locationId > 0 ? $locationId : null);
 
         $results = $this->autocompleteService->search(
             $this->autocompleteHttpHelper->query($request),

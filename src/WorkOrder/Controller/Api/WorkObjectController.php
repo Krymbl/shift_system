@@ -22,7 +22,10 @@ final readonly class WorkObjectController
     #[Route(path: '/autocomplete', name: 'autocomplete', methods: ['GET'])]
     public function autocomplete(Request $request): JsonResponse
     {
-        $results = $this->autocompleteService->search($this->autocompleteHttpHelper->query($request));
+        $results = $this->autocompleteService->search(
+            $this->autocompleteHttpHelper->query($request),
+            $request->query->getBoolean('includeInactive'),
+        );
 
         return $this->autocompleteHttpHelper->response($request, $results);
     }

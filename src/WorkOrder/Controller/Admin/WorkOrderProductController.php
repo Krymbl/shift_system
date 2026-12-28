@@ -45,18 +45,26 @@ final class WorkOrderProductController extends AbstractController
         EmployeeAssignmentService $employeeAssignmentService,
         WorkOrderService $workOrderService,
     ): Response {
+        $locationIds = $employeeAssignmentService->getAccessibleLocationIds($user);
         $dto = new WorkOrderProductSaveDto();
-        $form = $this->createForm(WorkOrderProductSaveType::class, $dto, [
-            'location_ids' => $employeeAssignmentService->getAccessibleLocationIds($user),
-        ]);
+        if ($request->query->has('workOrderId')) {
+            $order = $workOrderService->getOpenById($request->query->getInt('workOrderId'), $locationIds);
+            $dto->workOrderId = $order->getId();
+        }
+
+        $form = $this->createForm(WorkOrderProductSaveType::class, $dto, ['location_ids' => $locationIds]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $order = $workOrderService->getById($dto->workOrderId);
+            $order ??= $workOrderService->getById($dto->workOrderId);
             $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $order->getLocation());
             try {
                 $workOrderProduct = $this->service->create($dto);
                 $this->addFlash('success', 'Товар добавлен в заказ-наряд');
+
+                if ($request->query->has('workOrderId')) {
+                    return $this->redirectToRoute('admin_work-order_show', ['id' => $dto->workOrderId]);
+                }
 
                 return $this->redirectToRoute('admin_work-order-product_edit', ['id' => $workOrderProduct->getId()]);
             } catch (ProductArchivedException | WorkOrderConflictException | WorkOrderProductConflictException $e) {
@@ -77,6 +85,10 @@ final class WorkOrderProductController extends AbstractController
     {
         $line = $this->service->getById($id);
         $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $line->getWorkOrder()->getLocation());
+        if ($line->getWorkOrder()->getStatus() !== \App\WorkOrder\Enum\WorkOrderStatus::OPEN) {
+            return $this->redirectToRoute('admin_work-order_show', ['id' => $line->getWorkOrder()->getId()]);
+        }
+
         $dto = WorkOrderProductSaveDto::fromWorkOrderProduct($line);
         $form = $this->createForm(WorkOrderProductSaveType::class, $dto, ['mode' => 'edit']);
         $form->handleRequest($request);
@@ -84,7 +96,11 @@ final class WorkOrderProductController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 $this->service->update($id, $dto);
-                $this->addFlash('success', 'Строка товара изменена');
+                $this->addFlash('success', 'Количество товара изменено');
+
+                if ($request->query->getString('from') === 'order') {
+                    return $this->redirectToRoute('admin_work-order_show', ['id' => $line->getWorkOrder()->getId()]);
+                }
 
                 return $this->redirectToRoute('admin_work-order-product_edit', ['id' => $id]);
             } catch (WorkOrderConflictException $e) {
@@ -102,14 +118,14 @@ final class WorkOrderProductController extends AbstractController
      */
     #[Route(path: '/{id}/delete', name: 'delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsCsrfTokenValid(id: 'work-order-product_delete')]
-    public function delete(int $id): Response
+    public function delete(int $id, Request $request): Response
     {
         $order = $this->service->getById($id)->getWorkOrder();
         $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $order->getLocation());
 
         try {
-            $this->service->delete($id);
-            $this->addFlash('success', 'Строка товара удалена');
+            $this->service->delete($id, $request->request->getString('quantity'));
+            $this->addFlash('success', 'Товар убран из заказа');
         } catch (WorkOrderConflictException $e) {
             $this->addFlash('error', $e->getMessage());
         }
