@@ -47,7 +47,7 @@ final class LedgerEntryController extends AbstractController
     public function list(Request $request): Response
     {
         $filters = new LedgerEntryFilterDto();
-        $form = $this->createForm(LedgerEntryFilterType::class, $filters);
+        $form = $this->createForm(LedgerEntryFilterType::class, $filters, ['all_employees' => true]);
         $form->handleRequest($request);
 
         $parameters = ['form' => $form, 'allEmployees' => true];

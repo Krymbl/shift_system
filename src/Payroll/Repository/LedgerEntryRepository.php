@@ -114,6 +114,11 @@ class LedgerEntryRepository extends ServiceEntityRepository
             ->innerJoin('le.employee', 'e')
             ->innerJoin('e.user', 'u');
 
+        if ($filters->employeeId !== null) {
+            $query->andWhere('e.id = :employeeId')
+                ->setParameter('employeeId', $filters->employeeId);
+        }
+
         return $this->paginateEntries($query, $page, $filters);
     }
 

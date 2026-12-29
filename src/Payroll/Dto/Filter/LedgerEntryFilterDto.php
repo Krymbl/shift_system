@@ -15,5 +15,6 @@ final class LedgerEntryFilterDto extends AbstractFilterDto
         'type' => 'Тип записи',
     ];
 
+    public ?int $employeeId = null;
     public ?LedgerEntryType $type = null;
 }
