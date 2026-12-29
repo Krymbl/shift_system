@@ -158,7 +158,7 @@ final class ShiftController extends AbstractController
             return $this->redirectToRoute('home', [
                 'locationId' => $request->query->getInt('locationId'),
                 'page' => max(1, $request->query->getInt('boardPage', 1)),
-            ], Response::HTTP_SEE_OTHER);
+            ]);
         }
 
         return $this->redirectToRoute('admin_shift_list', [

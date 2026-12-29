@@ -154,7 +154,7 @@ final class ClientController extends AbstractController
             } catch (UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
 
-                return $this->redirectToRoute('admin_client_show', ['id' => $id], Response::HTTP_SEE_OTHER);
+                return $this->redirectToRoute('admin_client_show', ['id' => $id]);
             }
         }
 
@@ -195,7 +195,7 @@ final class ClientController extends AbstractController
             } catch (ClientAlreadyExistsException | ClientLinkNotAllowedException $e) {
                 $this->addFlash('error', $e->getMessage());
 
-                return $this->redirectToRoute('admin_user_show', ['id' => $userId], Response::HTTP_SEE_OTHER);
+                return $this->redirectToRoute('admin_user_show', ['id' => $userId]);
             }
         }
 

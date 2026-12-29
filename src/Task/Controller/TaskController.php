@@ -128,11 +128,10 @@ final class TaskController extends AbstractController
         return $this->redirectAfterAction($request);
     }
 
-    //todo как-то глупо хранить чтоли путь назад
     private function redirectAfterAction(Request $request): Response
     {
         if ($request->query->getString('from') === 'home') {
-            return $this->redirectToRoute('home', [], Response::HTTP_SEE_OTHER);
+            return $this->redirectToRoute('home');
         }
 
         return $this->redirectToRoute('task_mine', [

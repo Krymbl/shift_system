@@ -119,7 +119,7 @@ final class ShiftController extends AbstractController
     private function redirectAfterAction(Request $request): Response
     {
         if ($request->query->getString('from') === 'home') {
-            return $this->redirectToRoute('home', [], Response::HTTP_SEE_OTHER);
+            return $this->redirectToRoute('home');
         }
 
         return $this->redirectToRoute('shift_mine', [

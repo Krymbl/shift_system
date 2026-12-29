@@ -147,7 +147,7 @@ final class LocationController extends AbstractController
             } catch (LocationClosedException $e) {
                 $this->addFlash('error', $e->getMessage());
 
-                return $this->redirectToRoute('admin_location_show', ['id' => $id], Response::HTTP_SEE_OTHER);
+                return $this->redirectToRoute('admin_location_show', ['id' => $id]);
             }
         }
 

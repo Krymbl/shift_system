@@ -84,6 +84,6 @@ final class DashboardController extends AbstractController
     {
         $this->workspaceService->select($user, $request->request->getString('workspace'));
 
-        return $this->redirectToRoute('home', [], Response::HTTP_SEE_OTHER);
+        return $this->redirectToRoute('home');
     }
 }

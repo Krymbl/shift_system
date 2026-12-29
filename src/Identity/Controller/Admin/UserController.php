@@ -128,7 +128,7 @@ final class UserController extends AbstractController
         } catch (UserDeactivatedException $e) {
             $this->addFlash('error', $e->getMessage());
 
-            return $this->redirectToRoute('admin_user_show', ['id' => $id], Response::HTTP_SEE_OTHER);
+            return $this->redirectToRoute('admin_user_show', ['id' => $id]);
         }
 
         return $this->render('identity/admin/user/edit.html.twig', ['form' => $form, 'id' => $id]);

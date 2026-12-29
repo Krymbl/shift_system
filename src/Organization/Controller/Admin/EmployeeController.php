@@ -225,7 +225,7 @@ final class EmployeeController extends AbstractController
             } catch (EmployeeFiredException | UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
 
-                return $this->redirectToRoute('admin_employee_show', ['id' => $id], Response::HTTP_SEE_OTHER);
+                return $this->redirectToRoute('admin_employee_show', ['id' => $id]);
             }
         }
 
@@ -266,7 +266,7 @@ final class EmployeeController extends AbstractController
             } catch (EmployeeAlreadyExistsException | EmployeeLinkNotAllowedException $e) {
                 $this->addFlash('error', $e->getMessage());
 
-                return $this->redirectToRoute('admin_user_show', ['id' => $userId], Response::HTTP_SEE_OTHER);
+                return $this->redirectToRoute('admin_user_show', ['id' => $userId]);
             }
         }
 

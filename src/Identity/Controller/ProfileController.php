@@ -66,7 +66,7 @@ final class ProfileController extends AbstractController
             } catch (UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
 
-                return $this->redirectToRoute('profile_show', [], Response::HTTP_SEE_OTHER);
+                return $this->redirectToRoute('profile_show');
             }
         }
 
@@ -97,7 +97,7 @@ final class ProfileController extends AbstractController
             } catch (UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
 
-                return $this->redirectToRoute('profile_show', [], Response::HTTP_SEE_OTHER);
+                return $this->redirectToRoute('profile_show');
             }
         }
 
@@ -129,7 +129,7 @@ final class ProfileController extends AbstractController
             } catch (UserDeactivatedException $e) {
                 $this->addFlash('error', $e->getMessage());
 
-                return $this->redirectToRoute('profile_show', [], Response::HTTP_SEE_OTHER);
+                return $this->redirectToRoute('profile_show');
             }
         }
 

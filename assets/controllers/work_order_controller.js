@@ -64,16 +64,16 @@ export default class extends Controller {
             const total = row.querySelector('[data-total]');
             total.textContent = '—';
             const value = quantity.value.trim().replace(',', '.');
-            if (price == null || !/^\d{1,7}(?:\.\d{1,2})?$/.test(value) || Number(value) === 0) {
+            if (price == null || !/^\d{1,7}(?:\.\d{1,3})?$/.test(value) || Number(value) === 0) {
                 if (duplicate.hidden) {
-                    quantity.setCustomValidity(price == null ? 'Выберите товар' : 'Укажите положительное количество, до двух знаков после запятой');
+                    quantity.setCustomValidity(price == null ? 'Выберите товар' : 'Укажите положительное количество, до трёх знаков после запятой');
                 }
                 continue;
             }
 
             const [whole, fraction = ''] = value.split('.');
-            const hundredths = BigInt(whole + fraction.padEnd(2, '0'));
-            const kopecks = (BigInt(price) * hundredths + 50n) / 100n;
+            const thousandths = BigInt(whole + fraction.padEnd(3, '0'));
+            const kopecks = (BigInt(price) * thousandths + 500n) / 1000n;
             total.textContent = money(kopecks);
             productSum += kopecks;
             const name = select.selectedOptions[0].textContent;

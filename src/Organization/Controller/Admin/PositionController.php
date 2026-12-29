@@ -108,7 +108,7 @@ final class PositionController extends AbstractController
             } catch (PositionArchivedException $e) {
                 $this->addFlash('error', $e->getMessage());
 
-                return $this->redirectToRoute('admin_position_show', ['id' => $id], Response::HTTP_SEE_OTHER);
+                return $this->redirectToRoute('admin_position_show', ['id' => $id]);
             }
         }
 

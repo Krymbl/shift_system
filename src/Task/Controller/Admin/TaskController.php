@@ -348,7 +348,7 @@ final class TaskController extends AbstractController
             return $this->redirectToRoute('home', [
                 'page' => $boardPage,
                 'locationId' => $task->getLocation()->getId(),
-            ], Response::HTTP_SEE_OTHER);
+            ]);
         }
 
         return $this->redirectToRoute('admin_task_show', ['id' => $id]);
