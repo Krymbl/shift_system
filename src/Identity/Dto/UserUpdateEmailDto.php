@@ -27,9 +27,11 @@ final class UserUpdateEmailDto
         max: 255,
         maxMessage: 'Почта должна содержать не больше {{ limit }} символов',
     )]
+    // phpcs:disable PSR2.Classes.PropertyDeclaration -- PHP 8.4 property hook
     public ?string $email = null {
         set => Normalizer::normalizeEmail($value);
     }
+    // phpcs:enable PSR2.Classes.PropertyDeclaration
 
     #[Assert\NotBlank(message: 'Введите текущий пароль')]
     #[UserPassword(message: 'Текущий пароль неверный')]

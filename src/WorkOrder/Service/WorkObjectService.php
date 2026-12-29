@@ -76,7 +76,10 @@ final readonly class WorkObjectService
                 }
 
                 $object->setIdentifier($dto->identifier);
-                $object->setAttributes(array_filter($dto->attributes, static fn ($value): bool => $value !== null && $value !== ''));
+                $object->setAttributes(array_filter(
+                    $dto->attributes,
+                    static fn ($value): bool => $value !== null && $value !== '',
+                ));
                 $this->repository->save($object, false);
 
                 return $object;

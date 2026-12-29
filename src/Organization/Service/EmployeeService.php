@@ -173,7 +173,9 @@ readonly class EmployeeService
             }
 
             if ($this->shiftService->hasActiveForEmployee($employee)) {
-                throw new EmployeeHasActiveShiftException('Перед увольнением отклоните заявку или закройте смену сотрудника');
+                throw new EmployeeHasActiveShiftException(
+                    'Перед увольнением отклоните заявку или закройте смену сотрудника'
+                );
             }
             $firedAt = new \DateTimeImmutable();
             $this->employeeAssignmentService->endForEmployee($employee, $firedAt);

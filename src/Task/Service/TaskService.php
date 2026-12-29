@@ -255,7 +255,9 @@ final readonly class TaskService
                     throw new TaskDeletionNotAllowedException('Статус задачи изменился. Обновите страницу');
                 }
                 if (!$this->policy->canDelete($task)) {
-                    throw new TaskDeletionNotAllowedException('Удалить можно только новую задачу, которая ещё не назначалась на смену');
+                    throw new TaskDeletionNotAllowedException(
+                        'Удалить можно только новую задачу, которая ещё не назначалась на смену'
+                    );
                 }
 
                 $this->repository->remove($task, flush: false);

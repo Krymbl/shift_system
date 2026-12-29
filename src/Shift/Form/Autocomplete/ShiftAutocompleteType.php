@@ -27,13 +27,13 @@ final class ShiftAutocompleteType extends AbstractType
                     ? $this->service->getChoice($options['data'], $options['location_id'])
                     : null,
                 'label_loader' => fn (Options $options): \Closure =>
-                    function (int $id) use ($options): ?string {
-                        $choice = $id === ($options['data'] ?? null)
-                            ? $options['selected_shift']
-                            : $this->service->getChoice($id, $options['location_id']);
+                function (int $id) use ($options): ?string {
+                    $choice = $id === ($options['data'] ?? null)
+                        ? $options['selected_shift']
+                        : $this->service->getChoice($id, $options['location_id']);
 
-                        return $choice['text'] ?? null;
-                    },
+                    return $choice['text'] ?? null;
+                },
                 'choice_attr' => static fn (Options $options): \Closure =>
                     static fn (): array => $options['selected_shift'] === null ? [] : [
                         'data-position-id' => $options['selected_shift']['positionId'],

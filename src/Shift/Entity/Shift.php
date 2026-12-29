@@ -25,7 +25,8 @@ class Shift
 
     //shift_status_check, shift_status_fields_check
     #[ORM\Column(type: 'string', length: 20, enumType: ShiftStatus::class, options: [
-        'comment' => 'Статус: requested (заявка), rejected (отклонена), open (идёт), closed, forced_closed (закрыта админом с незавершёнными задачами)',
+        'comment' => 'Статус: requested (заявка), rejected (отклонена), open (идёт), closed,'
+            . ' forced_closed (закрыта админом с незавершёнными задачами)',
     ])]
     private ShiftStatus $status = ShiftStatus::REQUESTED;
 
@@ -43,7 +44,8 @@ class Shift
 
     #[ORM\ManyToOne(targetEntity: Employee::class)]
     #[ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT', options: [
-        'comment' => 'ВК Сотрудник. Денормализация: дублирует сотрудника из назначения, чтобы работал индекс одной активной смены на человека. Менять нельзя',
+        'comment' => 'ВК Сотрудник. Денормализация: дублирует сотрудника из назначения, чтобы работал'
+            . ' индекс одной активной смены на человека. Менять нельзя',
     ])]
     private Employee $employee;
 

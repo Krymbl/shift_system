@@ -16,9 +16,11 @@ final class UserFirstLoginDto
         max: 255,
         maxMessage: 'Почта должна содержать не больше {{ limit }} символов',
     )]
+    // phpcs:disable PSR2.Classes.PropertyDeclaration -- PHP 8.4 property hook
     public ?string $email = null {
         set => Normalizer::normalizeEmail($value);
     }
+    // phpcs:enable PSR2.Classes.PropertyDeclaration
 
     #[Assert\NotBlank(message: 'Код обязателен')]
     #[Assert\Length(exactly: 48, exactMessage: 'Код содержит 48 символов')]

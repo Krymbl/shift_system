@@ -20,9 +20,7 @@ final class IgnoredIndexesSchemaManager extends PostgreSQLSchemaManager
         'task_active_by_location' => true,
     ];
 
-    /**
-     * Защищённый метод DBAL
-     */
+    // phpcs:ignore PSR2.Methods.MethodDeclaration.Underscore -- Имя метода задано Doctrine DBAL.
     protected function _getPortableTableIndexesList(array $rows, string $tableName): array
     {
         return array_diff_key(parent::_getPortableTableIndexesList($rows, $tableName), self::IGNORED);

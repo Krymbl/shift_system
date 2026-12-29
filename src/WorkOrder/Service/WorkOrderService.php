@@ -222,7 +222,15 @@ final readonly class WorkOrderService
 
     /**
      * @param list<Task> $tasks
-     * @return array{completed: int, total: int, estimatedPrice: int, acceptedPrice: int, estimatedTotal: int, productTotal: int, counts: array<string, int>}
+     * @return array{
+     *     completed: int,
+     *     total: int,
+     *     estimatedPrice: int,
+     *     acceptedPrice: int,
+     *     estimatedTotal: int,
+     *     productTotal: int,
+     *     counts: array<string, int>
+     * }
      */
     public function getWorkSummary(array $tasks, int $productTotal): array
     {
@@ -293,18 +301,32 @@ final readonly class WorkOrderService
      * @param list<int>|null $locationIds
      * @return list<WorkOrder>
      */
-    public function getRecentBySubject(Client|WorkObject $subject, ?array $locationIds, bool $open, int $limit = 5): array
-    {
+    public function getRecentBySubject(
+        Client|WorkObject $subject,
+        ?array $locationIds,
+        bool $open,
+        int $limit = 5,
+    ): array {
         return $this->repository->findRecentBySubject($subject, $locationIds, $open, $limit);
     }
 
     /**
      * @param list<WorkOrder> $orders
-     * @return array<int, array{state: string, action: string, section: string, estimated: int, total: int, completed: int}>
+     * @return array<int, array{
+     *     state: string,
+     *     action: string,
+     *     section: string,
+     *     estimated: int,
+     *     total: int,
+     *     completed: int
+     * }>
      */
     public function getOpenSummaries(array $orders): array
     {
-        $open = array_values(array_filter($orders, static fn (WorkOrder $order): bool => $order->getStatus() === WorkOrderStatus::OPEN));
+        $open = array_values(array_filter(
+            $orders,
+            static fn (WorkOrder $order): bool => $order->getStatus() === WorkOrderStatus::OPEN,
+        ));
         $counts = $this->taskService->summarizeByWorkOrders($open);
         $ids = array_map(static fn (WorkOrder $order): int => $order->getId(), $open);
         $products = $this->workOrderProductService->getTotalsByWorkOrderIds($ids);

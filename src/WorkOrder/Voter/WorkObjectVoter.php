@@ -22,8 +22,12 @@ final class WorkObjectVoter extends Voter
             && in_array($attribute, [self::CHANGE_OWNER, self::DELETE], true);
     }
 
-    protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
-    {
+    protected function voteOnAttribute(
+        string $attribute,
+        mixed $subject,
+        TokenInterface $token,
+        ?Vote $vote = null,
+    ): bool {
         $actor = $token->getUser();
         return $actor instanceof User && !$actor->isDeactivated() && $actor->isSuperAdmin();
     }

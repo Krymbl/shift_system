@@ -15,9 +15,11 @@ final class WorkObjectSaveDto
     public ?string $clientName = null;
 
     #[Assert\Length(max: 50)]
+    // phpcs:disable PSR2.Classes.PropertyDeclaration -- PHP 8.4 property hook
     public ?string $identifier = null {
         set => Normalizer::normalizeIdentifier($value);
     }
+    // phpcs:enable PSR2.Classes.PropertyDeclaration
 
     /** @var array<string, string|null> */
     #[Assert\All([new Assert\Length(max: 255)])]

@@ -26,9 +26,11 @@ final class LocationSaveDto
     public ?string $address = null;
 
     #[Phone]
+    // phpcs:disable PSR2.Classes.PropertyDeclaration -- PHP 8.4 property hook
     public ?string $phone = null {
         set => Normalizer::normalizePhone($value);
     }
+    // phpcs:enable PSR2.Classes.PropertyDeclaration
 
     public static function fromLocation(Location $location): self
     {

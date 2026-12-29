@@ -71,7 +71,9 @@ final readonly class SuperAdminDashboardService
             'requests' => $totals['requested'] ? $this->shiftRepository->findLatestRequests(self::PREVIEW_LIMIT) : [],
             'submitted' => $submitted,
             'latest' => $this->taskStatusChangeService->getLatestByTasks($submitted),
-            'overdue' => $totals['overdue'] ? $this->taskRepository->findOverdueForOverview($now, self::PREVIEW_LIMIT) : [],
+            'overdue' => $totals['overdue']
+                ? $this->taskRepository->findOverdueForOverview($now, self::PREVIEW_LIMIT)
+                : [],
             'unassigned' => array_slice($unassigned, 0, self::PREVIEW_LIMIT, true),
         ];
     }

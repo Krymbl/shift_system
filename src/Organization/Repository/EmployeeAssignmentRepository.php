@@ -73,8 +73,11 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
     }
 
     /** @param list<int>|null $locationIds */
-    public function findPageByLocationIds(?array $locationIds, int $page, EmployeeAssignmentFilterDto $filters): WindowPage
-    {
+    public function findPageByLocationIds(
+        ?array $locationIds,
+        int $page,
+        EmployeeAssignmentFilterDto $filters,
+    ): WindowPage {
         if ($locationIds === []) {
             return $this->emptyPage();
         }
@@ -242,7 +245,14 @@ final class EmployeeAssignmentRepository extends ServiceEntityRepository
             $query->andWhere($filters->active ? 'ea.endedAt IS NULL' : 'ea.endedAt IS NOT NULL');
         }
 
-        $this->applySearch($query, $filters->search, ['u.lastName', 'u.firstName', 'u.patronymic', 'd.name', 'l.name', 'p.name']);
+        $this->applySearch($query, $filters->search, [
+            'u.lastName',
+            'u.firstName',
+            'u.patronymic',
+            'd.name',
+            'l.name',
+            'p.name',
+        ]);
         $this->applySort($query, $filters->sort, EmployeeAssignmentFilterDto::SORT_FIELDS);
     }
 

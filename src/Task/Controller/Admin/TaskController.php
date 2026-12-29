@@ -95,8 +95,12 @@ final class TaskController extends AbstractController
             'task' => $task,
             'changes' => $changes,
             'shiftForm' => $shiftForm,
-            'selfAcceptance' => $task->getStatus() === TaskStatus::SUBMITTED && $this->policy->isPerformer($task, $user),
-            'canDelete' => $this->policy->canDelete($task, $this->taskStatusChangeService->wasAssigned($task, $changes)),
+            'selfAcceptance' => $task->getStatus() === TaskStatus::SUBMITTED
+                && $this->policy->isPerformer($task, $user),
+            'canDelete' => $this->policy->canDelete(
+                $task,
+                $this->taskStatusChangeService->wasAssigned($task, $changes),
+            ),
             'canReopen' => $this->policy->canReopen($task),
         ]);
     }
@@ -117,7 +121,9 @@ final class TaskController extends AbstractController
         $parameters = [
             'form' => $form,
             'hasLocations' => $locationIds !== [],
-            'assignmentShift' => $shiftId > 0 ? $this->shiftService->getOpenForAssignment($shiftId, $locationIds) : null,
+            'assignmentShift' => $shiftId > 0
+                ? $this->shiftService->getOpenForAssignment($shiftId, $locationIds)
+                : null,
         ];
         if (!$form->isSubmitted() || $form->isValid()) {
             $parameters['page'] = $this->service->getPageByLocationIds(
@@ -158,12 +164,18 @@ final class TaskController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $this->locationService->getById($dto->locationId));
+                $this->denyAccessUnlessGranted(
+                    LocationVoter::MANAGE,
+                    $this->locationService->getById($dto->locationId),
+                );
                 $task = $this->service->create($dto, $user);
                 $this->addFlash('success', 'Задача создана');
 
                 if ($request->query->has('workOrderId')) {
-                    return $this->redirectToRoute('admin_work-order_show', ['id' => $dto->workOrderId, 'origin' => $request->query->all('origin')]);
+                    return $this->redirectToRoute('admin_work-order_show', [
+                        'id' => $dto->workOrderId,
+                        'origin' => $request->query->all('origin'),
+                    ]);
                 }
 
                 return $this->redirectToRoute('admin_task_show', ['id' => $task->getId()]);
@@ -216,7 +228,10 @@ final class TaskController extends AbstractController
                 $this->service->update($task, $dto);
                 $this->addFlash('success', 'Задача изменена');
                 if ($orderId !== null) {
-                    return $this->redirectToRoute('admin_work-order_show', ['id' => $orderId, 'origin' => $request->query->all('origin')]);
+                    return $this->redirectToRoute('admin_work-order_show', [
+                        'id' => $orderId,
+                        'origin' => $request->query->all('origin'),
+                    ]);
                 }
 
                 return $this->redirectToRoute('admin_task_show', ['id' => $id]);
@@ -262,7 +277,10 @@ final class TaskController extends AbstractController
 
         return $orderId === null
             ? $this->redirectToRoute('admin_task_list')
-            : $this->redirectToRoute('admin_work-order_show', ['id' => $orderId, 'origin' => $request->query->all('origin')]);
+            : $this->redirectToRoute('admin_work-order_show', [
+                'id' => $orderId,
+                'origin' => $request->query->all('origin'),
+            ]);
     }
 
     /**
@@ -342,7 +360,10 @@ final class TaskController extends AbstractController
         }
 
         if ($orderId !== null) {
-            return $this->redirectToRoute('admin_work-order_show', ['id' => $orderId, 'origin' => $request->query->all('origin')]);
+            return $this->redirectToRoute('admin_work-order_show', [
+                'id' => $orderId,
+                'origin' => $request->query->all('origin'),
+            ]);
         }
         if ($fromHome) {
             return $this->redirectToRoute('home', [

@@ -67,7 +67,9 @@ final class WorkOrderController extends AbstractController
 
         return $this->render('work_order/show.html.twig', [
             'details' => $details,
-            'removals' => $order->getStatus() === WorkOrderStatus::OPEN ? $this->policy->getRemovalActions($details->tasks) : [],
+            'removals' => $order->getStatus() === WorkOrderStatus::OPEN
+                ? $this->policy->getRemovalActions($details->tasks)
+                : [],
             'manage' => true,
             'paymentMethods' => PaymentMethod::cases(),
         ]);
@@ -90,7 +92,11 @@ final class WorkOrderController extends AbstractController
             'hasLocations' => $locationIds !== [],
         ];
         if (!$form->isSubmitted() || $form->isValid()) {
-            $parameters['page'] = $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1), $filters);
+            $parameters['page'] = $this->service->getPageByLocationIds(
+                $locationIds,
+                $request->query->getInt('page', 1),
+                $filters,
+            );
             $parameters['summaries'] = $this->service->getOpenSummaries($parameters['page']->getItems());
         }
 
@@ -206,7 +212,10 @@ final class WorkOrderController extends AbstractController
                 $this->service->update($id, $dto);
                 $this->addFlash('success', 'Заказ-наряд изменён');
 
-                return $this->redirectToRoute('admin_work-order_show', ['id' => $id, 'origin' => $request->query->all('origin')]);
+                return $this->redirectToRoute('admin_work-order_show', [
+                    'id' => $id,
+                    'origin' => $request->query->all('origin'),
+                ]);
             } catch (WorkOrderConflictException $e) {
                 $form->addError(new FormError($e->getMessage()));
             }

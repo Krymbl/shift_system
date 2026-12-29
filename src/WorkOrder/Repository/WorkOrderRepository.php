@@ -30,7 +30,13 @@ final class WorkOrderRepository extends ServiceEntityRepository
     use PaginationTrait;
     use RepositoryQueryTrait;
 
-    private const array AUTOCOMPLETE_FIELDS = ['wo.id', 'l.name AS locationName', 'u.lastName', 'u.firstName', 'u.patronymic'];
+    private const array AUTOCOMPLETE_FIELDS = [
+        'wo.id',
+        'l.name AS locationName',
+        'u.lastName',
+        'u.firstName',
+        'u.patronymic',
+    ];
 
     public function __construct(ManagerRegistry $registry)
     {

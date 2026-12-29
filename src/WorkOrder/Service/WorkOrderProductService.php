@@ -148,7 +148,9 @@ final readonly class WorkOrderProductService
         $line = $this->repository->findByIdForWorkOrder($id, $order, LockMode::PESSIMISTIC_WRITE)
             ?? throw new WorkOrderProductNotFoundException();
         if ($line->getQuantity() !== $quantity) {
-            throw new WorkOrderConflictException('Количество товара изменилось. Обновите страницу и повторите действие.');
+            throw new WorkOrderConflictException(
+                'Количество товара изменилось. Обновите страницу и повторите действие.'
+            );
         }
 
         return $line;

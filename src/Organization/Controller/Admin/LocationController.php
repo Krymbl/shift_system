@@ -89,7 +89,11 @@ final class LocationController extends AbstractController
 
         $parameters = ['form' => $form, 'hasLocations' => $locationIds !== []];
         if (!$form->isSubmitted() || $form->isValid()) {
-            $parameters['page'] = $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1), $filters);
+            $parameters['page'] = $this->service->getPageByLocationIds(
+                $locationIds,
+                $request->query->getInt('page', 1),
+                $filters,
+            );
         }
 
         return $this->render('organization/admin/location/list.html.twig', $parameters);

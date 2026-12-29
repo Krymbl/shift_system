@@ -27,7 +27,10 @@ final readonly class WorkspaceService
         $session = $this->requestStack->getSession();
         $selection = $session->get(self::SESSION_KEY);
 
-        if ($selection !== null && ($selection['userId'] !== $user->getId() || !isset($available[$selection['role']]))) {
+        if (
+            $selection !== null
+            && ($selection['userId'] !== $user->getId() || !isset($available[$selection['role']]))
+        ) {
             $session->remove(self::SESSION_KEY);
             $selection = null;
         }

@@ -15,7 +15,15 @@ final readonly class WorkOrderDetailsDto
     /**
      * @param list<Task> $tasks
      * @param list<array{line: WorkOrderProduct, amount: int}> $workOrderProducts
-     * @param array{completed: int, total: int, estimatedPrice: int, acceptedPrice: int, estimatedTotal: int, productTotal: int, counts: array<string, int>} $workSummary
+     * @param array{
+     *     completed: int,
+     *     total: int,
+     *     estimatedPrice: int,
+     *     acceptedPrice: int,
+     *     estimatedTotal: int,
+     *     productTotal: int,
+     *     counts: array<string, int>
+     * } $workSummary
      */
     public function __construct(
         public WorkOrder $order,
@@ -32,7 +40,11 @@ final readonly class WorkOrderDetailsDto
             return [];
         }
 
-        return self::openOrderActions($this->workSummary['total'], $this->workSummary['completed'], $this->workOrderProducts !== []);
+        return self::openOrderActions(
+            $this->workSummary['total'],
+            $this->workSummary['completed'],
+            $this->workOrderProducts !== [],
+        );
     }
 
     /** @return array{state: string, action: string, section: string} */
@@ -57,12 +69,13 @@ final readonly class WorkOrderDetailsDto
 
         $counts = $summary['counts'];
         $labels = [];
-        foreach ([
+        $statusLabels = [
             TaskStatus::SUBMITTED->value => 'На проверке',
             TaskStatus::NEW->value => 'Требуется назначение',
             TaskStatus::IN_PROGRESS->value => 'В работе',
             TaskStatus::ASSIGNED->value => 'Назначено',
-        ] as $status => $label) {
+        ];
+        foreach ($statusLabels as $status => $label) {
             if (!empty($counts[$status])) {
                 $labels[] = $label . ': ' . $counts[$status];
             }

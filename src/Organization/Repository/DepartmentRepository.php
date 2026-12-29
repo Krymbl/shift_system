@@ -157,8 +157,11 @@ final class DepartmentRepository extends ServiceEntityRepository
     }
 
     /** @return list<array{id: int, name: string, locationName: string, closedAt: ?\DateTimeImmutable}> */
-    public function findForAutocomplete(AutocompleteQueryDto $criteria, ?array $locationIds, bool $includeInactive): array
-    {
+    public function findForAutocomplete(
+        AutocompleteQueryDto $criteria,
+        ?array $locationIds,
+        bool $includeInactive,
+    ): array {
         $query = $this->createAutocompleteQueryBuilder($locationIds, $includeInactive);
         $this->applySearch($query, $criteria->search, self::SEARCH_FIELDS);
 

@@ -42,19 +42,22 @@ class Task
 
     //task_status_check, task_status_shift_check
     #[ORM\Column(type: 'string', length: 20, enumType: TaskStatus::class, options: [
-        'comment' => 'Статус: new (без смены), assigned, in_progress, submitted (сдана на приёмку), accepted, cancelled',
+        'comment' => 'Статус: new (без смены), assigned, in_progress, submitted (сдана на приёмку),'
+            . ' accepted, cancelled',
     ])]
     private TaskStatus $status = TaskStatus::NEW;
 
     //task_employee_pay_check
     #[ORM\Column(type: 'bigint', options: [
-        'comment' => 'Снимок оплаты исполнителю в копейках, взят из услуги при создании. Не меняется: по нему начисляются деньги',
+        'comment' => 'Снимок оплаты исполнителю в копейках, взят из услуги при создании. Не меняется:'
+            . ' по нему начисляются деньги',
     ])]
     private int $employeePaySnapshot;
 
     //task_client_price_check
     #[ORM\Column(type: 'bigint', nullable: true, options: [
-        'comment' => 'Снимок цены для клиента в копейках. Пусто у внутренних работ. Не меняется: входит в итог заказ-наряда',
+        'comment' => 'Снимок цены для клиента в копейках. Пусто у внутренних работ. Не меняется: входит'
+            . ' в итог заказ-наряда',
     ])]
     private ?int $clientPriceSnapshot = null;
 

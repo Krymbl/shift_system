@@ -73,7 +73,11 @@ final readonly class TaskTransitionService
             }
 
             $position = $task->getRequiredPosition();
-            if ($position !== null && $position->getId() !== $assignment->getPosition()->getId() && !$confirmPositionMismatch) {
+            if (
+                $position !== null
+                && $position->getId() !== $assignment->getPosition()->getId()
+                && !$confirmPositionMismatch
+            ) {
                 throw new TaskTransitionNotAllowedException('Подтвердите назначение сотруднику с другой должностью');
             }
 
@@ -134,7 +138,12 @@ final readonly class TaskTransitionService
      */
     public function accept(Task $task, User $user, int $lastChangeId, bool $confirmSelfAcceptance = false): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($task, $user, $lastChangeId, $confirmSelfAcceptance): void {
+        $this->entityManager->wrapInTransaction(function () use (
+            $task,
+            $user,
+            $lastChangeId,
+            $confirmSelfAcceptance,
+        ): void {
             $task = $this->lockAssignedTask($task, $lastChangeId);
             $this->ensureStatus($task, TaskStatus::SUBMITTED);
 

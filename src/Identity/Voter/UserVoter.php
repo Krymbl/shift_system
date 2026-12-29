@@ -44,8 +44,12 @@ final class UserVoter extends Voter
             ], true);
     }
 
-    protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
-    {
+    protected function voteOnAttribute(
+        string $attribute,
+        mixed $subject,
+        TokenInterface $token,
+        ?Vote $vote = null,
+    ): bool {
         $actor = $token->getUser();
         if (!$actor instanceof User) {
             return false;

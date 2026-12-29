@@ -29,7 +29,10 @@ final readonly class TaskStatusChangeService
     {
         return $changes === null
             ? $this->repository->wasAssigned($task)
-            : array_any($changes, static fn (TaskStatusChange $change): bool => $change->getToStatus() === TaskStatus::ASSIGNED);
+            : array_any(
+                $changes,
+                static fn (TaskStatusChange $change): bool => $change->getToStatus() === TaskStatus::ASSIGNED,
+            );
     }
 
     /** @return list<TaskStatusChange> */

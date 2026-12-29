@@ -79,7 +79,10 @@ final readonly class DepartmentService
     {
         try {
             $this->entityManager->wrapInTransaction(function () use ($department, $dto): void {
-                $location = $this->locationService->getById($department->getLocation()->getId(), LockMode::PESSIMISTIC_READ);
+                $location = $this->locationService->getById(
+                    $department->getLocation()->getId(),
+                    LockMode::PESSIMISTIC_READ,
+                );
                 $department = $this->getById($department->getId(), LockMode::PESSIMISTIC_WRITE);
                 $this->ensureOpen($department);
                 $this->locationService->ensureOpen($location);
@@ -142,7 +145,10 @@ final readonly class DepartmentService
         try {
             $this->entityManager->wrapInTransaction(function () use ($id): void {
                 $department = $this->getById($id);
-                $location = $this->locationService->getById($department->getLocation()->getId(), LockMode::PESSIMISTIC_READ);
+                $location = $this->locationService->getById(
+                    $department->getLocation()->getId(),
+                    LockMode::PESSIMISTIC_READ,
+                );
                 $department = $this->getById($id, LockMode::PESSIMISTIC_WRITE);
 
                 if (!$department->isClosed()) {

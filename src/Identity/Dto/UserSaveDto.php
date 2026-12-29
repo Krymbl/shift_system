@@ -37,15 +37,19 @@ final class UserSaveDto
         maxMessage: 'Почта должна содержать не больше {{ limit }} символов',
         groups: ['create']
     )]
+    // phpcs:disable PSR2.Classes.PropertyDeclaration -- PHP 8.4 property hook
     public ?string $email = null {
         set => Normalizer::normalizeEmail($value);
     }
+    // phpcs:enable PSR2.Classes.PropertyDeclaration
 
     #[Assert\NotBlank(message: 'Телефон обязателен')]
     #[Phone]
+    // phpcs:disable PSR2.Classes.PropertyDeclaration -- PHP 8.4 property hook
     public ?string $phone = null {
         set => Normalizer::normalizePhone($value);
     }
+    // phpcs:enable PSR2.Classes.PropertyDeclaration
 
     #[Assert\NotBlank(message: 'Фамилия обязательна')]
     #[Assert\Length(

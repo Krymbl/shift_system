@@ -26,8 +26,12 @@ final class LedgerEntryVoter extends Voter
         return $attribute === self::CREATE_FOR_EMPLOYEE && $subject instanceof Employee;
     }
 
-    protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
-    {
+    protected function voteOnAttribute(
+        string $attribute,
+        mixed $subject,
+        TokenInterface $token,
+        ?Vote $vote = null,
+    ): bool {
         $actor = $token->getUser();
 
         return $actor instanceof User && $this->policy->canManageEmployeeLedger($actor, $subject);

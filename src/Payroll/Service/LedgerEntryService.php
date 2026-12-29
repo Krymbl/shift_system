@@ -16,9 +16,9 @@ use App\Payroll\Enum\LedgerEntryType;
 use App\Payroll\Exception\LedgerEntryCreationNotAllowedException;
 use App\Payroll\Exception\LedgerEntryInvalidException;
 use App\Payroll\Exception\LedgerEntryNotFoundException;
-use App\Payroll\Exception\LedgerEntryOperationAlreadyRecordedException;
-use App\Payroll\Exception\LedgerEntryShiftAlreadyRecordedException;
-use App\Payroll\Exception\LedgerEntryTaskAlreadyRecordedException;
+use App\Payroll\Exception\LedgerEntryOperationAlreadyRecordedException as OperationAlreadyRecordedException;
+use App\Payroll\Exception\LedgerEntryShiftAlreadyRecordedException as ShiftAlreadyRecordedException;
+use App\Payroll\Exception\LedgerEntryTaskAlreadyRecordedException as TaskAlreadyRecordedException;
 use App\Payroll\Repository\LedgerEntryRepository;
 use App\Payroll\Security\LedgerEntryPolicy;
 use App\Shift\Entity\Shift;
@@ -32,9 +32,9 @@ use Doctrine\ORM\Tools\Pagination\WindowPage;
 final readonly class LedgerEntryService
 {
     private const array UNIQUE_EXCEPTIONS = [
-        'ledger_entry_operation_uniq' => LedgerEntryOperationAlreadyRecordedException::class,
-        'ledger_entry_shift_uniq' => LedgerEntryShiftAlreadyRecordedException::class,
-        'ledger_entry_task_uniq' => LedgerEntryTaskAlreadyRecordedException::class,
+        'ledger_entry_operation_uniq' => OperationAlreadyRecordedException::class,
+        'ledger_entry_shift_uniq' => ShiftAlreadyRecordedException::class,
+        'ledger_entry_task_uniq' => TaskAlreadyRecordedException::class,
     ];
 
     public function __construct(
@@ -49,7 +49,7 @@ final readonly class LedgerEntryService
      * @throws EmployeeNotFoundException
      * @throws LedgerEntryCreationNotAllowedException
      * @throws LedgerEntryInvalidException
-     * @throws LedgerEntryOperationAlreadyRecordedException
+     * @throws OperationAlreadyRecordedException
      */
     public function createManual(LedgerEntrySaveDto $dto, User $actor): LedgerEntry
     {
@@ -73,7 +73,7 @@ final readonly class LedgerEntryService
     /**
      * @throws EmployeeNotFoundException
      * @throws LedgerEntryInvalidException
-     * @throws LedgerEntryTaskAlreadyRecordedException
+     * @throws TaskAlreadyRecordedException
      */
     public function accrueForTask(Task $task): void
     {
@@ -96,7 +96,7 @@ final readonly class LedgerEntryService
     /**
      * @throws EmployeeNotFoundException
      * @throws LedgerEntryInvalidException
-     * @throws LedgerEntryShiftAlreadyRecordedException
+     * @throws ShiftAlreadyRecordedException
      */
     public function accrueForShift(Shift $shift): void
     {
@@ -116,7 +116,7 @@ final readonly class LedgerEntryService
     /**
      * @throws LedgerEntryCreationNotAllowedException
      * @throws LedgerEntryInvalidException
-     * @throws LedgerEntryOperationAlreadyRecordedException
+     * @throws OperationAlreadyRecordedException
      */
     private function ensureCanRecord(LedgerEntry $entry): void
     {
@@ -132,7 +132,7 @@ final readonly class LedgerEntryService
         }
 
         if ($this->repository->count(['operationId' => $entry->getOperationId()]) > 0) {
-            throw new LedgerEntryOperationAlreadyRecordedException();
+            throw new OperationAlreadyRecordedException();
         }
 
         if ($type === LedgerEntryType::PAYOUT && $entry->getAmount() > $employee->getBalance()) {
@@ -178,15 +178,18 @@ final readonly class LedgerEntryService
      * @throws EmployeeNotFoundException
      * @throws LedgerEntryCreationNotAllowedException
      * @throws LedgerEntryInvalidException
-     * @throws LedgerEntryOperationAlreadyRecordedException
-     * @throws LedgerEntryShiftAlreadyRecordedException
-     * @throws LedgerEntryTaskAlreadyRecordedException
+     * @throws OperationAlreadyRecordedException
+     * @throws ShiftAlreadyRecordedException
+     * @throws TaskAlreadyRecordedException
      */
     private function record(LedgerEntry $entry): void
     {
         try {
             $this->entityManager->wrapInTransaction(function () use ($entry): void {
-                $employee = $this->employeeService->getById($entry->getEmployee()->getId(), LockMode::PESSIMISTIC_WRITE);
+                $employee = $this->employeeService->getById(
+                    $entry->getEmployee()->getId(),
+                    LockMode::PESSIMISTIC_WRITE,
+                );
 
                 $this->ensureCanRecord($entry);
 
@@ -245,8 +248,8 @@ final readonly class LedgerEntryService
 
     private function mapUniqueViolation(
         UniqueConstraintViolationException $e,
-    ): LedgerEntryOperationAlreadyRecordedException|LedgerEntryShiftAlreadyRecordedException|LedgerEntryTaskAlreadyRecordedException {
-        /** @var LedgerEntryOperationAlreadyRecordedException|LedgerEntryShiftAlreadyRecordedException|LedgerEntryTaskAlreadyRecordedException $exception */
+    ): OperationAlreadyRecordedException|ShiftAlreadyRecordedException|TaskAlreadyRecordedException {
+        /** @var OperationAlreadyRecordedException|ShiftAlreadyRecordedException|TaskAlreadyRecordedException */
         $exception = UniqueViolationMapper::map($e, self::UNIQUE_EXCEPTIONS);
 
         return $exception;

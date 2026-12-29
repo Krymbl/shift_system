@@ -85,7 +85,11 @@ final class EmployeeAssignmentController extends AbstractController
 
         $parameters = ['form' => $form, 'hasLocations' => $locationIds !== []];
         if (!$form->isSubmitted() || $form->isValid()) {
-            $parameters['page'] = $this->service->getPageByLocationIds($locationIds, $request->query->getInt('page', 1), $filters);
+            $parameters['page'] = $this->service->getPageByLocationIds(
+                $locationIds,
+                $request->query->getInt('page', 1),
+                $filters,
+            );
         }
 
         return $this->render('organization/admin/employee_assignment/list.html.twig', $parameters);
@@ -103,7 +107,10 @@ final class EmployeeAssignmentController extends AbstractController
     {
         $dto = new EmployeeAssignmentSaveDto();
         if ($request->isMethod('GET') && $request->query->has('departmentId')) {
-            $department = $this->departmentService->getById($request->query->getInt('departmentId'), withLocation: true);
+            $department = $this->departmentService->getById(
+                $request->query->getInt('departmentId'),
+                withLocation: true,
+            );
             $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $department->getLocation());
             if (!$department->isClosed() && !$department->getLocation()->isClosed()) {
                 $dto->departmentId = $department->getId();

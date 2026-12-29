@@ -51,7 +51,8 @@ final class LedgerEntrySaveType extends AbstractType
             ->add('amount', KopeckType::class, [
                 'label' => 'Сумма, руб.',
                 'attr' => ['class' => 'amount-input', 'placeholder' => '0,00'],
-                'invalid_message' => 'Введите положительную сумму в рублях с точностью до копеек в допустимом диапазоне',
+                'invalid_message' =>
+                    'Введите положительную сумму в рублях с точностью до копеек в допустимом диапазоне',
             ])
             ->add('comment', TextareaType::class, [
                 'label' => 'Основание',

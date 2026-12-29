@@ -117,7 +117,10 @@ final class DepartmentController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $this->locationService->getById($dto->locationId));
+                $this->denyAccessUnlessGranted(
+                    LocationVoter::MANAGE,
+                    $this->locationService->getById($dto->locationId),
+                );
                 $department = $this->service->create($dto);
                 $this->addFlash('success', 'Отдел создан');
 
@@ -182,7 +185,10 @@ final class DepartmentController extends AbstractController
     #[IsCsrfTokenValid(id: 'department_delete')]
     public function delete(int $id): Response
     {
-        $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $this->service->getById($id, withLocation: true)->getLocation());
+        $this->denyAccessUnlessGranted(
+            LocationVoter::MANAGE,
+            $this->service->getById($id, withLocation: true)->getLocation(),
+        );
         try {
             $this->service->delete($id);
             $this->addFlash('success', "Отдел с ID $id удалён");
@@ -208,7 +214,10 @@ final class DepartmentController extends AbstractController
     )]
     public function changeStatus(int $id, string $action, Request $request, #[CurrentUser] User $user): Response
     {
-        $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $this->service->getById($id, withLocation: true)->getLocation());
+        $this->denyAccessUnlessGranted(
+            LocationVoter::MANAGE,
+            $this->service->getById($id, withLocation: true)->getLocation(),
+        );
         $tokenId = 'department_' . $action;
 
         if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {

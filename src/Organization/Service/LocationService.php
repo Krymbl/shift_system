@@ -115,7 +115,10 @@ final readonly class LocationService
                 throw new LocationAlreadyClosedException();
             }
 
-            if ($this->workOrderService->hasUnfinishedAtLocation($location) || $this->taskService->hasUnfinishedAtLocation($location)) {
+            if (
+                $this->workOrderService->hasUnfinishedAtLocation($location)
+                || $this->taskService->hasUnfinishedAtLocation($location)
+            ) {
                 throw new LocationHasUnfinishedWorkException('На точке остались незавершённые задачи или заказы');
             }
             $this->departmentService->closeForLocation($location, $closedAt, $actor);

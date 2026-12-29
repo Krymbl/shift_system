@@ -15,9 +15,11 @@ final class WorkOrderProductSaveDto
     #[NotBlank(message: 'Введите количество')]
     #[Regex(pattern: '/^\d{1,7}(?:\.\d{1,3})?$/D', message: 'Введите до семи цифр до запятой и до трёх после')]
     #[Positive(message: 'Количество должно быть больше нуля')]
+    // phpcs:disable PSR2.Classes.PropertyDeclaration -- PHP 8.4 property hook
     public ?string $quantity = null {
         set => $value === null ? null : str_replace(',', '.', trim($value));
     }
+    // phpcs:enable PSR2.Classes.PropertyDeclaration
 
     #[NotNull(message: 'Выберите заказ', groups: ['create', 'edit'])]
     public ?int $workOrderId = null;

@@ -22,9 +22,11 @@ final class ProductSaveDto
     public ?int $id = null;
 
     #[Assert\Length(max: 50, maxMessage: 'Артикул не должен превышать {{ limit }} символов')]
+    // phpcs:disable PSR2.Classes.PropertyDeclaration -- PHP 8.4 property hook
     public ?string $article = null {
         set => Normalizer::normalizeArticle($value);
     }
+    // phpcs:enable PSR2.Classes.PropertyDeclaration
 
     #[Assert\NotBlank(message: 'Название обязательно')]
     #[Assert\Length(

@@ -34,9 +34,15 @@ final readonly class ClientDashboardService
             $works = array_reverse($tasks[$id] ?? []);
             $lines = array_reverse($products[$id] ?? []);
             $summaries[$id] = [
-                'tasks' => array_filter($works, static fn (Task $task): bool => $task->getStatus() !== TaskStatus::CANCELLED),
+                'tasks' => array_filter(
+                    $works,
+                    static fn (Task $task): bool => $task->getStatus() !== TaskStatus::CANCELLED,
+                ),
                 'products' => $lines,
-                'progress' => $this->workOrderService->getWorkSummary($works, array_sum(array_column($lines, 'amount'))),
+                'progress' => $this->workOrderService->getWorkSummary(
+                    $works,
+                    array_sum(array_column($lines, 'amount')),
+                ),
             ];
         }
 

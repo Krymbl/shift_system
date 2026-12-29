@@ -24,7 +24,10 @@ class LedgerEntry
     #[ORM\Id, ORM\GeneratedValue, ORM\Column(type: 'integer')]
     private ?int $id = null;
 
-    #[ORM\Column(length: 32, options: ['comment' => 'Уникальный идентификатор операции для защиты от повторной записи'])]
+    #[ORM\Column(
+        length: 32,
+        options: ['comment' => 'Уникальный идентификатор операции для защиты от повторной записи']
+    )]
     private string $operationId;
 
     //ledger_entry_amount_check
@@ -36,7 +39,8 @@ class LedgerEntry
         type: 'string',
         length: 20,
         enumType: LedgerEntryType::class,
-        options: ['comment' => 'Тип: shift (почасовая), task (за задачу), bonus, penalty, payout (выплата), correction_plus, correction_minus']
+        options: ['comment' => 'Тип: shift (почасовая), task (за задачу), bonus, penalty, payout (выплата),'
+            . ' correction_plus, correction_minus']
     )]
     private LedgerEntryType $type;
 

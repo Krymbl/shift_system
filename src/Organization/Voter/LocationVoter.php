@@ -26,8 +26,12 @@ final class LocationVoter extends Voter
         return $attribute === self::MANAGE && $subject instanceof Location;
     }
 
-    protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
-    {
+    protected function voteOnAttribute(
+        string $attribute,
+        mixed $subject,
+        TokenInterface $token,
+        ?Vote $vote = null,
+    ): bool {
         $actor = $token->getUser();
         if (!$actor instanceof User || $actor->isDeactivated()) {
             return false;

@@ -33,8 +33,12 @@ final readonly class EmployeeAutocompleteService
         return array_map($this->formatChoice(...), $rows);
     }
 
-    public function getChoiceLabel(int $id, ?array $locationIds, EmployeeSearchScope $scope, ?User $actor = null): ?string
-    {
+    public function getChoiceLabel(
+        int $id,
+        ?array $locationIds,
+        EmployeeSearchScope $scope,
+        ?User $actor = null,
+    ): ?string {
         $row = $this->repository->findForAutocompleteById($id, $locationIds, $scope, $this->getExcludedUser($actor));
 
         return $row === null ? null : $this->formatChoice($row)['text'];

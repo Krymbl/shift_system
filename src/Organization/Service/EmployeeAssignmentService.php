@@ -232,7 +232,9 @@ final readonly class EmployeeAssignmentService
     private function endAssignment(EmployeeAssignment $assignment, \DateTimeImmutable $endedAt): void
     {
         if ($this->shiftService->hasActiveForAssignment($assignment)) {
-            throw new EmployeeAssignmentHasActiveShiftException('Сначала отклоните заявку или закройте смену по этому назначению');
+            throw new EmployeeAssignmentHasActiveShiftException(
+                'Сначала отклоните заявку или закройте смену по этому назначению'
+            );
         }
         $this->setEndDate($assignment, $endedAt);
     }
@@ -242,7 +244,9 @@ final readonly class EmployeeAssignmentService
     {
         $day = $endedAt->setTime(0, 0);
         if ($day < $assignment->getStartedAt()->setTime(0, 0) || $day > new \DateTimeImmutable('today')) {
-            throw new EmployeeAssignmentDateException('Дата окончания назначения должна быть между датой начала и сегодняшним днём');
+            throw new EmployeeAssignmentDateException(
+                'Дата окончания назначения должна быть между датой начала и сегодняшним днём'
+            );
         }
         $assignment->setEndedAt($day);
     }
@@ -299,8 +303,11 @@ final readonly class EmployeeAssignmentService
     }
 
     /** @param list<int>|null $locationIds */
-    public function getPageByLocationIds(?array $locationIds, int $page, EmployeeAssignmentFilterDto $filters): WindowPage
-    {
+    public function getPageByLocationIds(
+        ?array $locationIds,
+        int $page,
+        EmployeeAssignmentFilterDto $filters,
+    ): WindowPage {
         return $this->repository->findPageByLocationIds($locationIds, $page, $filters);
     }
 
@@ -451,7 +458,11 @@ final readonly class EmployeeAssignmentService
     public function transfer(int $id, EmployeeAssignmentSaveDto $dto, User $actor): EmployeeAssignment
     {
         try {
-            $assignment = $this->entityManager->wrapInTransaction(function () use ($id, $dto, $actor): EmployeeAssignment {
+            $assignment = $this->entityManager->wrapInTransaction(function () use (
+                $id,
+                $dto,
+                $actor,
+            ): EmployeeAssignment {
                 $current = $this->getById($id);
                 $relations = $this->loadAndValidateRelations(
                     $current->getEmployee()->getId(),
