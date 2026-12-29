@@ -34,7 +34,7 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
     use PaginationTrait;
     use RepositoryQueryTrait;
 
-    private const array SEARCH_FIELDS = ['u.lastName', 'u.firstName', 'u.patronymic'];
+    private const array AUTOCOMPLETE_SEARCH_FIELDS = ['u.lastName', 'u.firstName', 'u.patronymic'];
     private const array AUTOCOMPLETE_FIELDS = [
         'u.id',
         'u.lastName',
@@ -101,7 +101,7 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
     {
         $query = $this->createQueryBuilder('u')
             ->select(...self::AUTOCOMPLETE_FIELDS);
-        $this->applySearch($query, $criteria->search, self::SEARCH_FIELDS);
+        $this->applySearch($query, $criteria->search, self::AUTOCOMPLETE_SEARCH_FIELDS);
         $this->applySort($query, self::DEFAULT_SORT, UserFilterDto::SORT_FIELDS);
 
         return $this->autocompleteResults($query, $criteria);
@@ -131,7 +131,7 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
             $query->andWhere($filters->active ? 'u.deactivatedAt IS NULL' : 'u.deactivatedAt IS NOT NULL');
         }
 
-        $this->applySearch($query, $filters->search, self::SEARCH_FIELDS);
+        $this->applySearch($query, $filters->search, ['u.email']);
 
         $this->applySort(
             $query,

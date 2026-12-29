@@ -15,7 +15,7 @@ final class UserFilterType extends AbstractFilterType
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder->add('userId', UserAutocompleteType::class, ['required' => false]);
-        $this->addSearch($builder, 'Поиск по ФИО', 'Например, Иванов Иван');
+        $this->addSearch($builder, 'Поиск по почте', 'Например, ivanov@mail.ru');
         $this->addState($builder, 'Не деактивированные', 'Деактивированные');
         $this->addSorting($builder, UserFilterDto::SORT_FIELDS);
     }
