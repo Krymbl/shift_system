@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Task\Dto\Filter;
 
 use App\Common\Dto\Filter\AbstractFilterDto;
+use App\Task\Enum\TaskProgress;
 use App\Task\Enum\TaskStatus;
 
 final class TaskFilterDto extends AbstractFilterDto
@@ -19,7 +20,6 @@ final class TaskFilterDto extends AbstractFilterDto
     public ?int $employeeId = null;
     public ?int $locationId = null;
     public ?int $taskId = null;
-    //todo прогресс перевод в enum
-    public ?string $progress = null;
+    public ?TaskProgress $progress = null;
     public ?TaskStatus $status = null;
 }

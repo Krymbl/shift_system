@@ -52,7 +52,7 @@
         {% set sections = {
             requested: {label: 'Заявки на смену', rows: requests, url: path('admin_shift_list', {shift_filter: {status: 'requested'}})},
             submitted: {label: 'Задачи на проверке', rows: submitted, url: path('admin_task_list', {task_filter: {status: 'submitted'}})},
-            overdue: {label: 'Просроченные задачи', rows: overdue, url: path('admin_task_list', {task_filter: {progress: 'overdue'}})},
+            overdue: {label: 'Просроченные задачи', rows: overdue, url: path('admin_task_list', {task_filter: {progress: enum('App\\Task\\Enum\\TaskProgress').OVERDUE.value}})},
             unassigned: {label: 'Без исполнителя', rows: unassigned, url: path('admin_task_list', {task_filter: {status: 'new'}})},
         } %}
         <div class="row row-cols-1 row-cols-lg-2 g-3 mb-4">
@@ -124,7 +124,7 @@
                             {total: shifts[id].requested ?? 0, url: path('admin_shift_list', {shift_filter: {locationId: id, status: 'requested'}})},
                             {total: orders[id].opened ?? 0, url: path('admin_work-order_list', {work_order_filter: {locationId: id, status: 'open'}})},
                             {total: orders[id].unpaid ?? 0, url: path('admin_work-order_list', {work_order_filter: {locationId: id, paid: 0}})},
-                            {total: tasks[id].unfinished ?? 0, url: path('admin_task_list', {task_filter: {locationId: id, progress: 'unfinished'}})},
+                            {total: tasks[id].unfinished ?? 0, url: path('admin_task_list', {task_filter: {locationId: id, progress: enum('App\\Task\\Enum\\TaskProgress').UNFINISHED.value}})},
                             {total: tasks[id].submitted ?? 0, url: path('admin_task_list', {task_filter: {locationId: id, status: 'submitted'}})},
                         ] %}
                         <tr>

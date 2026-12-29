@@ -36,7 +36,7 @@
         <div class="col"><div class="border rounded p-3 h-100">Сотрудников · {{ employeeCount }}</div></div>
         <div class="col"><a class="d-block border rounded p-3 h-100" href="{{ path('admin_shift_list', {shift_filter: {locationId: location.id, status: 'open'}}) }}">Открытых смен · {{ shiftCount }}</a></div>
         <div class="col"><a class="d-block border rounded p-3 h-100" href="{{ path('admin_work-order_list', {work_order_filter: {locationId: location.id, status: 'open'}}) }}">Активных заказов · {{ orderCount }}</a></div>
-        <div class="col"><a class="d-block border rounded p-3 h-100" href="{{ path('admin_task_list', {task_filter: {locationId: location.id, progress: 'unfinished'}}) }}">Незавершённых задач · {{ taskCount }}</a></div>
+        <div class="col"><a class="d-block border rounded p-3 h-100" href="{{ path('admin_task_list', {task_filter: {locationId: location.id, progress: enum('App\\Task\\Enum\\TaskProgress').UNFINISHED.value}}) }}">Незавершённых задач · {{ taskCount }}</a></div>
     </div>
 
     <h2 class="h5 mt-4">Действующие отделы</h2>

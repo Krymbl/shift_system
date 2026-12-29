@@ -9,9 +9,10 @@ use App\Organization\Enum\Autocomplete\EmployeeSearchScope;
 use App\Organization\Form\Autocomplete\EmployeeAutocompleteType;
 use App\Organization\Form\Autocomplete\LocationAutocompleteType;
 use App\Task\Dto\Filter\TaskFilterDto;
+use App\Task\Enum\TaskProgress;
 use App\Task\Enum\TaskStatus;
 use App\Task\Form\Autocomplete\TaskAutocompleteType;
-use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
+use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -34,11 +35,12 @@ final class TaskFilterType extends AbstractFilterType
                 'required' => false,
                 'location_ids' => $options['location_ids'],
             ]);
-            $builder->add('progress', ChoiceType::class, [
+            $builder->add('progress', EnumType::class, [
                 'label' => 'Выполнение',
                 'required' => false,
                 'placeholder' => 'Все задачи',
-                'choices' => ['Незавершённые' => 'unfinished', 'Просроченные' => 'overdue'],
+                'class' => TaskProgress::class,
+                'choice_label' => 'title',
                 'invalid_message' => 'Выберите значение из списка',
             ]);
         }

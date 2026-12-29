@@ -13,6 +13,7 @@ use App\Shift\Entity\Shift;
 use App\Task\Dto\Filter\TaskFilterDto;
 use App\Task\Entity\Task;
 use App\Task\Entity\TaskStatusChange;
+use App\Task\Enum\TaskProgress;
 use App\Task\Enum\TaskStatus;
 use App\WorkOrder\Entity\WorkOrder;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -309,7 +310,7 @@ final class TaskRepository extends ServiceEntityRepository
         if ($filters->progress !== null) {
             $query->andWhere('t.status NOT IN (:finished)')
                 ->setParameter('finished', self::FINISHED_STATUSES);
-            if ($filters->progress === 'overdue') {
+            if ($filters->progress === TaskProgress::OVERDUE) {
                 $query->andWhere('t.deadlineAt < :now')
                     ->setParameter('now', new \DateTimeImmutable());
             }

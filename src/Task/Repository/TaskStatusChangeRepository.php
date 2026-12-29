@@ -104,7 +104,6 @@ final class TaskStatusChangeRepository extends ServiceEntityRepository
         return $result;
     }
 
-    //todo зачем этот метод а
     /** @param list<Task> $tasks */
     public function findRemovalStates(array $tasks): array
     {
