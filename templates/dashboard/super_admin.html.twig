@@ -38,14 +38,7 @@
             'Ожидают оплаты': {total: totals.unpaid, url: path('admin_work-order_list', {work_order_filter: {paid: 0}})},
         } %}
         <div class="row row-cols-2 row-cols-lg-5 g-2 g-lg-3 mb-4">
-            {% for label, item in overview %}
-                <div class="col">
-                    <a class="overview-link d-flex flex-column justify-content-between h-100 bg-body p-3 border rounded-3 text-decoration-none" href="{{ item.url }}">
-                        <span class="small text-body-secondary">{{ label }}</span>
-                        <span class="fs-3 fw-semibold {{ item.total ? 'text-body' : 'text-body-secondary' }}">{{ item.total }}</span>
-                    </a>
-                </div>
-            {% endfor %}
+            {% include 'dashboard/statistics.html.twig' with {stats: overview} only %}
         </div>
 
         <h2 class="h5 mb-3">Ожидают решения</h2>
@@ -53,7 +46,7 @@
             requested: {label: 'Заявки на смену', rows: requests, url: path('admin_shift_list', {shift_filter: {status: 'requested'}})},
             submitted: {label: 'Задачи на проверке', rows: submitted, url: path('admin_task_list', {task_filter: {status: 'submitted'}})},
             overdue: {label: 'Просроченные задачи', rows: overdue, url: path('admin_task_list', {task_filter: {progress: enum('App\\Task\\Enum\\TaskProgress').OVERDUE.value}})},
-            unassigned: {label: 'Без исполнителя', rows: unassigned, url: path('admin_task_list', {task_filter: {status: 'new'}})},
+            unassigned: {label: 'Задачи без исполнителя', rows: unassigned, url: path('admin_task_list', {task_filter: {status: 'new'}})},
         } %}
         <div class="row row-cols-1 row-cols-lg-2 g-3 mb-4">
             {% for key, section in sections|filter((item, key) => totals[key] > 0) %}

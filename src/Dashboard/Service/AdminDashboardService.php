@@ -21,6 +21,7 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 final readonly class AdminDashboardService
 {
     private const int PREVIEW_LIMIT = 5;
+    private const int ORDER_PREVIEW_LIMIT = 3;
 
     public function __construct(
         private EmployeeAssignmentService $assignmentService,
@@ -98,7 +99,7 @@ final readonly class AdminDashboardService
             'locations' => $locations,
             'locationId' => $locationId,
             'open' => $open,
-            ...$this->workOrderService->getBoardOrders($locationId, self::PREVIEW_LIMIT),
+            ...$this->workOrderService->getBoardOrders($locationId, self::ORDER_PREVIEW_LIMIT),
             'board' => $board,
             'freeCount' => $open->hasToPaginate()
                 ? $this->shiftService->countFreeAtLocation($locationId)

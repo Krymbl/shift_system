@@ -1,10 +1,8 @@
-<div class="row row-cols-2 row-cols-sm-3 row-cols-lg-auto justify-content-between g-2 bg-body-tertiary rounded-3 pb-2 mb-4">
-    {% for label, stat in stats %}
-        <div class="col">
-            <a class="overview-link d-flex flex-column rounded text-decoration-none" href="{{ stat.url }}">
-                <span class="small fw-bold text-decoration-underline">{{ label }}</span>
-                <span class="h4 text-body mb-0">{{ stat.total }}</span>
-            </a>
-        </div>
-    {% endfor %}
-</div>
+{% for label, item in stats %}
+    <div class="col">
+        <a class="overview-link d-flex flex-column justify-content-between h-100 bg-body p-3 border rounded-3 text-decoration-none" href="{{ item.url }}">
+            <span class="small text-body-secondary">{{ label }}</span>
+            <span class="fs-3 fw-semibold {{ item.total ? 'text-body' : 'text-body-secondary' }}">{{ item.total }}</span>
+        </a>
+    </div>
+{% endfor %}

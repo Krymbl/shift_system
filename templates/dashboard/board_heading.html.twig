@@ -1,0 +1,6 @@
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h3 class="h6 mb-0 me-auto">{{ title }} <span class="badge text-bg-light">{{ total }}</span></h3>
+    {% if total %}
+        <a class="small" href="{{ url }}">Показать все</a>
+    {% endif %}
+</div>
