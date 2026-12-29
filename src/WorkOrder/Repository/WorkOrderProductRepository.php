@@ -9,6 +9,7 @@ use App\Common\Trait\Repository\RepositoryQueryTrait;
 use App\WorkOrder\Entity\WorkOrder;
 use App\WorkOrder\Entity\WorkOrderProduct;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\Query;
@@ -74,24 +75,44 @@ final class WorkOrderProductRepository extends ServiceEntityRepository
         return $query->getOneOrNullResult();
     }
 
-    /** @return list<WorkOrderProduct> */
-    public function findAllByWorkOrder(WorkOrder $order): array
+    /** @param list<WorkOrder> $orders
+     * @return list<WorkOrderProduct>
+     */
+    public function findByWorkOrders(array $orders): array
     {
+        if (!$orders) {
+            return [];
+        }
+
         return $this->createQueryBuilder('wop')
             ->innerJoin('wop.product', 'p')
             ->addSelect('p')
-            ->where('wop.workOrder = :order')
-            ->setParameter('order', $order)
+            ->where('wop.workOrder IN (:orders)')
+            ->setParameter('orders', $orders)
             ->orderBy('wop.id', 'ASC')
             ->getQuery()
             ->getResult();
     }
 
-    public function findTotalByWorkOrder(WorkOrder $order): int
+    /**
+     * @param list<int> $orderIds
+     * @return array<int, int>
+     */
+    public function findTotalsByWorkOrderIds(array $orderIds): array
     {
-        return (int) $this->getEntityManager()->getConnection()->fetchOne(
-            'SELECT COALESCE(SUM(ROUND(quantity * unit_price)), 0) FROM work_order_product WHERE work_order_id = ?',
-            [$order->getId()],
-        );
+        if ($orderIds === []) {
+            return [];
+        }
+
+        $totals = $this->getEntityManager()->getConnection()
+            ->createQueryBuilder()
+            ->select('wop.work_order_id', 'SUM(ROUND(wop.quantity * wop.unit_price))')
+            ->from('work_order_product', 'wop')
+            ->where('wop.work_order_id IN (:orderIds)')
+            ->setParameter('orderIds', $orderIds, ArrayParameterType::INTEGER)
+            ->groupBy('wop.work_order_id')
+            ->fetchAllKeyValue();
+
+        return array_map('intval', $totals);
     }
 }

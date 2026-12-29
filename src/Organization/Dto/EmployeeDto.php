@@ -14,6 +14,7 @@ final class EmployeeDto
     public string $phone;
     public string $lastName;
     public string $firstName;
+    public string $fullName;
     public \DateTimeImmutable $hiredAt;
     public ?\DateTimeImmutable $firedAt = null;
 
@@ -27,6 +28,7 @@ final class EmployeeDto
         $self->phone = $user->getPhone();
         $self->lastName = $user->getLastName();
         $self->firstName = $user->getFirstName();
+        $self->fullName = $user->getFullName();
 
         $self->id = $employee->getId();
         $self->hiredAt = $employee->getHiredAt();

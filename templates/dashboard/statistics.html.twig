@@ -1,14 +1,10 @@
-<dl class="row row-cols-2 row-cols-sm-3 row-cols-lg-{{ stats|length in [5, 6] ? stats|length : 4 }} g-2 bg-body-tertiary rounded-3 pb-2 mb-4">
+<div class="row row-cols-2 row-cols-sm-3 row-cols-lg-auto justify-content-between g-2 bg-body-tertiary rounded-3 pb-2 mb-4">
     {% for label, stat in stats %}
         <div class="col">
-            <dt class="small text-body-secondary">
-                {% if stat.total and stat.url is defined %}
-                    <a href="{{ stat.url }}">{{ label }}</a>
-                {% else %}
-                    {{ label }}
-                {% endif %}
-            </dt>
-            <dd class="h4 mb-0">{{ stat.total }}</dd>
+            <a class="overview-link d-flex flex-column rounded text-decoration-none" href="{{ stat.url }}">
+                <span class="small fw-bold text-decoration-underline">{{ label }}</span>
+                <span class="h4 text-body mb-0">{{ stat.total }}</span>
+            </a>
         </div>
     {% endfor %}
-</dl>
+</div>

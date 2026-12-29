@@ -13,7 +13,7 @@
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Заказ-наряд</dt>
         <dd class="col-sm-8 col-lg-9 mb-0">
             {% if task.workOrder %}
-                <a href="{{ path('admin_work-order_show', {id: task.workOrder.id}) }}">№ {{ task.workOrder.id }}</a>
+                <a href="{{ path('admin_work-order_show', {id: task.workOrder.id, origin: app.request.query.all('origin')}) }}">№ {{ task.workOrder.id }}</a>
             {% else %}
                 Внутренняя задача
             {% endif %}
@@ -68,7 +68,8 @@
     {% endif %}
     {% set params = {id: task.id} %}
     {% if task.workOrder and app.request.query.getString('from') == 'order' %}
-        {% set params = params|merge({from: 'order'}) %}
+        {% set params = params|merge({from: 'order', origin: app.request.query.all('origin')}) %}
+        <a class="btn btn-sm btn-outline-secondary" href="{{ path('admin_work-order_show', {id: task.workOrder.id, origin: params.origin}) }}">Вернуться к заказу № {{ task.workOrder.id }}</a>
     {% endif %}
     {% if task.status.allowsEditing() %}
         <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_task_edit', params) }}">Редактировать</a>
@@ -76,6 +77,7 @@
     {% if app.request.query.getString('from') == 'home' %}
         {% set params = params|merge({from: 'home', boardPage: app.request.query.getInt('boardPage', 1)}) %}
     {% endif %}
+    {% if task.status.value == 'submitted' %}<h2 class="h5 mt-3" id="review">Проверка работы</h2>{% endif %}
     {% set actions = {
         'new': {'assign': 'Назначить', 'cancel': 'Отменить'},
         'assigned': {'cancel': 'Отменить'},
@@ -107,7 +109,7 @@
                 {% endblock %}
             {% endembed %}
         {% elseif action == 'assign' and shiftForm is null %}
-            <p>На точке нет открытых смен. <a href="{{ path('admin_shift_list', {shift_filter: {locationId: task.location.id}}) }}">Смены точки</a></p>
+            <p id="assign">На точке нет открытых смен. <a href="{{ path('admin_shift_list', {shift_filter: {locationId: task.location.id}}) }}">Смены точки</a></p>
         {% else %}
             <form
                 class="task-action-form my-2"

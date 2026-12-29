@@ -43,14 +43,15 @@ final readonly class SuperAdminDashboardService
 
         $employees = $this->assignmentRepository->countEmployeesByLocation();
         $shifts = $this->shiftRepository->countActiveByLocation();
-        $orders = $this->orderRepository->countOpenByLocation();
+        $orders = $this->orderRepository->countForDashboard();
         $now = new \DateTimeImmutable();
         $tasks = $this->taskRepository->countUnfinishedByLocation($now);
         $totals = [
             'employees' => $this->employeeRepository->count(['firedAt' => null]),
             'opened' => array_sum(array_column($shifts, 'opened')),
             'requested' => array_sum(array_column($shifts, 'requested')),
-            'orders' => array_sum($orders),
+            'orders' => array_sum(array_column($orders, 'opened')),
+            'unpaid' => array_sum(array_column($orders, 'unpaid')),
             'unassigned' => array_sum(array_column($tasks, 'unassigned')),
             'submitted' => array_sum(array_column($tasks, 'submitted')),
             'overdue' => array_sum(array_column($tasks, 'overdue')),

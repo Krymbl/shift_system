@@ -5,5 +5,8 @@
     {{ form_start(form, {attr: form.vars.attr|merge({class: form.vars.attr.class|default('') ~ ' save-form'})}) }}
     {{ form_widget(form) }}
     <button class="btn btn-primary">Сохранить</button>
+    {% if returnOrderId is defined and returnOrderId %}
+        <a class="btn btn-outline-secondary" href="{{ path('admin_work-order_show', {id: returnOrderId, origin: app.request.query.all('origin')}) }}">Вернуться к заказу № {{ returnOrderId }}</a>
+    {% endif %}
     {{ form_end(form) }}
 {% endblock %}

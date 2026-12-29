@@ -16,6 +16,7 @@ final class UserDto
     public bool $firstLoginPending;
     public string $lastName;
     public string $firstName;
+    public string $fullName;
     public ?string $patronymic = null;
     public ?\DateTimeImmutable $birthday = null;
     public ?Gender $gender = null;
@@ -31,6 +32,7 @@ final class UserDto
         $self->roles = $user->getRoles();
         $self->lastName = $user->getLastName();
         $self->firstName = $user->getFirstName();
+        $self->fullName = $user->getFullName();
         $self->patronymic = $user->getPatronymic();
         $self->birthday = $user->getBirthday();
         $self->gender = $user->getGender();

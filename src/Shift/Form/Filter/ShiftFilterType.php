@@ -10,6 +10,7 @@ use App\Organization\Form\Autocomplete\EmployeeAutocompleteType;
 use App\Organization\Form\Autocomplete\LocationAutocompleteType;
 use App\Shift\Dto\Filter\ShiftFilterDto;
 use App\Shift\Enum\ShiftStatus;
+use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -31,6 +32,12 @@ final class ShiftFilterType extends AbstractFilterType
         }
         $this->addSearch($builder, 'Номер, точка, отдел или должность', 'Номер смены или название');
         $this->addStatus($builder, ShiftStatus::class);
+        if ($options['admin']) {
+            $builder->add('free', CheckboxType::class, [
+                'label' => 'Только свободные сотрудники',
+                'required' => false,
+            ]);
+        }
         $this->addSorting($builder, ShiftFilterDto::SORT_FIELDS);
     }
 

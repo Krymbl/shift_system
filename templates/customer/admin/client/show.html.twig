@@ -21,7 +21,7 @@
         {% include 'common/post_action.html.twig' with {
             url: path('admin_client_delete', {id: client.id}),
             token: 'client_delete',
-            confirm: 'Удалить клиента «' ~ client.user.fullName ~ '»? Учётная запись тоже удалится, если первый пароль ещё не установлен и других связанных данных нет.',
+            confirm: 'Удалить клиента «' ~ client.fullName ~ '»? Учётная запись тоже удалится, если первый пароль ещё не установлен и других связанных данных нет.',
             variant: 'outline-danger',
             label: 'Удалить'
         } only %}

@@ -98,7 +98,7 @@ final readonly class AdminDashboardService
             'locations' => $locations,
             'locationId' => $locationId,
             'open' => $open,
-            'orderCount' => $this->workOrderService->countOpenAtLocation($locationId),
+            ...$this->workOrderService->getBoardOrders($locationId, self::PREVIEW_LIMIT),
             'board' => $board,
             'freeCount' => $open->hasToPaginate()
                 ? $this->shiftService->countFreeAtLocation($locationId)

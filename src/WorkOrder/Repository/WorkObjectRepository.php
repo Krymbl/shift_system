@@ -80,8 +80,8 @@ final class WorkObjectRepository extends ServiceEntityRepository
     {
         return $this->createUserQueryBuilder($user)
             ->andWhere('wob.archivedAt IS NULL')
-            ->orderBy('wob.identifier')
-            ->addOrderBy('wob.id')
+            ->orderBy('wob.createdAt', 'DESC')
+            ->addOrderBy('wob.id', 'DESC')
             ->getQuery()
             ->getResult();
     }

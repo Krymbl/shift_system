@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\WorkOrder\Service;
 
+use App\Customer\Entity\Client;
 use App\Customer\Exception\ClientNotFoundException;
 use App\Customer\Service\ClientService;
 use App\Identity\Entity\User;
@@ -11,14 +12,18 @@ use App\Organization\Entity\Location;
 use App\Organization\Exception\Location\LocationClosedException;
 use App\Organization\Exception\Location\LocationNotFoundException;
 use App\Organization\Service\LocationService;
+use App\Task\Entity\Task;
+use App\Task\Enum\TaskStatus;
 use App\Task\Service\TaskService;
 use App\WorkOrder\Dto\Filter\WorkOrderFilterDto;
 use App\WorkOrder\Dto\WorkOrderDetailsDto;
 use App\WorkOrder\Dto\WorkOrderSaveDto;
+use App\WorkOrder\Entity\WorkObject;
 use App\WorkOrder\Entity\WorkOrder;
 use App\WorkOrder\Enum\PaymentMethod;
 use App\WorkOrder\Enum\WorkOrderStatus;
 use App\WorkOrder\Exception\WorkObject\WorkObjectNotFoundException;
+use App\WorkOrder\Exception\WorkOrder\ProductPriceChangedException;
 use App\WorkOrder\Exception\WorkOrder\WorkOrderConflictException;
 use App\WorkOrder\Exception\WorkOrder\WorkOrderNotFoundException;
 use App\WorkOrder\Repository\WorkOrderRepository;
@@ -43,6 +48,7 @@ final readonly class WorkOrderService
     }
 
     /**
+     * @throws ProductPriceChangedException
      * @throws ClientNotFoundException
      * @throws LocationClosedException
      * @throws LocationNotFoundException
@@ -70,6 +76,8 @@ final readonly class WorkOrderService
                 $order = WorkOrder::anonymous($location, $createdBy, $dto->visitInfo);
             }
             $this->repository->save($order, false);
+            $this->taskService->createForNewOrder($order, $dto->tasks, $createdBy);
+            $this->workOrderProductService->createForNewOrder($order, $dto->products);
 
             return $order;
         });
@@ -101,7 +109,12 @@ final readonly class WorkOrderService
                 throw new WorkOrderConflictException('Сначала завершите или отмените задачи заказа');
             }
 
-            $order->close($actor, $this->getCurrentTotal($order));
+            $products = $this->workOrderProductService->getTotalsByWorkOrderIds([$id]);
+            if (!isset($products[$id]) && !$this->taskService->hasNonCancelledForWorkOrder($order)) {
+                throw new WorkOrderConflictException('Добавьте работу или товар перед закрытием заказа');
+            }
+
+            $order->close($actor, $this->taskService->getAcceptedTotalByWorkOrder($order) + ($products[$id] ?? 0));
         });
     }
 
@@ -166,9 +179,40 @@ final readonly class WorkOrderService
         }
     }
 
-    public function getPageByUser(User $user, int $page, WorkOrderFilterDto $filters): WindowPage
+    /**
+     * @param list<int>|null $locationIds
+     * @throws WorkOrderNotFoundException
+     */
+    public function getOpenById(int $id, ?array $locationIds): WorkOrder
     {
-        return $this->repository->findPageByUser($user, $page, $filters);
+        return $this->repository->findOpenById($id, $locationIds) ?? throw new WorkOrderNotFoundException();
+    }
+
+    public function hasOrdersByUser(User $user): bool
+    {
+        return $this->repository->hasOrdersByUser($user);
+    }
+
+    /** @return list<WorkOrder> */
+    public function getOpenByUser(User $user): array
+    {
+        return $this->repository->findOpenByUser($user);
+    }
+
+    public function getClientObject(WorkOrder $order): ?WorkObject
+    {
+        $object = $order->getWorkObject();
+
+        return $object?->getClient()->getId() === $order->getClient()?->getId() ? $object : null;
+    }
+
+    public function getPageByUser(
+        User $user,
+        int $page,
+        WorkOrderFilterDto $filters,
+        ?WorkObject $object = null,
+    ): WindowPage {
+        return $this->repository->findPageByUser($user, $page, $filters, $object);
     }
 
     public function hasUnfinishedAtLocation(Location $location): bool
@@ -176,23 +220,105 @@ final readonly class WorkOrderService
         return $this->repository->hasUnfinishedAtLocation($location);
     }
 
-    public function getDetails(WorkOrder $order): WorkOrderDetailsDto
+    /**
+     * @param list<Task> $tasks
+     * @return array{completed: int, total: int, estimatedPrice: int, acceptedPrice: int, estimatedTotal: int, productTotal: int, counts: array<string, int>}
+     */
+    public function getWorkSummary(array $tasks, int $productTotal): array
     {
+        $counts = [];
+        $completed = 0;
+        $total = 0;
+        $estimatedPrice = 0;
+        $acceptedPrice = 0;
+        foreach ($tasks as $task) {
+            if ($task->getStatus() === TaskStatus::CANCELLED) {
+                continue;
+            }
+
+            $status = $task->getStatus()->value;
+            $counts[$status] = ($counts[$status] ?? 0) + 1;
+            ++$total;
+            $estimatedPrice += $task->getClientPriceSnapshot() ?? 0;
+            if ($task->getStatus() === TaskStatus::ACCEPTED) {
+                ++$completed;
+                $acceptedPrice += $task->getClientPriceSnapshot() ?? 0;
+            }
+        }
+
+        return [
+            'counts' => $counts,
+            'completed' => $completed,
+            'total' => $total,
+            'estimatedPrice' => $estimatedPrice,
+            'acceptedPrice' => $acceptedPrice,
+            'estimatedTotal' => $estimatedPrice + $productTotal,
+            'productTotal' => $productTotal,
+        ];
+    }
+
+    public function getDetails(WorkOrder $order, bool $withEmployee = false): WorkOrderDetailsDto
+    {
+        $tasks = $this->taskService->getAllByWorkOrder($order, $withEmployee);
+        $lines = $this->workOrderProductService->getGroupedByWorkOrder([$order])[$order->getId()] ?? [];
+
         return new WorkOrderDetailsDto(
             order: $order,
-            tasks: $this->taskService->getAllByWorkOrder($order),
-            workOrderProducts: $this->workOrderProductService->getAllByWorkOrder($order),
-            total: match ($order->getStatus()) {
-                WorkOrderStatus::OPEN => $this->getCurrentTotal($order),
-                WorkOrderStatus::CLOSED => $order->getFinalPriceSnapshot(),
-                WorkOrderStatus::CANCELLED => null,
-            },
+            tasks: $tasks,
+            workOrderProducts: $lines,
+            workSummary: $this->getWorkSummary($tasks, array_sum(array_column($lines, 'amount'))),
         );
     }
 
-    private function getCurrentTotal(WorkOrder $order): int
+    public function getBoardOrders(int $locationId, int $limit): array
     {
-        return $this->taskService->getAcceptedTotalByWorkOrder($order)
-            + $this->workOrderProductService->getTotalByWorkOrder($order);
+        $totals = $this->repository->countForDashboard($locationId)[$locationId] ?? ['opened' => 0, 'unpaid' => 0];
+        $orders = $totals['opened'] ? $this->repository->findOpenForBoard($locationId, $limit) : [];
+
+        return [
+            'orderCount' => $totals['opened'],
+            'unpaidCount' => $totals['unpaid'],
+            'openOrders' => $orders,
+            'orderSummaries' => $this->getOpenSummaries($orders),
+            'unpaidOrders' => $totals['unpaid'] ? $this->repository->findAwaitingPayment($locationId, $limit) : [],
+        ];
+    }
+
+    public function countOpenAtLocation(Location|int $location): int
+    {
+        return $this->repository->count(['location' => $location, 'status' => WorkOrderStatus::OPEN]);
+    }
+
+    /**
+     * @param list<int>|null $locationIds
+     * @return list<WorkOrder>
+     */
+    public function getRecentBySubject(Client|WorkObject $subject, ?array $locationIds, bool $open, int $limit = 5): array
+    {
+        return $this->repository->findRecentBySubject($subject, $locationIds, $open, $limit);
+    }
+
+    /**
+     * @param list<WorkOrder> $orders
+     * @return array<int, array{state: string, action: string, section: string, estimated: int, total: int, completed: int}>
+     */
+    public function getOpenSummaries(array $orders): array
+    {
+        $open = array_values(array_filter($orders, static fn (WorkOrder $order): bool => $order->getStatus() === WorkOrderStatus::OPEN));
+        $counts = $this->taskService->summarizeByWorkOrders($open);
+        $ids = array_map(static fn (WorkOrder $order): int => $order->getId(), $open);
+        $products = $this->workOrderProductService->getTotalsByWorkOrderIds($ids);
+        $result = [];
+        foreach ($ids as $id) {
+            $summary = $counts[$id] ?? ['total' => 0, 'completed' => 0, 'counts' => []];
+            $result[$id] = [
+                ...WorkOrderDetailsDto::describeOpenOrder($summary, isset($products[$id])),
+                'total' => $summary['total'],
+                'completed' => $summary['completed'],
+                'estimated' => ($counts[$id]['estimated'] ?? 0) + ($products[$id] ?? 0),
+            ];
+        }
+
+        return $result;
     }
 }

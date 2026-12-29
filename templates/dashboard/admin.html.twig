@@ -36,14 +36,19 @@
         {% set boardParams = {from: 'home', boardPage: open.pageNumber} %}
         {% set listParams = boardParams|merge({locationId: locationId}) %}
         {% set newParams = boardParams|merge({task_filter: {locationId: locationId, status: 'new'}}) %}
+        {% set openUrl = path('admin_work-order_list', {work_order_filter: {locationId: locationId, status: 'open'}}) %}
+        {% set unpaidUrl = path('admin_work-order_list', {work_order_filter: {locationId: locationId, paid: 0}}) %}
         {% include 'dashboard/statistics.html.twig' with {stats: {
             'На смене': {total: open.totalCount, url: path('admin_shift_list', boardParams|merge({shift_filter: {locationId: locationId, status: 'open'}}))},
-            'Свободны': {total: freeCount},
+            'Свободны': {total: freeCount, url: path('admin_shift_list', boardParams|merge({shift_filter: {locationId: locationId, status: 'open', free: 1}}))},
             'Заявки на смену': {total: requestCount, url: path('admin_shift_list', boardParams|merge({shift_filter: {locationId: locationId, status: 'requested'}}))},
             'Без исполнителя': {total: unassigned.totalCount, url: path('admin_task_list', newParams)},
             'На проверке': {total: submitted.totalCount, url: path('admin_task_list', boardParams|merge({task_filter: {locationId: locationId, status: 'submitted'}}))},
-            'Открытые заказы': {total: orderCount, url: path('admin_work-order_list', {work_order_filter: {locationId: locationId, status: 'open'}})},
+            'Открытые заказы': {total: orderCount, url: openUrl},
+            'Ожидают оплаты': {total: unpaidCount, url: unpaidUrl},
         }} only %}
+
+        {% include 'dashboard/orders.html.twig' %}
 
         <div class="row g-3">
             <section id="employees" class="col-lg-7">

@@ -6,7 +6,7 @@
         {% block actions %}{% endblock %}
     </div>
 
-    {% set hasFilters = form has some field => field.vars.name != 'sort' and field.vars.value is not empty %}
+    {% set hasFilters = form has some field => field.vars.name != 'sort' and (field.vars.checked ?? (field.vars.value is not empty)) %}
     {% include 'common/filters.html.twig' %}
 
     {% if page is defined %}

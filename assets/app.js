@@ -9,6 +9,10 @@ config.forms.confirm = (message, form, submitter) => new Promise(resolve => {
     button.textContent = submitter?.textContent.trim() || 'Подтвердить';
     const danger = submitter?.matches('.btn-danger, .btn-outline-danger');
     button.className = danger ? 'btn btn-danger' : 'btn btn-primary';
+    const method = form.querySelector('[data-payment-method]');
+    if (method) {
+        message += ' Способ оплаты — ' + method.selectedOptions[0].textContent + '.';
+    }
     dialog.querySelector('p').textContent = message;
     dialog.returnValue = '';
     dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true });

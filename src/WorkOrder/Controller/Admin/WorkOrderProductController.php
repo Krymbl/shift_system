@@ -19,6 +19,7 @@ use App\WorkOrder\Service\WorkOrderProductService;
 use App\WorkOrder\Service\WorkOrderService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -29,8 +30,13 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 #[Route(path: '/admin/work-order-product', name: 'admin_work-order-product_')]
 final class WorkOrderProductController extends AbstractController
 {
-    public function __construct(private readonly WorkOrderProductService $service)
-    {
+    public function __construct(
+        private readonly WorkOrderProductService $service,
+        #[Autowire(lazy: true)]
+        private readonly EmployeeAssignmentService $employeeAssignmentService,
+        #[Autowire(lazy: true)]
+        private readonly WorkOrderService $workOrderService,
+    ) {
     }
 
     /**
@@ -39,16 +45,12 @@ final class WorkOrderProductController extends AbstractController
      * @throws WorkOrderNotFoundException
      */
     #[Route(path: '/create', name: 'create', methods: ['GET', 'POST'])]
-    public function create(
-        Request $request,
-        #[CurrentUser] User $user,
-        EmployeeAssignmentService $employeeAssignmentService,
-        WorkOrderService $workOrderService,
-    ): Response {
-        $locationIds = $employeeAssignmentService->getAccessibleLocationIds($user);
+    public function create(Request $request, #[CurrentUser] User $user): Response
+    {
+        $locationIds = $this->employeeAssignmentService->getAccessibleLocationIds($user);
         $dto = new WorkOrderProductSaveDto();
         if ($request->query->has('workOrderId')) {
-            $order = $workOrderService->getOpenById($request->query->getInt('workOrderId'), $locationIds);
+            $order = $this->workOrderService->getOpenById($request->query->getInt('workOrderId'), $locationIds);
             $dto->workOrderId = $order->getId();
         }
 
@@ -56,14 +58,14 @@ final class WorkOrderProductController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $order ??= $workOrderService->getById($dto->workOrderId);
+            $order ??= $this->workOrderService->getById($dto->workOrderId);
             $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $order->getLocation());
             try {
                 $workOrderProduct = $this->service->create($dto);
                 $this->addFlash('success', 'Товар добавлен в заказ-наряд');
 
                 if ($request->query->has('workOrderId')) {
-                    return $this->redirectToRoute('admin_work-order_show', ['id' => $dto->workOrderId]);
+                    return $this->redirectToRoute('admin_work-order_show', ['id' => $dto->workOrderId, 'origin' => $request->query->all('origin')]);
                 }
 
                 return $this->redirectToRoute('admin_work-order-product_edit', ['id' => $workOrderProduct->getId()]);
@@ -72,7 +74,10 @@ final class WorkOrderProductController extends AbstractController
             }
         }
 
-        return $this->render('work_order/admin/work_order_product/create.html.twig', ['form' => $form]);
+        return $this->render('work_order/admin/work_order_product/create.html.twig', [
+            'form' => $form,
+            'returnOrderId' => $request->query->has('workOrderId') ? $dto->workOrderId : null,
+        ]);
     }
 
     /**
@@ -86,7 +91,7 @@ final class WorkOrderProductController extends AbstractController
         $line = $this->service->getById($id);
         $this->denyAccessUnlessGranted(LocationVoter::MANAGE, $line->getWorkOrder()->getLocation());
         if ($line->getWorkOrder()->getStatus() !== \App\WorkOrder\Enum\WorkOrderStatus::OPEN) {
-            return $this->redirectToRoute('admin_work-order_show', ['id' => $line->getWorkOrder()->getId()]);
+            return $this->redirectToRoute('admin_work-order_show', ['id' => $line->getWorkOrder()->getId(), 'origin' => $request->query->all('origin')]);
         }
 
         $dto = WorkOrderProductSaveDto::fromWorkOrderProduct($line);
@@ -99,7 +104,7 @@ final class WorkOrderProductController extends AbstractController
                 $this->addFlash('success', 'Количество товара изменено');
 
                 if ($request->query->getString('from') === 'order') {
-                    return $this->redirectToRoute('admin_work-order_show', ['id' => $line->getWorkOrder()->getId()]);
+                    return $this->redirectToRoute('admin_work-order_show', ['id' => $line->getWorkOrder()->getId(), 'origin' => $request->query->all('origin')]);
                 }
 
                 return $this->redirectToRoute('admin_work-order-product_edit', ['id' => $id]);
@@ -108,7 +113,10 @@ final class WorkOrderProductController extends AbstractController
             }
         }
 
-        return $this->render('work_order/admin/work_order_product/edit.html.twig', ['form' => $form]);
+        return $this->render('work_order/admin/work_order_product/edit.html.twig', [
+            'form' => $form,
+            'returnOrderId' => $line->getWorkOrder()->getId(),
+        ]);
     }
 
     /**
@@ -130,6 +138,6 @@ final class WorkOrderProductController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('admin_work-order_show', ['id' => $order->getId()]);
+        return $this->redirectToRoute('admin_work-order_show', ['id' => $order->getId(), 'origin' => $request->query->all('origin')]);
     }
 }

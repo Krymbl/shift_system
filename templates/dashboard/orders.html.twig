@@ -1,0 +1,56 @@
+<div class="row g-3 mb-4">
+    {% if unpaidCount %}
+        <section class="col-lg-5">
+            <h2 class="h5 mb-1">Ожидают оплаты ({{ unpaidCount }})</h2>
+            <ul class="list-group list-group-flush">
+                {% for order in unpaidOrders %}
+                    {% set url = path('admin_work-order_show', {id: order.id, origin: {boardPage: open.pageNumber}}) %}
+                    <li class="list-group-item px-0 d-flex gap-2 align-items-center">
+                        <div class="me-auto text-break">
+                            <a href="{{ url }}">№ {{ order.id }}</a> · {{ order.client?.user.fullName ?? 'Без клиента' }}
+                            {% if order.workObject %} · {{ order.workObject.identifier|default('№ ' ~ order.workObject.id) }}{% endif %}
+                            <div class="small text-body-secondary">Закрыт {{ order.closedAt|date('d.m.Y H:i') }}</div>
+                            <strong>{{ order.finalPriceSnapshot|money }} ₽</strong>
+                        </div>
+                        <a class="btn btn-sm btn-outline-success flex-shrink-0" href="{{ url }}#payment">Принять оплату</a>
+                    </li>
+                {% endfor %}
+            </ul>
+            {% if unpaidCount > unpaidOrders|length %}
+                <a class="small" href="{{ unpaidUrl }}">Все ожидающие оплаты ({{ unpaidCount }})</a>
+            {% endif %}
+        </section>
+    {% endif %}
+    <section class="{{ unpaidCount ? 'col-lg-7' : 'col-12' }}">
+        <h2 class="h5 mb-1">Активные заказ-наряды ({{ orderCount }})</h2>
+        <ul class="list-group list-group-flush">
+            {% for order in openOrders %}
+                {% set summary = orderSummaries[order.id] %}
+                {% set url = path('admin_work-order_show', {id: order.id, origin: {boardPage: open.pageNumber}}) %}
+                <li class="list-group-item px-0 d-flex gap-2 align-items-center">
+                    <div class="me-auto text-break">
+                        <a class="fw-semibold" href="{{ url }}">№ {{ order.id }}</a> · {{ order.createdAt|date('d.m.Y H:i') }}
+                        · {{ order.client?.user.fullName ?? 'Без клиента' }}
+                        {% if order.workObject %}
+                            · {{ order.workObject.identifier|default('№ ' ~ order.workObject.id) }}
+                            {% include 'work_order/object_attributes.html.twig' with {object: order.workObject, compact: true} only %}
+                        {% endif %}
+                        <div class="small fw-semibold">{{ summary.state }}</div>
+                        <div class="small text-body-secondary">
+                            {% if summary.total %}Выполнено работ: {{ summary.completed }} из {{ summary.total }} · {% endif %}
+                            Предварительно {{ summary.estimated|money }} ₽
+                        </div>
+                    </div>
+                    <a class="btn btn-sm btn-outline-primary flex-shrink-0" href="{{ url }}#{{ summary.section }}">{{ summary.action }}</a>
+                </li>
+            {% else %}
+                <li class="list-group-item px-0 text-body-secondary">
+                    Открытых заказов нет. <a href="{{ path('admin_work-order_create', {locationId: locationId}) }}">Создать заказ-наряд</a>
+                </li>
+            {% endfor %}
+        </ul>
+        {% if orderCount > openOrders|length %}
+            <a class="small" href="{{ openUrl }}">Все активные заказы ({{ orderCount }})</a>
+        {% endif %}
+    </section>
+</div>

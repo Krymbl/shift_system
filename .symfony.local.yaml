@@ -1,0 +1,8 @@
+workers:
+    messenger:
+        cmd:
+            - cmd.exe
+            - /d
+            - /c
+            - docker compose up --no-deps --wait --wait-timeout 60 mailer && symfony console messenger:consume async
+        watch: ['config', 'src', 'templates', 'vendor/composer/installed.json']

@@ -4,27 +4,58 @@ declare(strict_types=1);
 
 namespace App\WorkOrder\Dto;
 
+use App\Task\Dto\TaskSaveDto;
 use App\WorkOrder\Entity\WorkOrder;
-use Symfony\Component\Validator\Constraints\NotNull;
-use Symfony\Component\Validator\Constraints\When;
+use Symfony\Component\Validator\Constraints as Assert;
+
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 final class WorkOrderSaveDto
 {
     public array $visitInfo = [];
 
-    #[NotNull(message: 'Выберите точку')]
+    #[Assert\NotNull(message: 'Выберите точку')]
     public ?int $locationId = null;
     public ?string $locationName = null;
 
-    #[When(
+    #[Assert\When(
         expression: 'this.workObjectId != null',
-        constraints: [new NotNull(message: 'Выберите владельца объекта')],
+        constraints: [new Assert\NotNull(message: 'Выберите владельца объекта')],
     )]
     public ?int $clientId = null;
     public ?string $clientName = null;
 
     public ?int $workObjectId = null;
     public ?string $workObjectLabel = null;
+
+    /** @var array<int, TaskSaveDto> */
+    #[Assert\Valid]
+    public array $tasks = [];
+
+    /** @var array<int, WorkOrderProductSaveDto> */
+    #[Assert\Valid]
+    public array $products = [];
+
+    #[Assert\Callback(groups: ['order'])]
+    public function validateContents(ExecutionContextInterface $context): void
+    {
+        if ($this->tasks === [] && $this->products === []) {
+            $context->addViolation('Добавьте хотя бы одну работу или товар');
+        }
+
+        $seen = [];
+        foreach ($this->products as $index => $line) {
+            if ($line->productId === null) {
+                continue;
+            }
+            if (isset($seen[$line->productId])) {
+                $context->buildViolation('Товар уже добавлен. Измените количество в первой строке этого товара.')
+                    ->atPath("products[$index].productId")
+                    ->addViolation();
+            }
+            $seen[$line->productId] = true;
+        }
+    }
 
     public static function fromWorkOrder(WorkOrder $workOrder): self
     {

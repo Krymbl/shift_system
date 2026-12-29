@@ -40,7 +40,6 @@ document.addEventListener('autocomplete:pre-connect', ({ detail, target }) => {
         }
 
         const request = new AbortController();
-        // Завершаем загрузку до начала следующей, чтобы старый ответ не очистил новый список.
         request.signal.addEventListener('abort', () => done([]), { once: true });
         pending = request;
         error.hidden = true;

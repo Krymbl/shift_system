@@ -14,6 +14,13 @@ security:
             # Ensure dev tools and static assets are always allowed
             pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
             security: false
+        root:
+            pattern: ^/root(?:/|$)
+            context: main
+            provider: app_user_provider
+            user_checker: app.root_user_checker
+            http_basic:
+                realm: 'Shift System Root'
         main:
             lazy: true
             provider: app_user_provider
@@ -22,7 +29,7 @@ security:
             form_login:
                 login_path: login
                 check_path: login
-                default_target_path: ХЗ
+                default_target_path: home
                 enable_csrf: true
 
             logout:
@@ -38,10 +45,17 @@ security:
 
     # Note: Only the *first* matching rule is applied
     access_control:
-        - { path: ^/login, roles: PUBLIC_ACCESS }
-        - { path: ^/logout, roles: PUBLIC_ACCESS }
-        - { path: ^/register, roles: PUBLIC_ACCESS }
-        #TODO в конец прописать точные правила по ресурсам, пока доступно всем
+        - { path: '^/(?:login|logout|first-login)/?$', roles: PUBLIC_ACCESS }
+        - { path: '^/root(?:/|$)', roles: ROLE_SUPER_ADMIN }
+        - { route: admin_user_edit, roles: ROLE_SUPER_ADMIN }
+        - { route: admin_user_change_status, roles: ROLE_SUPER_ADMIN }
+        - { route: admin_location_create, roles: ROLE_SUPER_ADMIN }
+        - { route: admin_employee_set_administrator, roles: ROLE_SUPER_ADMIN }
+        - { path: '^/api/(?:client|department|employee|location|position|product|service-type|shift|task|user|work-object|work-order)/autocomplete/?$', roles: [ROLE_ADMIN, ROLE_SUPER_ADMIN] }
+        - { route: api_service-type_show, roles: [ROLE_ADMIN, ROLE_SUPER_ADMIN] }
+        - { path: '^/admin(?:/|$)', roles: [ROLE_ADMIN, ROLE_SUPER_ADMIN] }
+        - { path: '^/work-order(?:/|$)', roles: ROLE_CLIENT }
+        - { path: '^/(?:shift|task|ledger-entry)(?:/|$)', roles: ROLE_EMPLOYEE }
         - { path: ^/, roles: ROLE_USER }
 
 when@test:

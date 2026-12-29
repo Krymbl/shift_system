@@ -23,7 +23,6 @@ final class ShiftAutocompleteType extends AbstractType
             ->setDefaults([
                 'route_parameters' => static fn (Options $options): array => ['locationId' => $options['location_id']],
                 'autocomplete_route' => 'api_shift_autocomplete',
-                //todo не много ли подгрузок?
                 'selected_shift' => fn (Options $options): ?array => ($options['data'] ?? 0) > 0
                     ? $this->service->getChoice($options['data'], $options['location_id'])
                     : null,

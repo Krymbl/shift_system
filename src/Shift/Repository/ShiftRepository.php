@@ -197,25 +197,29 @@ final class ShiftRepository extends ServiceEntityRepository
 
     public function countFreeAtLocation(int $locationId): int
     {
+        $query = $this->createQueryBuilder('s')
+            ->select('COUNT(s.id)')
+            ->join('s.employeeAssignment', 'ea')
+            ->join('ea.department', 'd')
+            ->where('d.location = :locationId')
+            ->setParameter('locationId', $locationId);
+        $this->applyFreeFilter($query);
+
+        return (int) $query->getQuery()->getSingleScalarResult();
+    }
+
+    private function applyFreeFilter(QueryBuilder $query): void
+    {
         $busy = $this->getEntityManager()->createQueryBuilder()
             ->select('t.id')
             ->from(Task::class, 't')
             ->where('t.shift = s')
             ->andWhere('t.status IN (:busyStatuses)');
 
-        $query = $this->createQueryBuilder('s');
-
-        return (int) $query->select('COUNT(s.id)')
-            ->join('s.employeeAssignment', 'ea')
-            ->join('ea.department', 'd')
-            ->where('d.location = :locationId')
-            ->andWhere('s.status = :status')
+        $query->andWhere('s.status = :status')
             ->andWhere($query->expr()->not($query->expr()->exists($busy)))
-            ->setParameter('locationId', $locationId)
             ->setParameter('status', ShiftStatus::OPEN)
-            ->setParameter('busyStatuses', [TaskStatus::ASSIGNED, TaskStatus::IN_PROGRESS])
-            ->getQuery()
-            ->getSingleScalarResult();
+            ->setParameter('busyStatuses', [TaskStatus::ASSIGNED, TaskStatus::IN_PROGRESS]);
     }
 
     public function hasOpenAtLocation(Location $location): bool
@@ -307,7 +311,9 @@ final class ShiftRepository extends ServiceEntityRepository
                 ->setParameter('employeeId', $filters->employeeId);
         }
 
-        if ($filters->status !== null) {
+        if ($filters->free) {
+            $this->applyFreeFilter($query);
+        } elseif ($filters->status !== null) {
             $query->andWhere('s.status = :status')
                 ->setParameter('status', $filters->status);
         }

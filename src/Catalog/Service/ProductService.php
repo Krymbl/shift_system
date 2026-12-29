@@ -113,7 +113,6 @@ final readonly class ProductService
                 throw new ProductAlreadyArchivedException();
             }
 
-            // TODO: Уточнить, какие заказ-наряды должны препятствовать архивации товара.
             $product->setArchivedAt(new \DateTimeImmutable());
         });
     }

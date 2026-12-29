@@ -1,29 +1,47 @@
-{% if order.status.value == 'open' %}
-    <a class="btn btn-sm btn-outline-primary my-1" href="{{ path('admin_work-order_edit', {id: order.id}) }}">Изменить данные заказа</a>
-    {% for action, label in {close: 'Закрыть', cancel: 'Отменить'} %}
-        {% if action in actions %}
+<section class="border rounded-3 p-3 mt-3" id="completion">
+    <h2 class="h5">Завершение и оплата</h2>
+    {% if order.status.value == 'open' %}
+        {% set summary = details.workSummary %}
+        {% set actions = details.statusActions %}
+        {% if 'close' in actions %}
+            <p class="text-success fw-semibold mb-1">Готов к закрытию</p>
+            {% set prices = 'Работы — ' ~ summary.estimatedPrice|money ~ ' ₽ · Товары — ' ~ summary.productTotal|money ~ ' ₽ · Всего — ' ~ summary.estimatedTotal|money ~ ' ₽' %}
+            <p class="mb-2">{{ prices }}</p>
+            {% set confirmation = 'Закрыть заказ № ' ~ order.id ~ '? '
+                ~ (order.client ? 'Клиент: ' ~ order.client.user.fullName ~ '. ' : '')
+                ~ (order.workObject ? 'Объект: ' ~ order.workObject.identifier|default('№ ' ~ order.workObject.id) ~ '. ' : '')
+                ~ prices ~ '. После закрытия изменить состав заказа будет нельзя. Оплата фиксируется отдельно.' %}
+            <form method="post" class="d-inline-flex gap-2" action="{{ path('admin_work-order_change_status', params|merge({action: 'close'})) }}" data-turbo-confirm="{{ confirmation }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('work-order_close') }}">
+                <button class="btn btn-primary" type="submit" name="toPayment" value="1">Закрыть и перейти к оплате</button>
+                <button class="btn btn-outline-secondary" type="submit">Закрыть без оплаты</button>
+            </form>
+        {% else %}
+            {% if summary.total %}
+                <p class="mb-1">До закрытия осталось завершить работ: {{ summary.total - summary.completed }}.</p>
+            {% endif %}
+            <p class="mb-2">{{ details.openState.state }} · <a href="#tasks">Перейти к работам</a></p>
+        {% endif %}
+        {% if 'cancel' in actions %}
             {% include 'common/post_action.html.twig' with {
-                url: path('admin_work-order_change_status', params|merge({id: order.id, action: action})),
-                token: 'work-order_' ~ action,
-                variant: action == 'close' ? 'success' : 'outline-danger',
-                confirm: label ~ ' заказ № ' ~ order.id ~ '? Изменить его состав после этого будет нельзя.',
-                label: label,
+                url: path('admin_work-order_change_status', params|merge({action: 'cancel'})),
+                token: 'work-order_cancel', variant: 'outline-danger', label: 'Отменить заказ',
+                confirm: 'Отменить заказ № ' ~ order.id ~ '? Изменить его состав после этого будет нельзя.'
             } only %}
         {% endif %}
-    {% endfor %}
-{% elseif order.status.value == 'closed' and not order.paidAt %}
-    <form class="work-order-action-form d-inline-block my-1 align-middle" method="post"
-          data-turbo-confirm="Зафиксировать оплату заказа № {{ order.id }} на сумму {{ order.finalPriceSnapshot|money }} ₽ выбранным способом?"
-          action="{{ path('admin_work-order_pay', params|merge({id: order.id})) }}">
-        <input class="token-input" type="hidden" name="_token" value="{{ csrf_token('work-order_pay') }}">
-        <label class="form-label">
-            Способ оплаты
-            <select class="method-input form-select form-select-sm" name="method">
-                {% for method in paymentMethods %}
-                    <option value="{{ method.value }}">{{ method.title }}</option>
-                {% endfor %}
-            </select>
-        </label>
-        <button class="btn btn-sm btn-success">Зафиксировать оплату</button>
-    </form>
-{% endif %}
+    {% elseif order.status.value == 'closed' and not order.paidAt %}
+        <form id="payment" method="post" class="d-flex gap-2 align-items-end bg-warning-subtle p-3 rounded"
+              data-turbo-confirm="Зафиксировать оплату заказа № {{ order.id }} на сумму {{ order.finalPriceSnapshot|money }} ₽?"
+              action="{{ path('admin_work-order_pay', params) }}">
+            <label>Способ оплаты
+                <select class="form-select mt-1" name="method" data-payment-method required>
+                    <option value="" selected disabled>Выберите способ оплаты</option>
+                    {% for method in paymentMethods %}
+                        <option value="{{ method.value }}">{{ method.title }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <button type="submit" class="btn btn-success">Зафиксировать оплату</button>
+        </form>
+    {% endif %}
+</section>

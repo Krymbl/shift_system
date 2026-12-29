@@ -35,8 +35,9 @@
             'Сотрудники в штате': {total: totals.employees, url: path('admin_employee_list', {employee_filter: {active: 1}})},
             'Сейчас на смене': {total: totals.opened, url: path('admin_shift_list', {shift_filter: {status: 'open'}})},
             'Открытые заказы': {total: totals.orders, url: path('admin_work-order_list', {work_order_filter: {status: 'open'}})},
+            'Ожидают оплаты': {total: totals.unpaid, url: path('admin_work-order_list', {work_order_filter: {paid: 0}})},
         } %}
-        <div class="row row-cols-2 row-cols-lg-4 g-2 g-lg-3 mb-4">
+        <div class="row row-cols-2 row-cols-lg-5 g-2 g-lg-3 mb-4">
             {% for label, item in overview %}
                 <div class="col">
                     <a class="overview-link d-flex flex-column justify-content-between h-100 bg-body p-3 border rounded-3 text-decoration-none" href="{{ item.url }}">
@@ -104,7 +105,7 @@
 
         <h2 class="h5 mb-3">Действующие точки</h2>
         {% if locations %}
-            {% set columns = ['Назначено сотрудников', 'На смене', 'Заявки', 'Открытые заказы', 'Незавершённые задачи', 'На проверке'] %}
+            {% set columns = ['Назначено сотрудников', 'На смене', 'Заявки', 'Открытые заказы', 'Ожидают оплаты', 'Незавершённые задачи', 'На проверке'] %}
             <table class="overview-locations table table-hover align-middle text-center small">
                 <thead>
                     <tr>
@@ -121,7 +122,8 @@
                             {total: employees[id] ?? 0, url: path('admin_employee_list', {employee_filter: {locationId: id, active: 1}})},
                             {total: shifts[id].opened ?? 0, url: path('admin_shift_list', {shift_filter: {locationId: id, status: 'open'}})},
                             {total: shifts[id].requested ?? 0, url: path('admin_shift_list', {shift_filter: {locationId: id, status: 'requested'}})},
-                            {total: orders[id] ?? 0, url: path('admin_work-order_list', {work_order_filter: {locationId: id, status: 'open'}})},
+                            {total: orders[id].opened ?? 0, url: path('admin_work-order_list', {work_order_filter: {locationId: id, status: 'open'}})},
+                            {total: orders[id].unpaid ?? 0, url: path('admin_work-order_list', {work_order_filter: {locationId: id, paid: 0}})},
                             {total: tasks[id].unfinished ?? 0, url: path('admin_task_list', {task_filter: {locationId: id, progress: 'unfinished'}})},
                             {total: tasks[id].submitted ?? 0, url: path('admin_task_list', {task_filter: {locationId: id, status: 'submitted'}})},
                         ] %}

@@ -405,7 +405,7 @@ final readonly class TaskService
 
     /**
      * @param list<WorkOrder> $orders
-     * @return array<int, array{total: int, completed: int, estimated: int}>
+     * @return array<int, array{total: int, completed: int, estimated: int, counts: array<string, int>}>
      */
     public function summarizeByWorkOrders(array $orders): array
     {

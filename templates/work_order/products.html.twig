@@ -13,9 +13,9 @@
             <span class="small text-body-secondary">{{ line.quantity|replace({'.': ','}) }} {{ line.product.unit.title }} × {{ line.unitPrice|money }} ₽</span>
             {% if editable|default(false) %}
                 <div class="d-flex flex-wrap gap-2 align-items-center mt-1">
-                    <a class="btn btn-sm btn-outline-primary" href="{{ path('admin_work-order-product_edit', {id: line.id, from: 'order'}) }}">Изменить количество</a>
+                    <a class="btn btn-sm btn-outline-primary" href="{{ path('admin_work-order-product_edit', {id: line.id, from: 'order', origin: app.request.query.all('origin')}) }}">Изменить количество</a>
                     {% include 'common/post_action.html.twig' with {
-                        url: path('admin_work-order-product_delete', {id: line.id}),
+                        url: path('admin_work-order-product_delete', {id: line.id, origin: app.request.query.all('origin')}),
                         token: 'work-order-product_delete', fields: {quantity: line.quantity},
                         confirm: 'Убрать товар «' ~ line.product.name ~ '» из заказа? Количество: ' ~ line.quantity ~ ' ' ~ line.product.unit.title,
                         variant: 'outline-danger', label: 'Убрать товар'

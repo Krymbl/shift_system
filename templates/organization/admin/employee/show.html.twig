@@ -79,7 +79,7 @@
         {% include 'common/post_action.html.twig' with {
             url: path('admin_employee_change_status', {id: employee.id, action: action}),
             token: 'employee_' ~ action,
-            confirm: action == 'fire' ? 'Уволить сотрудника «' ~ employee.user.fullName ~ '»?' : null,
+            confirm: action == 'fire' ? 'Уволить сотрудника «' ~ employee.fullName ~ '»?' : null,
             variant: employee.firedAt ? 'success' : 'outline-danger',
             label: employee.firedAt ? 'Восстановить' : 'Уволить'
         } only %}
@@ -88,7 +88,7 @@
         {% include 'common/post_action.html.twig' with {
             url: path('admin_employee_delete', {id: employee.id}),
             token: 'employee_delete',
-            confirm: 'Удалить сотрудника «' ~ employee.user.fullName ~ '»? Учётная запись тоже удалится, если первый пароль ещё не установлен и других связанных данных нет.',
+            confirm: 'Удалить сотрудника «' ~ employee.fullName ~ '»? Учётная запись тоже удалится, если первый пароль ещё не установлен и других связанных данных нет.',
             variant: 'outline-danger',
             label: 'Удалить'
         } only %}
@@ -98,7 +98,7 @@
         {% include 'common/post_action.html.twig' with {
             url: path('admin_employee_set_administrator', {id: employee.id, action: action}),
             token: 'employee_administrator_' ~ action,
-            confirm: 'Изменить права администратора для «' ~ employee.user.fullName ~ '»?'
+            confirm: 'Изменить права администратора для «' ~ employee.fullName ~ '»?'
                 ~ (not employee.administrator and firstLoginPending ? ' Потребуется выдать новый код первого входа.' : ''),
             label: employee.administrator ? 'Снять права администратора' : 'Назначить администратором'
         } only %}

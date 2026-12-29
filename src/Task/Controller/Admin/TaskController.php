@@ -163,7 +163,7 @@ final class TaskController extends AbstractController
                 $this->addFlash('success', 'Задача создана');
 
                 if ($request->query->has('workOrderId')) {
-                    return $this->redirectToRoute('admin_work-order_show', ['id' => $dto->workOrderId]);
+                    return $this->redirectToRoute('admin_work-order_show', ['id' => $dto->workOrderId, 'origin' => $request->query->all('origin')]);
                 }
 
                 return $this->redirectToRoute('admin_task_show', ['id' => $task->getId()]);
@@ -178,7 +178,10 @@ final class TaskController extends AbstractController
             }
         }
 
-        return $this->render('task/admin/task/create.html.twig', ['form' => $form]);
+        return $this->render('task/admin/task/create.html.twig', [
+            'form' => $form,
+            'returnOrderId' => $request->query->has('workOrderId') ? $dto->workOrderId : null,
+        ]);
     }
 
     /**
@@ -213,7 +216,7 @@ final class TaskController extends AbstractController
                 $this->service->update($task, $dto);
                 $this->addFlash('success', 'Задача изменена');
                 if ($orderId !== null) {
-                    return $this->redirectToRoute('admin_work-order_show', ['id' => $orderId]);
+                    return $this->redirectToRoute('admin_work-order_show', ['id' => $orderId, 'origin' => $request->query->all('origin')]);
                 }
 
                 return $this->redirectToRoute('admin_task_show', ['id' => $id]);
@@ -230,7 +233,10 @@ final class TaskController extends AbstractController
             }
         }
 
-        return $this->render('task/admin/task/edit.html.twig', ['form' => $form]);
+        return $this->render('task/admin/task/edit.html.twig', [
+            'form' => $form,
+            'returnOrderId' => $orderId,
+        ]);
     }
 
     /**
@@ -256,7 +262,7 @@ final class TaskController extends AbstractController
 
         return $orderId === null
             ? $this->redirectToRoute('admin_task_list')
-            : $this->redirectToRoute('admin_work-order_show', ['id' => $orderId]);
+            : $this->redirectToRoute('admin_work-order_show', ['id' => $orderId, 'origin' => $request->query->all('origin')]);
     }
 
     /**
@@ -329,13 +335,14 @@ final class TaskController extends AbstractController
             return $this->redirectToRoute('admin_task_show', [
                 'id' => $id,
                 'from' => $orderId !== null ? 'order' : ($fromHome ? 'home' : null),
+                'origin' => $request->query->all('origin'),
                 'boardPage' => $boardPage,
                 'shiftId' => $shiftId,
             ]);
         }
 
         if ($orderId !== null) {
-            return $this->redirectToRoute('admin_work-order_show', ['id' => $orderId]);
+            return $this->redirectToRoute('admin_work-order_show', ['id' => $orderId, 'origin' => $request->query->all('origin')]);
         }
         if ($fromHome) {
             return $this->redirectToRoute('home', [

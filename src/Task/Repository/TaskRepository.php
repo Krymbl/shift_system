@@ -379,9 +379,8 @@ final class TaskRepository extends ServiceEntityRepository
 
     /**
      * @param list<WorkOrder> $orders
-     * @return array<int, array{total: int, completed: int, estimated: int}>
+     * @return array<int, array{total: int, completed: int, estimated: int, counts: array<string, int>}>
      */
-    //TOdo зачем
     public function summarizeByWorkOrders(array $orders): array
     {
         if ($orders === []) {
@@ -389,25 +388,26 @@ final class TaskRepository extends ServiceEntityRepository
         }
 
         $rows = $this->createQueryBuilder('t')
-            ->select('IDENTITY(t.workOrder) AS orderId', 'COUNT(t.id) AS total')
+            ->select('IDENTITY(t.workOrder) AS orderId', 't.status', 'COUNT(t.id) AS total')
             ->addSelect('SUM(t.clientPriceSnapshot) AS estimated')
-            ->addSelect('SUM(CASE WHEN t.status = :accepted THEN 1 ELSE 0 END) AS completed')
             ->where('t.workOrder IN (:orders)')
             ->andWhere('t.status <> :cancelled')
             ->setParameter('orders', $orders)
-            ->setParameter('accepted', TaskStatus::ACCEPTED)
             ->setParameter('cancelled', TaskStatus::CANCELLED)
-            ->groupBy('t.workOrder')
+            ->groupBy('t.workOrder', 't.status')
             ->getQuery()
             ->getArrayResult();
 
         $counts = [];
         foreach ($rows as $row) {
-            $counts[$row['orderId']] = [
-                'total' => (int) $row['total'],
-                'completed' => (int) $row['completed'],
-                'estimated' => (int) $row['estimated'],
-            ];
+            $id = $row['orderId'];
+            $counts[$id] ??= ['total' => 0, 'completed' => 0, 'estimated' => 0, 'counts' => []];
+            $counts[$id]['total'] += (int) $row['total'];
+            $counts[$id]['estimated'] += (int) $row['estimated'];
+            $counts[$id]['counts'][$row['status']->value] = (int) $row['total'];
+            if ($row['status'] === TaskStatus::ACCEPTED) {
+                $counts[$id]['completed'] = (int) $row['total'];
+            }
         }
 
         return $counts;

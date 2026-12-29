@@ -10,6 +10,9 @@ use App\Common\Trait\Repository\RepositoryQueryTrait;
 use App\Customer\Entity\Client;
 use App\Identity\Entity\User;
 use App\Organization\Entity\Location;
+use App\Task\Entity\Task;
+use App\Task\Enum\TaskStatus;
+use App\WorkOrder\Entity\WorkOrderProduct;
 use App\WorkOrder\Dto\Filter\WorkOrderFilterDto;
 use App\WorkOrder\Entity\WorkObject;
 use App\WorkOrder\Entity\WorkOrder;
@@ -77,11 +80,7 @@ final class WorkOrderRepository extends ServiceEntityRepository
             return $this->emptyPage();
         }
 
-        $query = $this->createListQueryBuilder($locationIds)
-            ->leftJoin('wo.client', 'c')
-            ->leftJoin('c.user', 'u')
-            ->leftJoin('wo.workObject', 'obj')
-            ->addSelect('c', 'u', 'obj');
+        $query = $this->createAdminListQueryBuilder($locationIds);
         $this->applyFilters($query, $filters);
 
         return $this->paginate($query, $page);
@@ -206,6 +205,12 @@ final class WorkOrderRepository extends ServiceEntityRepository
                 ->setParameter('clientId', $filters->clientId);
         }
 
+        if ($filters->paid !== null) {
+            $query->andWhere('wo.status = :closed')
+                ->setParameter('closed', WorkOrderStatus::CLOSED)
+                ->andWhere($filters->paid ? 'wo.paidAt IS NOT NULL' : 'wo.paidAt IS NULL');
+        }
+
         if ($filters->status !== null) {
             $query->andWhere('wo.status = :status')
                 ->setParameter('status', $filters->status);
@@ -268,17 +273,72 @@ final class WorkOrderRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    /** @return array<int, int> */
-    public function countOpenByLocation(): array
+    /** @param list<int>|null $locationIds */
+    private function createAdminListQueryBuilder(?array $locationIds): QueryBuilder
     {
-        $rows = $this->createQueryBuilder('wo')
-            ->select('IDENTITY(wo.location) AS locationId', 'COUNT(wo.id) AS orderCount')
-            ->where('wo.status = :status')
-            ->setParameter('status', WorkOrderStatus::OPEN)
-            ->groupBy('wo.location')
-            ->getQuery()
-            ->getArrayResult();
+        return $this->createListQueryBuilder($locationIds)
+            ->leftJoin('wo.client', 'c')
+            ->leftJoin('c.user', 'u')
+            ->leftJoin('wo.workObject', 'obj')
+            ->addSelect('c', 'u', 'obj');
+    }
 
-        return array_column($rows, 'orderCount', 'locationId');
+    /** @return list<WorkOrder> */
+    public function findAwaitingPayment(int $locationId, int $limit): array
+    {
+        return $this->createAdminListQueryBuilder([$locationId])
+            ->andWhere('wo.status = :closed AND wo.paidAt IS NULL')
+            ->setParameter('closed', WorkOrderStatus::CLOSED)
+            ->orderBy('wo.closedAt', 'ASC')
+            ->addOrderBy('wo.id', 'ASC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /** @return list<WorkOrder> */
+    public function findOpenForBoard(int $locationId, int $limit): array
+    {
+        $task = Task::class;
+        $product = WorkOrderProduct::class;
+
+        return $this->createAdminListQueryBuilder([$locationId])
+            ->andWhere('wo.status = :open')
+            ->addSelect("CASE
+                WHEN NOT EXISTS (SELECT a.id FROM $task a WHERE a.workOrder = wo AND a.status NOT IN (:finished))
+                    AND (EXISTS (SELECT b.id FROM $task b WHERE b.workOrder = wo AND b.status = :accepted)
+                        OR EXISTS (SELECT p.id FROM $product p WHERE p.workOrder = wo)) THEN 0
+                WHEN EXISTS (SELECT s.id FROM $task s WHERE s.workOrder = wo AND s.status = :submitted) THEN 1
+                WHEN EXISTS (SELECT n.id FROM $task n WHERE n.workOrder = wo AND n.status = :newTask) THEN 2
+                ELSE 3 END AS HIDDEN priority")
+            ->setParameter('open', WorkOrderStatus::OPEN)
+            ->setParameter('finished', [TaskStatus::ACCEPTED->value, TaskStatus::CANCELLED->value])
+            ->setParameter('accepted', TaskStatus::ACCEPTED)
+            ->setParameter('submitted', TaskStatus::SUBMITTED)
+            ->setParameter('newTask', TaskStatus::NEW)
+            ->orderBy('priority', 'ASC')
+            ->addOrderBy('wo.id', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /** @return array<int, array{locationId: int, opened: int, unpaid: int}> */
+    public function countForDashboard(?int $locationId = null): array
+    {
+        $query = $this->createQueryBuilder('wo')
+            ->select('IDENTITY(wo.location) AS locationId')
+            ->addSelect('SUM(CASE WHEN wo.status = :open THEN 1 ELSE 0 END) AS opened')
+            ->addSelect('SUM(CASE WHEN wo.status = :closed THEN 1 ELSE 0 END) AS unpaid')
+            ->where('wo.status = :open OR (wo.status = :closed AND wo.paidAt IS NULL)')
+            ->setParameter('open', WorkOrderStatus::OPEN)
+            ->setParameter('closed', WorkOrderStatus::CLOSED)
+            ->groupBy('wo.location');
+
+        if ($locationId !== null) {
+            $query->andWhere('wo.location = :locationId')->setParameter('locationId', $locationId);
+        }
+
+        return array_column($query->getQuery()->getArrayResult(), null, 'locationId');
     }
 }

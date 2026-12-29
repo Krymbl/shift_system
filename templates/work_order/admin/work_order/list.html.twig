@@ -6,6 +6,7 @@
 {% block actions %}
     {% if hasLocations %}
         <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-primary" href="{{ path('admin_work-order_list', {work_order_filter: {paid: 0, locationId: form.locationId.vars.value}}) }}">Ожидают оплаты</a>
             <a class="btn btn-primary" href="{{ path('admin_work-order_create') }}">Создать заказ</a>
             <a class="btn btn-outline-primary" href="{{ path('admin_work-order-product_create') }}">Добавить товар</a>
         </div>
@@ -15,10 +16,12 @@
 {% block results %}
     <ul class="list-group list-group-flush my-3">
         {% for workOrder in page.items %}
+            {% set params = {id: workOrder.id, origin: listParams} %}
             <li class="list-group-item py-3 text-break">
-                <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_work-order_show', {id: workOrder.id}) }}">№ {{ workOrder.id }}</a>
+                <a class="link-primary link-underline-opacity-0 link-underline-opacity-100-hover fw-medium" href="{{ path('admin_work-order_show', params) }}">№ {{ workOrder.id }}</a>
                 · {{ workOrder.location.name }} {% include 'common/status.html.twig' with {status: workOrder.status} only %}
                 {% if workOrder.status.value == 'open' %}
+                    · {{ summaries[workOrder.id].state }}
                     · Предварительная стоимость {{ summaries[workOrder.id].estimated|money }} ₽
                 {% elseif workOrder.status.value == 'closed' %}
                     · Итоговая стоимость {{ workOrder.finalPriceSnapshot|money }} ₽
@@ -35,10 +38,15 @@
                         · <a href="{{ path('admin_work-object_show', {id: object.id}) }}">{{ object.identifier|default('№ ' ~ object.id) }}</a>
                     {% endif %}
                 </div>
-                {% include 'work_order/admin/work_order/actions.html.twig' with {
-                    order: workOrder, params: listParams, paymentMethods: paymentMethods,
-                    actions: summaries[workOrder.id].actions ?? [],
-                } only %}
+                <a class="btn btn-sm btn-primary" href="{{ path('admin_work-order_show', params) }}">Открыть заказ</a>
+                {% if workOrder.status.value == 'open' %}
+                    {% if summaries[workOrder.id].section == 'completion' %}
+                        <a class="btn btn-sm btn-outline-success" href="{{ path('admin_work-order_show', params) }}#completion">Перейти к закрытию</a>
+                    {% endif %}
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ path('admin_work-order_edit', params) }}">Изменить примечание</a>
+                {% elseif workOrder.status.value == 'closed' and not workOrder.paidAt %}
+                    <a class="btn btn-sm btn-success" href="{{ path('admin_work-order_show', params) }}#payment">Принять оплату</a>
+                {% endif %}
             </li>
         {% endfor %}
     </ul>
