@@ -82,7 +82,6 @@ final readonly class UserManagementPolicy
     {
         return !$actor->isDeactivated()
             && ($actor->isAdmin() || $actor->isSuperAdmin())
-            && $actor->getId() !== $account->getId()
             && !$account->isSuperAdmin()
             && !$account->isDeactivated()
             && !$account->isClient();
