@@ -72,18 +72,19 @@ final readonly class UserManagementPolicy
 
     public function canLinkEmployee(User $actor, User $account): bool
     {
-        return $this->canLinkProfile($actor, $account) && !$account->isEmployee();
+        return $this->canManage($actor, $account)
+            && !$account->isSuperAdmin()
+            && !$account->isDeactivated()
+            && !$account->isEmployee();
     }
 
     public function canLinkClient(User $actor, User $account): bool
     {
-        return $this->canLinkProfile($actor, $account) && !$account->isClient();
-    }
-
-    private function canLinkProfile(User $actor, User $account): bool
-    {
-        return !$account->isSuperAdmin()
+        return !$actor->isDeactivated()
+            && ($actor->isAdmin() || $actor->isSuperAdmin())
+            && $actor->getId() !== $account->getId()
+            && !$account->isSuperAdmin()
             && !$account->isDeactivated()
-            && $this->canManage($actor, $account);
+            && !$account->isClient();
     }
 }

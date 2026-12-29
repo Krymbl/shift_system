@@ -164,16 +164,19 @@ final class ClientController extends AbstractController
     }
 
     /**
-     * @throws AccessDeniedException
+     * @throws ClientLinkNotAllowedException
      * @throws UserNotFoundException
      */
     #[Route(path: '/link/{userId}', name: 'link', requirements: ['userId' => '\d+'], methods: ['GET', 'POST'])]
     public function link(int $userId, Request $request, #[CurrentUser] User $actor): Response
     {
         $user = $this->userService->getById($userId);
-        $this->denyAccessUnlessGranted(UserVoter::MANAGE, $user);
 
         if (!$this->isGranted(UserVoter::LINK_CLIENT, $user)) {
+            if (!$user->isDeactivated() && !$user->isClient()) {
+                throw new ClientLinkNotAllowedException();
+            }
+
             $this->addFlash(
                 'error',
                 $user->isDeactivated() ? 'Пользователь деактивирован' : 'Профиль клиента уже привязан'
