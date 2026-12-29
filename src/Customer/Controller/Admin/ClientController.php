@@ -31,6 +31,7 @@ use App\WorkOrder\Dto\Filter\WorkObjectFilterDto;
 use App\WorkOrder\Service\WorkObjectService;
 use App\WorkOrder\Service\WorkOrderService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
@@ -45,6 +46,7 @@ final class ClientController extends AbstractController
 {
     public function __construct(
         private readonly ClientService $service,
+        private readonly Security $security,
         private readonly UserService $userService,
         #[Autowire(lazy: true)]
         private readonly EmployeeAssignmentService $assignmentService,
@@ -192,6 +194,10 @@ final class ClientController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 $client = $this->service->link($dto, $userId, $actor);
+                if ($actor->getId() === $userId) {
+                    $this->security->login($client->getUser());
+                }
+
                 $this->addFlash('success', 'Клиент создан');
 
                 return $this->redirectToRoute('admin_client_show', ['id' => $client->getId()]);

@@ -33,6 +33,7 @@
         <form id="payment" method="post" class="d-flex gap-2 align-items-end bg-warning-subtle p-3 rounded"
               data-turbo-confirm="Зафиксировать оплату заказа № {{ order.id }} на сумму {{ order.finalPriceSnapshot|money }} ₽?"
               action="{{ path('admin_work-order_pay', params) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('work-order_pay') }}">
             <label>Способ оплаты
                 <select class="form-select mt-1" name="method" data-payment-method required>
                     <option value="" selected disabled>Выберите способ оплаты</option>
