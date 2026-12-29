@@ -1,6 +1,6 @@
 {% set route = app.request.attributes.get('_route') %}
 {% set current = route starts with 'admin_' ? route|split('_')|slice(0, 2)|join('_') ~ '_list' : route|split('_')|first ~ '_mine' %}
-{% if route starts with 'admin_ledger-entry_' %}
+{% if route starts with 'admin_ledger-entry_create' %}
     {% set current = app.request.pathInfo %}
 {% endif %}
 <nav class="navbar navbar-expand-xl shadow-sm" data-bs-theme="dark" aria-label="Основная навигация">

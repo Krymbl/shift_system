@@ -235,6 +235,17 @@ final readonly class LedgerEntryService
         return $this->repository->findPageByEmployee($employee, $page, $day, $entryId);
     }
 
+    /** @throws LedgerEntryNotFoundException */
+    public function getById(int $id): LedgerEntry
+    {
+        return $this->repository->find($id) ?? throw new LedgerEntryNotFoundException();
+    }
+
+    public function getPage(int $page, LedgerEntryFilterDto $filters): WindowPage
+    {
+        return $this->repository->findPage($page, $filters);
+    }
+
     public function getPageByUser(User $user, int $page, LedgerEntryFilterDto $filters): WindowPage
     {
         return $this->repository->findPageByUser($user, $page, $filters);

@@ -6,6 +6,10 @@
     <h1 class="h3 fw-semibold mb-4">{{ block('title') }}</h1>
     <p>{{ ledger.type.title }}</p>
     <dl class="row gy-2 mb-4">
+        {% if allEmployees ?? false %}
+            <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Сотрудник</dt>
+            <dd class="col-sm-8 col-lg-9 mb-0">{{ ledger.employee.user.fullName }}</dd>
+        {% endif %}
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Дата</dt>
         <dd class="col-sm-8 col-lg-9 mb-0">{{ ledger.createdAt|date('d.m.Y H:i') }}</dd>
         <dt class="col-sm-4 col-lg-3 text-body-secondary fw-medium">Сумма</dt>

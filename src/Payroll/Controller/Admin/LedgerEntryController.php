@@ -11,12 +11,14 @@ use App\Organization\Exception\Employee\EmployeeNotFoundException;
 use App\Organization\Form\Autocomplete\EmployeeAutocompleteType;
 use App\Organization\Service\EmployeeAssignmentService;
 use App\Organization\Service\EmployeeService;
+use App\Payroll\Dto\Filter\LedgerEntryFilterDto;
 use App\Payroll\Dto\LedgerEntrySaveDto;
 use App\Payroll\Enum\LedgerEntryType;
 use App\Payroll\Exception\LedgerEntryCreationNotAllowedException;
 use App\Payroll\Exception\LedgerEntryInvalidException;
 use App\Payroll\Exception\LedgerEntryNotFoundException;
 use App\Payroll\Form\Filter\CorrectionFilterType;
+use App\Payroll\Form\Filter\LedgerEntryFilterType;
 use App\Payroll\Form\LedgerEntrySaveType;
 use App\Payroll\Service\LedgerEntryService;
 use App\Payroll\Voter\LedgerEntryVoter;
@@ -39,6 +41,31 @@ final class LedgerEntryController extends AbstractController
         private readonly EmployeeService $employeeService,
         private readonly FormFactoryInterface $formFactory,
     ) {
+    }
+
+    #[Route(path: '/', name: 'list', methods: ['GET'])]
+    public function list(Request $request): Response
+    {
+        $filters = new LedgerEntryFilterDto();
+        $form = $this->createForm(LedgerEntryFilterType::class, $filters);
+        $form->handleRequest($request);
+
+        $parameters = ['form' => $form, 'allEmployees' => true];
+        if (!$form->isSubmitted() || $form->isValid()) {
+            $parameters['page'] = $this->service->getPage($request->query->getInt('page', 1), $filters);
+        }
+
+        return $this->render('payroll/ledger_entry/list.html.twig', $parameters);
+    }
+
+    /** @throws LedgerEntryNotFoundException */
+    #[Route(path: '/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function show(int $id): Response
+    {
+        return $this->render('payroll/ledger_entry/show.html.twig', [
+            'ledger' => $this->service->getById($id),
+            'allEmployees' => true,
+        ]);
     }
 
     /**

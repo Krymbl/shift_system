@@ -53,11 +53,11 @@
                         'Клиенты': 'admin_client_list',
                         'Объекты обслуживания': 'admin_work-object_list',
                     },
-                    'Начисления': {
+                    'Начисления': (is_granted('ROLE_SUPER_ADMIN') ? {'Все начисления': 'admin_ledger-entry_list'} : {})|merge({
                         'Премия': path('admin_ledger-entry_create', {mode: 'bonus'}),
                         'Штраф': path('admin_ledger-entry_create', {mode: 'penalty'}),
                         'Корректировка': path('admin_ledger-entry_create_correction'),
-                    },
+                    }),
                 } %}
             {% endif %}
             {% include 'dashboard/navigation.html.twig' %}

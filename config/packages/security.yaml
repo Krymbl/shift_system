@@ -47,6 +47,8 @@ security:
     access_control:
         - { path: '^/(?:login|logout|first-login)/?$', roles: PUBLIC_ACCESS }
         - { path: '^/root(?:/|$)', roles: ROLE_SUPER_ADMIN }
+        - { route: admin_ledger-entry_list, roles: ROLE_SUPER_ADMIN }
+        - { route: admin_ledger-entry_show, roles: ROLE_SUPER_ADMIN }
         - { route: admin_user_edit, roles: ROLE_SUPER_ADMIN }
         - { route: admin_user_change_status, roles: ROLE_SUPER_ADMIN }
         - { route: admin_location_create, roles: ROLE_SUPER_ADMIN }

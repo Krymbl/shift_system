@@ -104,8 +104,22 @@ class LedgerEntryRepository extends ServiceEntityRepository
 
     public function findPageByUser(User $user, int $page, LedgerEntryFilterDto $filters): WindowPage
     {
-        $query = $this->createUserQueryBuilder($user)
-            ->orderBy('le.createdAt', 'DESC')
+        return $this->paginateEntries($this->createUserQueryBuilder($user), $page, $filters);
+    }
+
+    public function findPage(int $page, LedgerEntryFilterDto $filters): WindowPage
+    {
+        $query = $this->createQueryBuilder('le')
+            ->addSelect('e', 'u')
+            ->innerJoin('le.employee', 'e')
+            ->innerJoin('e.user', 'u');
+
+        return $this->paginateEntries($query, $page, $filters);
+    }
+
+    private function paginateEntries(QueryBuilder $query, int $page, LedgerEntryFilterDto $filters): WindowPage
+    {
+        $query->orderBy('le.createdAt', 'DESC')
             ->addOrderBy('le.id', 'DESC');
 
         $this->applyFilters($query, $filters);
